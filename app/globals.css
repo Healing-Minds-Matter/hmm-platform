@@ -1,8 +1,94 @@
 @import "tailwindcss";
 
+/* Pages not yet redesigned keep these. */
 :root {
   --background: #EDEEF2;
   --foreground: #1B2B4A;
+}
+
+/* ── Redesign tokens (HMM Super Admin Portal artifact, Nov 2026) ─────────────
+   Light values here; `.hmm-dark` on <html> swaps them. The theme class is set
+   on the server from the `hmm-theme` cookie (lib/theme.ts), dark by default.
+   Only redesigned UI uses these, through the `hmm-*` Tailwind colours below,
+   so pages that haven't been redesigned yet look the same in either theme. */
+:root {
+  --hmm-page: #F6F4EF;
+  --hmm-surface: #FFFFFF;
+  --hmm-subtle: rgba(15, 23, 42, .05);
+  --hmm-line: rgba(15, 23, 42, .08);
+  --hmm-line-strong: rgba(15, 23, 42, .16);
+  --hmm-ink: #0F172A;
+  --hmm-ink-2: #475569;
+  --hmm-muted: #64748B;
+  --hmm-placeholder: #A3AEBE;
+  --hmm-navy: #022C51;
+  --hmm-navy-soft: rgba(2, 44, 81, .08);
+  --hmm-link: #003495;
+  --hmm-amber: #F4AC1E;
+  --hmm-amber-hover: #E09B0F;
+  --hmm-on-amber: #022C51;
+  --hmm-amber-ink: #8C540C;
+  --hmm-amber-tint: rgba(244, 172, 30, .14);
+  --hmm-teal: #0D8275;
+  --hmm-teal-soft: #E8F7F5;
+  --hmm-ok: #15803D;
+  --hmm-ok-soft: rgba(22, 163, 74, .12);
+  --hmm-warn: #B45309;
+  --hmm-warn-soft: rgba(244, 172, 30, .18);
+  --hmm-err: #C2410C;
+  --hmm-err-soft: rgba(224, 122, 95, .16);
+  --hmm-glass: rgba(255, 255, 255, .62);
+  --hmm-glass-strong: rgba(255, 255, 255, .78);
+  --hmm-glass-line: rgba(255, 255, 255, .75);
+  --hmm-focus: #1E4BB8;
+  --hmm-scrim: rgba(15, 23, 42, .30);
+  --hmm-orb-1: rgba(244, 172, 30, .24);
+  --hmm-orb-2: rgba(2, 44, 81, .10);
+  --hmm-orb-3: rgba(33, 69, 127, .12);
+  --hmm-orb-4: rgba(246, 184, 52, .22);
+  --hmm-orb-5: rgba(2, 44, 81, .07);
+  --hmm-shadow: 0 1px 1px rgba(15, 23, 42, .03), 0 8px 24px -12px rgba(15, 23, 42, .14);
+  --hmm-shadow-lg: 0 24px 60px -18px rgba(15, 23, 42, .30);
+}
+
+:root.hmm-dark {
+  --hmm-page: #0A1322;
+  --hmm-surface: #111B2E;
+  --hmm-subtle: rgba(255, 255, 255, .06);
+  --hmm-line: rgba(255, 255, 255, .09);
+  --hmm-line-strong: rgba(255, 255, 255, .18);
+  --hmm-ink: #F1F5F9;
+  --hmm-ink-2: #CBD5E1;
+  --hmm-muted: #94A3B8;
+  --hmm-placeholder: #64748B;
+  --hmm-navy: #C7D7EA;
+  --hmm-navy-soft: rgba(159, 184, 210, .14);
+  --hmm-link: #9DB6F2;
+  --hmm-amber: #F6B834;
+  --hmm-amber-hover: #F8C652;
+  --hmm-on-amber: #022C51;
+  --hmm-amber-ink: #F8C652;
+  --hmm-amber-tint: rgba(246, 184, 52, .15);
+  --hmm-teal: #2AA596;
+  --hmm-teal-soft: #0B4540;
+  --hmm-ok: #6EE7A8;
+  --hmm-ok-soft: rgba(74, 222, 128, .14);
+  --hmm-warn: #FBBF5A;
+  --hmm-warn-soft: rgba(246, 184, 52, .16);
+  --hmm-err: #F2A08B;
+  --hmm-err-soft: rgba(227, 154, 134, .16);
+  --hmm-glass: rgba(17, 27, 46, .55);
+  --hmm-glass-strong: rgba(17, 27, 46, .75);
+  --hmm-glass-line: rgba(255, 255, 255, .08);
+  --hmm-focus: #9DB6F2;
+  --hmm-scrim: rgba(0, 0, 0, .5);
+  --hmm-orb-1: rgba(244, 172, 30, .15);
+  --hmm-orb-2: rgba(33, 69, 127, .35);
+  --hmm-orb-3: rgba(26, 74, 120, .30);
+  --hmm-orb-4: rgba(246, 184, 52, .11);
+  --hmm-orb-5: rgba(33, 69, 127, .28);
+  --hmm-shadow: 0 1px 1px rgba(0, 0, 0, .2), 0 10px 30px -14px rgba(0, 0, 0, .6);
+  --hmm-shadow-lg: 0 24px 60px -18px rgba(0, 0, 0, .75);
 }
 
 @theme inline {
@@ -10,6 +96,39 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, Menlo, Monaco, "Cascadia Code", monospace;
+
+  --color-hmm-page: var(--hmm-page);
+  --color-hmm-surface: var(--hmm-surface);
+  --color-hmm-subtle: var(--hmm-subtle);
+  --color-hmm-line: var(--hmm-line);
+  --color-hmm-line-strong: var(--hmm-line-strong);
+  --color-hmm-ink: var(--hmm-ink);
+  --color-hmm-ink-2: var(--hmm-ink-2);
+  --color-hmm-muted: var(--hmm-muted);
+  --color-hmm-placeholder: var(--hmm-placeholder);
+  --color-hmm-navy: var(--hmm-navy);
+  --color-hmm-navy-soft: var(--hmm-navy-soft);
+  --color-hmm-link: var(--hmm-link);
+  --color-hmm-amber: var(--hmm-amber);
+  --color-hmm-amber-hover: var(--hmm-amber-hover);
+  --color-hmm-on-amber: var(--hmm-on-amber);
+  --color-hmm-amber-ink: var(--hmm-amber-ink);
+  --color-hmm-amber-tint: var(--hmm-amber-tint);
+  --color-hmm-teal: var(--hmm-teal);
+  --color-hmm-teal-soft: var(--hmm-teal-soft);
+  --color-hmm-ok: var(--hmm-ok);
+  --color-hmm-ok-soft: var(--hmm-ok-soft);
+  --color-hmm-warn: var(--hmm-warn);
+  --color-hmm-warn-soft: var(--hmm-warn-soft);
+  --color-hmm-err: var(--hmm-err);
+  --color-hmm-err-soft: var(--hmm-err-soft);
+  --color-hmm-glass: var(--hmm-glass);
+  --color-hmm-glass-strong: var(--hmm-glass-strong);
+  --color-hmm-glass-line: var(--hmm-glass-line);
+  --color-hmm-focus: var(--hmm-focus);
+  --color-hmm-scrim: var(--hmm-scrim);
+  --shadow-hmm: var(--hmm-shadow);
+  --shadow-hmm-lg: var(--hmm-shadow-lg);
 }
 
 body {
