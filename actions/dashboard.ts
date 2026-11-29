@@ -2,13 +2,14 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { EVENT_CLUBS_EMBED, eventClubsLabel, isEventForClub } from '@/lib/event-clubs'
+import { EVENTS_SHOWN, EVENT_WINDOW_DAYS, type EventsFilter } from '@/lib/dashboard-events'
 
 export type BarItem = { club_id: string; club_name: string; count: number; club_location?: string | null }
 export type StackedItem = { club_id: string; club_name: string; active: number; inactive: number }
 export type UpcomingEvent = { id: string; title: string; club_name: string; starts_at: string; type: string; type_description?: string | null }
 export type EventsData = { total: number; events: UpcomingEvent[] }
 export type OnboardingFilter = 'this_month' | 'last_month' | 'this_quarter'
-export type EventsFilter = 'next_7_days' | 'next_30_days' | 'all_upcoming'
+export type { EventsFilter } from '@/lib/dashboard-events'
 
 export type DashboardData = {
   activeGatekeepersPerClub: BarItem[]
@@ -134,7 +135,7 @@ export async function getDashboardData(): Promise<DashboardData> {
 
     upcomingEvents: {
       total: eventList.length,
-      events: eventList.slice(0, 3).map(e => ({
+      events: eventList.slice(0, EVENTS_SHOWN).map(e => ({
         id: e.id,
         title: e.title,
         club_name: eventClubsLabel(e, nameById),
@@ -207,11 +208,9 @@ export async function getUpcomingEvents(filter: EventsFilter): Promise<EventsDat
     .eq('is_cancelled', false)
     .order('starts_at', { ascending: true })
 
-  if (filter === 'next_7_days') {
-    const end = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000)
-    query = query.lte('starts_at', end.toISOString())
-  } else if (filter === 'next_30_days') {
-    const end = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)
+  const days = EVENT_WINDOW_DAYS[filter]
+  if (days !== null) {
+    const end = new Date(now.getTime() + days * 24 * 60 * 60 * 1000)
     query = query.lte('starts_at', end.toISOString())
   }
 
@@ -221,7 +220,7 @@ export async function getUpcomingEvents(filter: EventsFilter): Promise<EventsDat
 
   return {
     total: eventList.length,
-    events: eventList.slice(0, 3).map(e => ({
+    events: eventList.slice(0, EVENTS_SHOWN).map(e => ({
       id: e.id,
       title: e.title,
       club_name: eventClubsLabel(e, nameById),

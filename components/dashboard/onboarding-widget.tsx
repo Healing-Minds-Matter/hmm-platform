@@ -1,74 +1,35 @@
 'use client'
 
+// Story 2.1 #3: new Gatekeepers added per active club, for This month (default),
+// Last month or This quarter, independent of the other widgets, with the real
+// change against the period before. Portal redesign (Nov 2026) look: a ring
+// chart of the top clubs plus "Other clubs", and a one-line insight.
+
 import { useState, useTransition } from 'react'
-import { ScrollTable } from '@/components/scroll-table'
 import type { BarItem, OnboardingFilter } from '@/actions/dashboard'
 import { getOnboardingProgress } from '@/actions/dashboard'
+import { ClubTableModal } from '@/components/dashboard/club-table-modal'
 
 const MAX_LEGEND = 4
 
-const FILTER_LABELS: Record<OnboardingFilter, string> = {
-  this_month:   'This Month',
-  last_month:   'Last Month',
-  this_quarter: 'This Quarter',
+const FILTERS: { id: OnboardingFilter; label: string }[] = [
+  { id: 'this_month', label: 'This month' },
+  { id: 'last_month', label: 'Last month' },
+  { id: 'this_quarter', label: 'Quarter' },
+]
+
+const COMPARED_WITH: Record<OnboardingFilter, string> = {
+  this_month: 'last month',
+  last_month: 'the month before',
+  this_quarter: 'last quarter',
 }
 
-const VS_LABELS: Record<OnboardingFilter, string> = {
-  this_month:   'vs last month',
-  last_month:   'vs the month before',
-  this_quarter: 'vs last quarter',
-}
+// Series colours (globals.css); "Other clubs" uses the neutral one.
+const SEGMENT_COLORS = ['var(--hmm-chart-1)', 'var(--hmm-chart-2)', 'var(--hmm-chart-3)', 'var(--hmm-chart-4)']
+const OTHER_COLOR = 'var(--hmm-chart-none)'
 
-// Real hex values sampled directly from the Figma donut segment assets.
-const SEGMENT_COLORS = ['#022C51', '#8DD0B2', '#DBEAFE', '#DFB879']
-const OTHER_COLOR = '#CBD5E1'
-
-function ViewAllModal({
-  open,
-  onClose,
-  data,
-}: {
-  open: boolean
-  onClose: () => void
-  data: BarItem[]
-}) {
-  if (!open) return null
-  const sorted = [...data].sort((a, b) => b.count - a.count)
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-      onClick={e => e.target === e.currentTarget && onClose()}
-    >
-      <div className="flex max-h-[80vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
-          <h2 className="text-base font-semibold text-[#0F172A]">Club Onboarding Progress — All Clubs</h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-lg leading-none" aria-label="Close">
-            ✕
-          </button>
-        </div>
-        <ScrollTable label="All clubs" minWidth={360} className="overflow-auto">
-          <table className="min-w-full divide-y divide-gray-100">
-            <thead className="sticky top-0 bg-gray-50">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Club</th>
-                <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500">New Gatekeepers</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100 bg-white">
-              {sorted.map(row => (
-                <tr key={row.club_id} className="hover:bg-gray-50">
-                  <td className="px-6 py-3 text-sm text-gray-900">{row.club_name}</td>
-                  <td className="px-6 py-3 text-right text-sm font-medium text-gray-700">{row.count}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </ScrollTable>
-      </div>
-    </div>
-  )
-}
+const R = 62
+const CIRCUMFERENCE = 2 * Math.PI * R
 
 export function OnboardingWidget({
   initialData,
@@ -93,114 +54,116 @@ export function OnboardingWidget({
     })
   }
 
-  // Real clubs with any onboarding this period, descending — a 0-count club
-  // contributes nothing to a proportion chart, so it's excluded here (still
-  // present in the "view all" table below).
+  // Clubs with any new Gatekeepers this period, most first. A club with none
+  // adds nothing to a share chart, so it only appears in the View all table.
   const withOnboarding = [...data].filter(d => d.count > 0).sort((a, b) => b.count - a.count)
   const total = withOnboarding.reduce((sum, d) => sum + d.count, 0)
-  const top = withOnboarding.slice(0, MAX_LEGEND)
   const otherCount = withOnboarding.slice(MAX_LEGEND).reduce((sum, d) => sum + d.count, 0)
-
   const segments = [
-    ...top.map((item, i) => ({ label: item.club_name, count: item.count, color: SEGMENT_COLORS[i] })),
-    ...(otherCount > 0 ? [{ label: 'Other Clubs', count: otherCount, color: OTHER_COLOR }] : []),
+    ...withOnboarding.slice(0, MAX_LEGEND).map((item, i) => ({ label: item.club_name, count: item.count, color: SEGMENT_COLORS[i] })),
+    ...(otherCount > 0 ? [{ label: 'Other clubs', count: otherCount, color: OTHER_COLOR }] : []),
   ]
-
-  let cumulative = 0
-  const gradientStops = segments.map(seg => {
-    const start = total > 0 ? (cumulative / total) * 100 : 0
-    cumulative += seg.count
-    const end = total > 0 ? (cumulative / total) * 100 : 0
-    return `${seg.color} ${start}% ${end}%`
-  }).join(', ')
-
-  const hasMore = data.length > 10
+  let offset = 0
+  const arcs = segments.map(seg => {
+    const len = total > 0 ? (seg.count / total) * CIRCUMFERENCE : 0
+    const arc = { ...seg, dash: `${Math.max(len - (segments.length > 1 ? 3 : 0), 0)} ${CIRCUMFERENCE}`, offset: -offset }
+    offset += len
+    return arc
+  })
+  const top = withOnboarding[0]
+  const topShare = top && total > 0 ? Math.round((top.count / total) * 100) : 0
+  const pct = (n: number) => (total > 0 ? Math.round((n / total) * 100) : 0)
 
   return (
     <>
-      <div className="flex h-full flex-col rounded-2xl bg-white p-5">
-        <div className="mb-6 flex items-center justify-between gap-2">
-          <h2 className="font-[family-name:var(--font-jakarta)] text-base font-bold text-[#0F172A]">Club Onboarding Progress</h2>
-          <div className="relative flex-shrink-0">
-            <select
-              value={filter}
-              onChange={e => handleFilter(e.target.value as OnboardingFilter)}
-              disabled={isPending}
-              className="appearance-none rounded-lg bg-[#F9F9F9] py-1.5 pl-3 pr-7 text-[13px] text-[#0F172A] focus:outline-none disabled:opacity-60"
-            >
-              {(Object.keys(FILTER_LABELS) as OnboardingFilter[]).map(f => (
-                <option key={f} value={f}>{FILTER_LABELS[f]}</option>
-              ))}
-            </select>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/icons/chevron-down.svg" alt="" className="pointer-events-none absolute right-2.5 top-1/2 h-[6px] w-[9px] -translate-y-1/2" />
+      <article className="hmm-card hmm-rise flex h-full min-w-0 flex-col px-[22px] py-5 max-sm:p-[18px]" style={{ '--d': '600ms' } as React.CSSProperties}>
+        <div className="mb-4 flex flex-wrap items-start gap-x-3 gap-y-2">
+          <div className="min-w-0 flex-[1_1_160px]">
+            <h2 className="font-[family-name:var(--font-inter)]! text-[15.5px] font-semibold! tracking-[-0.01em]! text-hmm-ink">Onboarding by club</h2>
+            <p className="mt-0.5 text-[12.5px] text-hmm-muted">New gatekeepers added</p>
+          </div>
+          <div role="group" aria-label="Onboarding period" className="inline-flex max-w-full flex-wrap gap-0.5 rounded-[9px] bg-hmm-subtle p-[3px]">
+            {FILTERS.map(f => (
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={filter === f.id}
+                onClick={() => handleFilter(f.id)}
+                disabled={isPending}
+                className={`whitespace-nowrap rounded-[7px] px-2.5 py-[5px] text-[12.5px] transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus disabled:cursor-progress ${
+                  filter === f.id ? 'bg-hmm-glass-strong font-semibold text-hmm-ink shadow-hmm' : 'font-medium text-hmm-ink-2 hover:text-hmm-ink'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
           </div>
         </div>
 
-        {total === 0 ? (
-          <p className="py-10 text-center text-sm text-gray-400">No data yet</p>
-        ) : (
-          <div className="flex items-center gap-6">
-            <div
-              className="relative h-[150px] w-[150px] flex-shrink-0 rounded-full"
-              style={{ background: `conic-gradient(${gradientStops})` }}
-            >
-              <div className="absolute inset-[20px] flex flex-col items-center justify-center rounded-full bg-white text-center">
-                <span className="text-[28px] font-extrabold leading-none text-[#0F172A]">{total}</span>
-                <span className="mt-1.5 text-[11px] font-medium leading-tight text-[#64748B]">
-                  Gatekeepers<br />Onboarded
-                </span>
-              </div>
-            </div>
-            <div className="flex min-w-0 flex-1 flex-col gap-4">
-              {segments.map(seg => (
-                <div key={seg.label} className="flex items-center gap-2 text-[13px]">
-                  <span className="h-2 w-2 flex-shrink-0 rounded-full" style={{ backgroundColor: seg.color }} />
-                  <span className="min-w-0 flex-1 truncate font-semibold text-[#0F172A]">{seg.label}</span>
-                  <span className="flex-shrink-0 font-extrabold text-black">{seg.count}</span>
-                  <span className="w-9 flex-shrink-0 text-right text-[12px] font-semibold text-[#BAB8B3]">
-                    {Math.round((seg.count / total) * 100)}%
-                  </span>
+        <div className={`flex flex-1 flex-col transition-opacity ${isPending ? 'opacity-50' : ''}`} aria-live="polite">
+          {total === 0 ? (
+            <p className="flex flex-1 items-center justify-center py-8 text-center text-[13px] text-hmm-muted">No new gatekeepers in this period</p>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center gap-[22px]">
+                <div className="relative h-[156px] w-[156px] flex-none">
+                  <svg viewBox="0 0 156 156" role="img" aria-label={`${total} new gatekeepers`} className="h-full w-full -rotate-90">
+                    <circle cx="78" cy="78" r={R} fill="none" strokeWidth="18" className="stroke-hmm-subtle" />
+                    {arcs.map(a => (
+                      <circle key={a.label} cx="78" cy="78" r={R} fill="none" strokeWidth="18" stroke={a.color} strokeDasharray={a.dash} strokeDashoffset={a.offset} />
+                    ))}
+                  </svg>
+                  <div className="absolute inset-0 grid place-content-center text-center">
+                    <b className="font-[family-name:var(--font-jakarta)] text-[30px] font-extrabold leading-none text-hmm-ink tabular-nums">{total}</b>
+                    <span className="mt-1 text-[11.5px] text-hmm-muted">onboarded</span>
+                  </div>
                 </div>
-              ))}
-            </div>
-          </div>
-        )}
+                <ul className="flex min-w-[160px] max-w-[420px] flex-1 flex-col gap-[9px]">
+                  {segments.map(seg => (
+                    <li key={seg.label} className="flex items-center gap-2 text-[13px] text-hmm-ink">
+                      <i aria-hidden="true" className="h-[9px] w-[9px] flex-none rounded-[3px]" style={{ background: seg.color }} />
+                      <span className="min-w-0 truncate">{seg.label}</span>
+                      <span className="ml-auto font-semibold tabular-nums">{seg.count}</span>
+                      <span className="w-[38px] text-right tabular-nums text-hmm-muted">{pct(seg.count)}%</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
 
-        {momChangePct !== null && (
-          <div className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-[#F6F5F5] p-3.5">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-[5px] bg-[#DBEAFE]">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/icons/users-filled-small.svg" alt="" width={14} height={14} />
-              </span>
-              <div className="flex flex-col">
-                <span className={`text-[15px] font-extrabold ${momChangePct >= 0 ? 'text-[#0F172A]' : 'text-[#DC2626]'}`}>
-                  {momChangePct >= 0 ? '+' : ''}{momChangePct}%
-                </span>
-                <span className="text-[11px] text-[#64748B]">
-                  {momChangePct >= 0 ? 'More' : 'Fewer'} gatekeepers onboarded {filter === 'this_quarter' ? 'this quarter' : filter === 'last_month' ? 'last month' : 'this month'}
+              <div className="mt-4 flex items-start gap-2.5 rounded-xl bg-hmm-amber-tint px-3.5 py-3 text-[13px] text-hmm-ink">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mt-px h-[18px] w-[18px] flex-none text-hmm-amber-ink">
+                  <path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z" />
+                </svg>
+                <span>
+                  {top.club_name} added {topShare}% of new gatekeepers.
+                  {momChangePct !== null && (
+                    <> <b className="font-semibold">{Math.abs(momChangePct)}% {momChangePct >= 0 ? 'more' : 'fewer'}</b> than {COMPARED_WITH[filter]}.</>
+                  )}
                 </span>
               </div>
-            </div>
-            <div className="flex flex-shrink-0 flex-col items-end gap-1">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/icons/trend-growth.svg" alt="" width={16} height={16} />
-              <span className="whitespace-nowrap text-[11px] text-[#64748B]">{VS_LABELS[filter]}</span>
-            </div>
-          </div>
-        )}
+            </>
+          )}
+        </div>
 
-        {hasMore && (
+        {data.length > 10 && (
           <button
+            type="button"
             onClick={() => setShowAll(true)}
-            className="mt-3 self-start text-xs font-bold text-[#1E4BB8] hover:underline"
+            className="mt-3.5 self-start rounded text-[12.5px] font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus"
           >
             View all {data.length} clubs →
           </button>
         )}
-      </div>
-      <ViewAllModal open={showAll} onClose={() => setShowAll(false)} data={data} />
+      </article>
+      {showAll && (
+        <ClubTableModal
+          title="New gatekeepers by club"
+          rows={data}
+          columns={[{ key: 'count', label: 'New', value: r => r.count }]}
+          defaultSort="count"
+          onClose={() => setShowAll(false)}
+        />
+      )}
     </>
   )
 }

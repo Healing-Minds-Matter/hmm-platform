@@ -1,58 +1,62 @@
 'use client'
 
-import { useState, useTransition } from 'react'
-import { getUpcomingEvents } from '@/actions/dashboard'
-import type { EventsData, EventsFilter } from '@/actions/dashboard'
-import { CERTIFICATION_PROGRAMME_EVENT, EVENT_TYPE_STYLES, eventTypeLabel } from '@/app/(dashboard)/super-admin/events/event-type'
+// Story 2.1 #5: upcoming events (not cancelled) for active clubs or open to
+// all, with its own range (Next 30 days by default), independent of the other
+// widgets. Portal redesign (Nov 2026) look; each event opens its details on
+// the Events page.
 
-// Short badge text per event type, for this compact widget.
+import { useState, useTransition } from 'react'
+import Link from 'next/link'
+import { getUpcomingEvents } from '@/actions/dashboard'
+import type { EventsData } from '@/actions/dashboard'
+import { EVENTS_FILTERS, type EventsFilter } from '@/lib/dashboard-events'
+import { CERTIFICATION_PROGRAMME_EVENT, EVENT_TYPE_STYLES, eventTypeLabel } from '@/app/(dashboard)/super-admin/events/event-type'
+import { formatOrgDate, formatOrgTime, isoToOrgDateTime } from '@/lib/org-date'
+
+// Short pill text per event type, for this compact list.
 const SHORT_LABEL: Record<string, string> = {
   [CERTIFICATION_PROGRAMME_EVENT]: 'Certification',
   awareness_program: 'Awareness',
   workshop: 'Workshop',
-  other: 'Other',
 }
-import { formatOrgDate, formatOrgTime } from '@/lib/org-date'
-
-const FILTER_LABELS: Record<EventsFilter, string> = {
-  next_7_days:  '7d',
-  next_30_days: '30d',
-  all_upcoming: 'All',
+const PILL_TONE: Record<string, string> = {
+  [CERTIFICATION_PROGRAMME_EVENT]: 'bg-hmm-navy-soft text-hmm-navy',
+  awareness_program: 'bg-hmm-amber-tint text-hmm-amber-ink',
+  workshop: 'bg-hmm-ok-soft text-hmm-ok',
 }
 
-const TYPE_SOLID: Record<string, { square: string; badge: string }> = {
-  [CERTIFICATION_PROGRAMME_EVENT]: { square: 'bg-blue-100',   badge: 'bg-blue-600' },
-  awareness_program: { square: 'bg-purple-100', badge: 'bg-purple-600' },
-  workshop:           { square: 'bg-green-100',  badge: 'bg-green-600' },
-  other:              { square: 'bg-gray-100',   badge: 'bg-gray-500' },
-}
-
-function typeSolid(type: string) {
-  return TYPE_SOLID[type] ?? TYPE_SOLID.other
+/** The Events page at this event's month, with its details open. */
+function eventHref(ev: EventsData['events'][number]): string {
+  const [year, month] = isoToOrgDateTime(ev.starts_at).date.split('-')
+  return `/super-admin/events?${new URLSearchParams({ view: 'month', year, month: String(Number(month)), event: ev.id })}`
 }
 
 function EventRow({ ev }: { ev: EventsData['events'][number] }) {
   // Shown in Sri Lanka time (see lib/org-date.ts).
-  const dateLabel = formatOrgDate(ev.starts_at, { month: 'short', day: '2-digit' })
-  const time = formatOrgTime(ev.starts_at, { hour: '2-digit', minute: '2-digit' })
-  const style = EVENT_TYPE_STYLES[ev.type] ?? EVENT_TYPE_STYLES.other
-  const solid = typeSolid(ev.type)
+  const mon = formatOrgDate(ev.starts_at, { month: 'short' }, 'en-GB')
+  const day = formatOrgDate(ev.starts_at, { day: '2-digit' }, 'en-GB')
+  const time = formatOrgTime(ev.starts_at, { hour: 'numeric', minute: '2-digit' }, 'en-GB')
+  const label = ev.type === 'other' ? eventTypeLabel(ev.type, ev.type_description) : SHORT_LABEL[ev.type] ?? (EVENT_TYPE_STYLES[ev.type] ?? EVENT_TYPE_STYLES.other).label
 
   return (
-    <div className="flex w-full items-center justify-between rounded-xl bg-[#F6F5F5] p-2">
-      <div className="flex items-center gap-2.5">
-        <div className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg ${solid.square}`}>
-          <span className={`h-2 w-2 rounded-full ${style.dot}`} />
-        </div>
-        <div className="min-w-0">
-          <p className="truncate text-xs font-bold text-[#0F172A]">{ev.title}</p>
-          <p className="truncate text-[11px] text-[#64748B]">{ev.club_name} • {dateLabel}, {time}</p>
-        </div>
-      </div>
-      <span className={`ml-2 flex-shrink-0 rounded px-2 py-0.5 text-[10px] font-bold text-white ${solid.badge}`}>
-        {ev.type === 'other' ? eventTypeLabel(ev.type, ev.type_description) : SHORT_LABEL[ev.type] ?? style.label}
-      </span>
-    </div>
+    <li className="border-hmm-line [&+&]:border-t">
+      <Link
+        href={eventHref(ev)}
+        className="group -mx-2 flex items-center gap-3 rounded-[10px] px-2 py-[11px] transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus"
+      >
+        <span className="flex h-[46px] w-[42px] flex-none flex-col items-center justify-center rounded-[10px] bg-hmm-amber-tint leading-[1.05] transition-transform group-hover:scale-105">
+          <small className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-hmm-muted">{mon}</small>
+          <b className="font-[family-name:var(--font-jakarta)] text-[17px] font-extrabold text-hmm-amber-ink">{day}</b>
+        </span>
+        <span className="min-w-0 flex-1">
+          <b className="block truncate text-[13.5px] font-semibold text-hmm-ink">{ev.title}</b>
+          <span className="block truncate text-[12px] text-hmm-muted">{ev.club_name} · {time}</span>
+        </span>
+        <span className={`flex-none whitespace-nowrap rounded-full px-[9px] py-[3px] text-[11.5px] font-semibold ${PILL_TONE[ev.type] ?? 'bg-hmm-subtle text-hmm-ink-2'}`}>
+          {label}
+        </span>
+      </Link>
+    </li>
   )
 }
 
@@ -65,50 +69,61 @@ export function EventsWidget({ initialData }: { initialData: EventsData }) {
     if (next === filter) return
     setFilter(next)
     startTransition(async () => {
-      const fresh = await getUpcomingEvents(next)
-      setData(fresh)
+      setData(await getUpcomingEvents(next))
     })
   }
+  const heading = EVENTS_FILTERS.find(f => f.id === filter)?.heading ?? ''
+  const shown = data.events.length
 
   return (
-    <div className="flex h-full flex-col rounded-2xl bg-white p-5">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <h2 className="font-[family-name:var(--font-jakarta)] text-base font-bold text-[#0F172A]">Upcoming Events</h2>
-          <span className="rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[11px] font-bold text-[#1E4BB8]">{data.total}</span>
+    <article className="hmm-card hmm-rise flex h-full min-w-0 flex-col px-[22px] py-5 max-sm:p-[18px]" style={{ '--d': '540ms' } as React.CSSProperties}>
+      <div className="mb-4 flex flex-wrap items-start gap-x-3 gap-y-2">
+        <div className="min-w-0 flex-[1_1_160px]">
+          <h2 className="font-[family-name:var(--font-inter)]! text-[15.5px] font-semibold! tracking-[-0.01em]! text-hmm-ink">Upcoming events</h2>
+          <p className="mt-0.5 text-[12.5px] text-hmm-muted" aria-live="polite">
+            {heading}{data.total > shown ? ` · ${shown} of ${data.total} shown` : ''}
+          </p>
         </div>
-        <div className="flex items-center gap-0.5 rounded-lg border border-[#E2E8F0] bg-[#F9F9F9] p-0.5">
-          {(Object.keys(FILTER_LABELS) as EventsFilter[]).map(f => (
+        <div role="group" aria-label="Events range" className="inline-flex max-w-full flex-wrap gap-0.5 rounded-[9px] bg-hmm-subtle p-[3px]">
+          {EVENTS_FILTERS.map(f => (
             <button
-              key={f}
-              onClick={() => setAndFetch(f)}
+              key={f.id}
+              type="button"
+              aria-pressed={filter === f.id}
+              onClick={() => setAndFetch(f.id)}
               disabled={isPending}
-              className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors disabled:opacity-50 ${
-                filter === f ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#475569] hover:text-[#0F172A]'
+              className={`whitespace-nowrap rounded-[7px] px-2.5 py-[5px] text-[12.5px] transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus disabled:cursor-progress ${
+                filter === f.id ? 'bg-hmm-glass-strong font-semibold text-hmm-ink shadow-hmm' : 'font-medium text-hmm-ink-2 hover:text-hmm-ink'
               }`}
             >
-              {FILTER_LABELS[f]}
+              {f.button}
             </button>
           ))}
         </div>
       </div>
 
-      {data.events.length === 0 ? (
-        <p className="flex flex-1 items-center justify-center py-6 text-center text-sm text-gray-400">No upcoming events in this period</p>
-      ) : (
-        <div className="flex flex-1 flex-col gap-2.5">
-          {data.events.map(ev => (
-            <EventRow key={ev.id} ev={ev} />
-          ))}
-        </div>
-      )}
-
-      <div className="mt-3 flex items-center justify-between border-t border-[#E2E8F0] pt-3 text-[11px]">
-        <span className="text-[#64748B]">{data.total} event{data.total !== 1 ? 's' : ''} in this period</span>
-        <a href="/super-admin/events" className="flex items-center gap-1 font-bold text-[#1E4BB8] hover:underline">
-          View Full Calendar →
-        </a>
+      <div className={`flex flex-1 flex-col transition-opacity ${isPending ? 'opacity-50' : ''}`}>
+        {shown === 0 ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-2 px-3 py-6 text-center">
+            <span aria-hidden="true" className="grid h-11 w-11 place-items-center rounded-xl bg-hmm-subtle text-hmm-navy">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></svg>
+            </span>
+            <b className="text-[14px] font-semibold text-hmm-ink">No events scheduled</b>
+            <p className="max-w-[30ch] text-[12.5px] text-hmm-muted">Nothing is planned for this period.</p>
+          </div>
+        ) : (
+          <ul className="flex flex-col">
+            {data.events.map(ev => <EventRow key={ev.id} ev={ev} />)}
+          </ul>
+        )}
       </div>
-    </div>
+
+      <div className="mt-3.5 flex flex-wrap justify-between gap-3 border-t border-hmm-line pt-3 text-[12.5px] text-hmm-muted">
+        <span><b className="font-semibold text-hmm-ink">{data.total}</b> event{data.total !== 1 ? 's' : ''} in this period</span>
+        <Link href="/super-admin/events" className="rounded font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">
+          View calendar →
+        </Link>
+      </div>
+    </article>
   )
 }

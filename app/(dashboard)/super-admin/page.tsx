@@ -7,6 +7,7 @@ import { StackedBarWidget } from '@/components/dashboard/stacked-bar-widget'
 import { OnboardingWidget } from '@/components/dashboard/onboarding-widget'
 import { EventsWidget } from '@/components/dashboard/events-widget'
 import { CertTypesCard } from '@/components/dashboard/cert-types-card'
+import { ExpiringCard } from '@/components/dashboard/expiring-card'
 import { KpiCards, OverviewHeader } from '@/components/dashboard/overview-kpis'
 import { loadDashboardKpis } from '@/lib/dashboard-kpis.server'
 
@@ -31,7 +32,7 @@ export default async function SuperAdminDashboard() {
 
   return (
     // data-hmm-page: redesigned page, so the portal background shows through
-    // (globals.css .hmm-main). Sections below the figures are restyled next.
+    // (globals.css .hmm-main).
     <div data-hmm-page className="flex flex-col gap-5 p-6 max-sm:p-4">
 
       <OverviewHeader activeClubs={kpis.clubs.active} />
@@ -47,9 +48,14 @@ export default async function SuperAdminDashboard() {
       {/* ── Certifications by type (Story 10.12 Sc03) ── */}
       <CertTypesCard />
 
-      {/* ── Not redesigned yet: events and onboarding (D4) ── */}
-      <EventsWidget initialData={data.upcomingEvents} />
-      <OnboardingWidget initialData={data.onboardingProgress} initialMomChangePct={data.onboardingMomChangePct} />
+      {/* ── Bottom row: expiring certificates, upcoming events (Story 2.1 #5),
+          onboarding by club (Story 2.1 #3). Two across on tablets, the last
+          one full width. ── */}
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3 [&>:last-child]:md:col-span-2 [&>:last-child]:xl:col-span-1">
+        <ExpiringCard />
+        <EventsWidget initialData={data.upcomingEvents} />
+        <OnboardingWidget initialData={data.onboardingProgress} initialMomChangePct={data.onboardingMomChangePct} />
+      </div>
 
     </div>
   )
