@@ -186,6 +186,12 @@ h1 { letter-spacing: -0.035em; }
   100% { border-radius: 55% 45% 38% 62%/62% 38% 62% 38%; }
 }
 
+/* Menus and pop-ups appearing. */
+@keyframes hmm-pop { from { opacity: 0; transform: scale(.96) translateY(6px); } }
+@keyframes hmm-fade { from { opacity: 0; } }
+.hmm-pop { animation: hmm-pop .2s cubic-bezier(.2, .9, .3, 1.2); }
+.hmm-fade { animation: hmm-fade .18s ease; }
+
 @media (prefers-reduced-motion: reduce) {
-  .hmm-orbs i { animation: none; }
+  .hmm-orbs i, .hmm-pop, .hmm-fade { animation: none; }
 }
