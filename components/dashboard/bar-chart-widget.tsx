@@ -1,94 +1,29 @@
 'use client'
 
+// Story 2.1 #1: active Gatekeepers per active club, most first, with the
+// count on hover and a View all table when there are more clubs than fit.
+// Portal redesign (Nov 2026) look.
+
 import { useState } from 'react'
-import { ScrollTable } from '@/components/scroll-table'
-import { countTickStep } from '@/lib/chart-scale'
 import Link from 'next/link'
+import { countTickStep } from '@/lib/chart-scale'
 import type { BarItem } from '@/actions/dashboard'
+import { ClubTableModal } from '@/components/dashboard/club-table-modal'
 
 const MAX_VISIBLE = 7
-const CHART_HEIGHT = 180
+// The chart grows to fill the card when the card beside it is taller.
+const MIN_CHART_HEIGHT = 180
 
-type SortKey = 'name' | 'count'
-type SortDir = 'asc' | 'desc'
-
-function ViewAllModal({
-  open,
-  onClose,
-  title,
-  data,
-}: {
-  open: boolean
-  onClose: () => void
-  title: string
-  data: BarItem[]
-}) {
-  const [sortKey, setSortKey] = useState<SortKey>('count')
-  const [sortDir, setSortDir] = useState<SortDir>('desc')
-
-  if (!open) return null
-
-  const sorted = [...data].sort((a, b) => {
-    const mul = sortDir === 'asc' ? 1 : -1
-    return sortKey === 'name'
-      ? a.club_name.localeCompare(b.club_name) * mul
-      : (a.count - b.count) * mul
-  })
-
-  const toggle = (key: SortKey) => {
-    if (sortKey === key) setSortDir(d => (d === 'asc' ? 'desc' : 'asc'))
-    else { setSortKey(key); setSortDir('desc') }
-  }
-
-  const arrow = (key: SortKey) => sortKey === key ? (sortDir === 'asc' ? ' ↑' : ' ↓') : ''
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-      onClick={e => e.target === e.currentTarget && onClose()}
-    >
-      <div className="flex max-h-[80vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
-          <h2 className="text-base font-semibold text-[#0F172A]">{title} — All Clubs</h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-lg leading-none" aria-label="Close">
-            ✕
-          </button>
-        </div>
-        <ScrollTable label="All clubs" minWidth={360} className="overflow-auto">
-          <table className="min-w-full divide-y divide-gray-100">
-            <thead className="sticky top-0 bg-gray-50">
-              <tr>
-                <th className="cursor-pointer select-none px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 hover:text-gray-800" onClick={() => toggle('name')}>
-                  Club{arrow('name')}
-                </th>
-                <th className="cursor-pointer select-none px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500 hover:text-gray-800" onClick={() => toggle('count')}>
-                  Count{arrow('count')}
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100 bg-white">
-              {sorted.map(row => (
-                <tr key={row.club_id} className="hover:bg-gray-50">
-                  <td className="px-6 py-3 text-sm text-gray-900">{row.club_name}</td>
-                  <td className="px-6 py-3 text-right text-sm font-medium text-gray-700">{row.count}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </ScrollTable>
-      </div>
-    </div>
-  )
-}
-
-// Smallest "nice" step (1/2/5/10 × a power of 10) so the Y axis reads like
-// 0/20/40/60/80 rather than an arbitrary max — matches the real design.
-function VerticalBar({ item, scaleMax }: { item: BarItem; scaleMax: number }) {
+function VerticalBar({ item, scaleMax, index }: { item: BarItem; scaleMax: number; index: number }) {
   const pct = scaleMax > 0 ? Math.max((item.count / scaleMax) * 100, item.count > 0 ? 2 : 0) : 0
+  const label = `${item.club_name}: ${item.count} active gatekeeper${item.count === 1 ? '' : 's'}`
   return (
-    <div className="flex flex-1 flex-col items-center justify-end" style={{ height: CHART_HEIGHT }}>
-      <span className="mb-1 text-[8px] font-semibold text-[#7A859E]">{item.count}</span>
-      <div className="w-full max-w-[45px] bg-[#022C51]" style={{ height: `${pct}%` }} />
+    <div className="group relative flex h-full min-w-0 flex-1 flex-col items-center justify-end" title={label}>
+      <span className="mb-1 text-[11px] font-semibold tabular-nums text-hmm-ink-2">{item.count}</span>
+      <div
+        className="hmm-grow w-full max-w-[44px] rounded-t-md bg-hmm-amber transition-[filter] group-hover:brightness-110"
+        style={{ height: `${pct}%`, '--d': `${200 + index * 50}ms` } as React.CSSProperties}
+      />
     </div>
   )
 }
@@ -104,67 +39,68 @@ export function BarChartWidget({ data }: { data: BarItem[] }) {
   const step = countTickStep(maxCount)
   const scaleMax = step * 4
   const gridLabels = [scaleMax, step * 3, step * 2, step, 0]
+  const linkClass = 'flex-none rounded text-[12.5px] font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus'
 
   return (
     <>
-      <div className="flex h-full flex-col rounded-2xl bg-white p-5">
-        <div className="mb-1 flex items-center justify-between gap-2">
-          <h2 className="font-[family-name:var(--font-jakarta)] text-base font-bold text-[#0F172A]">Active Gatekeepers by Club</h2>
+      <article className="hmm-card hmm-rise flex h-full min-w-0 flex-col px-[22px] py-5 max-sm:p-[18px]" style={{ '--d': '300ms' } as React.CSSProperties}>
+        <div className="mb-4 flex flex-wrap items-start gap-x-3 gap-y-1">
+          <div className="min-w-0 flex-[1_1_160px]">
+            <h2 className="font-[family-name:var(--font-inter)]! text-[15.5px] font-semibold! tracking-[-0.01em]! text-hmm-ink">Active gatekeepers by club</h2>
+            <p className="mt-0.5 text-[12.5px] text-hmm-muted">Most first</p>
+          </div>
           {hasMore ? (
-            <button
-              onClick={() => setShowAll(true)}
-              className="flex items-center gap-1 text-xs font-bold text-[#1E4BB8] hover:underline"
-            >
-              View all {data.length} clubs ↗
+            <button type="button" onClick={() => setShowAll(true)} className={linkClass}>
+              View all {data.length} clubs →
             </button>
           ) : (
-            <Link
-              href="/super-admin/clubs"
-              className="flex items-center gap-1 text-xs font-bold text-[#1E4BB8] hover:underline"
-            >
-              View all clubs ↗
-            </Link>
+            <Link href="/super-admin/clubs" className={linkClass}>View clubs →</Link>
           )}
         </div>
-        <p className="mb-4 text-[11px] text-[#64748B]">Descending order of active gatekeepers.</p>
 
         {data.length === 0 ? (
-          <p className="py-10 text-center text-sm text-gray-400">No data yet</p>
+          <p className="py-10 text-center text-[13px] text-hmm-muted">No active clubs yet</p>
         ) : (
           <>
-            <div className="relative ml-6" style={{ height: CHART_HEIGHT }}>
-              <div className="absolute -left-6 top-0 flex h-full flex-col justify-between text-right text-[8px] font-bold text-[#565555]">
-                {gridLabels.map(v => <span key={v}>{v}</span>)}
+            <div className="relative ml-7 flex-1" style={{ minHeight: MIN_CHART_HEIGHT }}>
+              <div aria-hidden="true" className="absolute -left-7 top-0 flex h-full flex-col justify-between text-right text-[10.5px] tabular-nums text-hmm-muted">
+                {gridLabels.map(v => <span key={v} className="-translate-y-1/2 first:translate-y-0 last:translate-y-0">{v}</span>)}
               </div>
               {gridLabels.map(v => (
                 <div
                   key={v}
-                  className="absolute left-0 right-0 border-t border-[#E2E8F0]"
+                  aria-hidden="true"
+                  className="absolute left-0 right-0 border-t border-hmm-line"
                   style={{ bottom: scaleMax > 0 ? `${(v / scaleMax) * 100}%` : 0 }}
                 />
               ))}
-              <div className="absolute inset-0 flex items-end gap-1.5 px-1">
-                {visible.map(item => <VerticalBar key={item.club_id} item={item} scaleMax={scaleMax} />)}
+              <div className="absolute inset-0 flex items-end gap-2 px-1">
+                {visible.map((item, i) => <VerticalBar key={item.club_id} item={item} scaleMax={scaleMax} index={i} />)}
               </div>
             </div>
-            <div className="ml-6 flex gap-1.5 px-1 pt-1.5">
+            <div className="ml-7 flex gap-2 px-1 pt-2">
               {visible.map(item => (
-                <span key={item.club_id} className="flex-1 truncate text-center text-[7px] font-semibold text-[#0F172A]">
+                <span key={item.club_id} title={item.club_name} className="min-w-0 flex-1 truncate text-center text-[11px] font-medium text-hmm-ink-2">
                   {item.club_name}
                 </span>
               ))}
             </div>
+            <div className="mt-auto pt-4">
+              <p className="border-t border-hmm-line pt-3 text-[12.5px] text-hmm-muted">
+                Average: <span className="font-semibold text-hmm-ink">{average} gatekeeper{average !== 1 ? 's' : ''}</span> per club
+              </p>
+            </div>
           </>
         )}
-
-        {data.length > 0 && (
-          <div className="mt-4 border-t border-[#E2E8F0] pt-3 text-[11px] text-[#64748B]">
-            Average: <span className="font-bold text-[#0F172A]">{average} gatekeeper{average !== 1 ? 's' : ''}</span> per club
-          </div>
-        )}
-      </div>
-      {hasMore && (
-        <ViewAllModal open={showAll} onClose={() => setShowAll(false)} title="Active Gatekeepers by Club" data={data} />
+      </article>
+      {showAll && (
+        <ClubTableModal
+          title="Active gatekeepers by club"
+          rows={data}
+          columns={[{ key: 'count', label: 'Active', value: r => r.count }]}
+          defaultSort="count"
+          onClose={() => setShowAll(false)}
+        />
       )}
     </>
   )
