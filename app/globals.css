@@ -49,6 +49,15 @@
   --hmm-orb-5: rgba(2, 44, 81, .07);
   --hmm-shadow: 0 1px 1px rgba(15, 23, 42, .03), 0 8px 24px -12px rgba(15, 23, 42, .14);
   --hmm-shadow-lg: 0 24px 60px -18px rgba(15, 23, 42, .30);
+  --hmm-shadow-hover: 0 2px 4px rgba(15, 23, 42, .04), 0 18px 40px -16px rgba(15, 23, 42, .22);
+  --hmm-glass-line-hover: rgba(255, 255, 255, .95);
+  /* Inner panel of a figure card, and the calm chart colours */
+  --hmm-inset: rgba(250, 248, 243, .78);
+  --hmm-chart-ok: #6FB3A0;
+  --hmm-chart-err: #E39A86;
+  --hmm-chart-none: #C3CDD8;
+  --hmm-chart-bar: #FBDB8C;
+  --hmm-chart-track: #DCE3EA;
 }
 
 :root.hmm-dark {
@@ -89,6 +98,14 @@
   --hmm-orb-5: rgba(33, 69, 127, .28);
   --hmm-shadow: 0 1px 1px rgba(0, 0, 0, .2), 0 10px 30px -14px rgba(0, 0, 0, .6);
   --hmm-shadow-lg: 0 24px 60px -18px rgba(0, 0, 0, .75);
+  --hmm-shadow-hover: 0 18px 44px -16px rgba(0, 0, 0, .8);
+  --hmm-glass-line-hover: rgba(255, 255, 255, .16);
+  --hmm-inset: rgba(10, 19, 34, .45);
+  --hmm-chart-ok: #7CC2B0;
+  --hmm-chart-err: #E39A86;
+  --hmm-chart-none: #4A5B74;
+  --hmm-chart-bar: #6E4410;
+  --hmm-chart-track: #2B3C57;
 }
 
 @theme inline {
@@ -132,6 +149,13 @@
   --color-hmm-scrim: var(--hmm-scrim);
   --shadow-hmm: var(--hmm-shadow);
   --shadow-hmm-lg: var(--hmm-shadow-lg);
+  --shadow-hmm-hover: var(--hmm-shadow-hover);
+  --color-hmm-inset: var(--hmm-inset);
+  --color-hmm-chart-ok: var(--hmm-chart-ok);
+  --color-hmm-chart-err: var(--hmm-chart-err);
+  --color-hmm-chart-none: var(--hmm-chart-none);
+  --color-hmm-chart-bar: var(--hmm-chart-bar);
+  --color-hmm-chart-track: var(--hmm-chart-track);
 }
 
 body {
@@ -192,6 +216,28 @@ h1 { letter-spacing: -0.035em; }
 .hmm-pop { animation: hmm-pop .2s cubic-bezier(.2, .9, .3, 1.2); }
 .hmm-fade { animation: hmm-fade .18s ease; }
 
+/* Redesigned page cards: frosted panel that lifts a little on hover, and
+   rises in when the page loads (stagger with style={{ '--d': '80ms' }}). */
+.hmm-card {
+  background: var(--hmm-glass);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid var(--hmm-glass-line);
+  border-radius: 20px;
+  box-shadow: var(--hmm-shadow);
+  transition: transform .25s cubic-bezier(.2, .8, .2, 1), box-shadow .25s, border-color .25s;
+}
+.hmm-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--hmm-shadow-hover);
+  border-color: var(--hmm-glass-line-hover);
+}
+@keyframes hmm-rise { from { opacity: 0; transform: translateY(14px) scale(.985); } }
+.hmm-rise { animation: hmm-rise .65s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: var(--d, 0ms); }
+@keyframes hmm-grow { from { transform: scaleY(0); } }
+.hmm-grow { transform-origin: bottom; animation: hmm-grow .6s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: var(--d, 0ms); }
+
 @media (prefers-reduced-motion: reduce) {
-  .hmm-orbs i, .hmm-pop, .hmm-fade { animation: none; }
+  .hmm-orbs i, .hmm-pop, .hmm-fade, .hmm-rise, .hmm-grow { animation: none; }
+  .hmm-card, .hmm-card:hover { transition: none; transform: none; }
 }

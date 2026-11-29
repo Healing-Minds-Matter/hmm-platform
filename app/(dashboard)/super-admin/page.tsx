@@ -7,7 +7,8 @@ import { StackedBarWidget } from '@/components/dashboard/stacked-bar-widget'
 import { OnboardingWidget } from '@/components/dashboard/onboarding-widget'
 import { EventsWidget } from '@/components/dashboard/events-widget'
 import { CertificationFiguresCard } from '@/components/certifications/certification-figures-card'
-import { ExecutiveBanner } from '@/components/dashboard/executive-banner'
+import { KpiCards, OverviewHeader } from '@/components/dashboard/overview-kpis'
+import { loadDashboardKpis } from '@/lib/dashboard-kpis.server'
 
 export const metadata = { title: 'Dashboard — HMM Super Admin' }
 
@@ -26,35 +27,18 @@ export default async function SuperAdminDashboard() {
 
   if (profile?.role !== 'super_admin') redirect('/champion')
 
-  const data = await getDashboardData()
+  const [data, kpis] = await Promise.all([getDashboardData(), loadDashboardKpis(supabase)])
 
   return (
-    <div className="flex flex-col gap-5 p-6 max-sm:p-4">
+    // data-hmm-page: redesigned page, so the portal background shows through
+    // (globals.css .hmm-main). Sections below the figures are restyled next.
+    <div data-hmm-page className="flex flex-col gap-5 p-6 max-sm:p-4">
 
-      <ExecutiveBanner activeClubCount={data.activeGatekeepersPerClub.length} />
+      <OverviewHeader activeClubs={kpis.clubs.active} />
+      <KpiCards kpis={kpis} />
 
-      {/* ── Row 1: Total Champions (4) · Upcoming Events (8). Certification figures are in the per-type table below. ── */}
-      <div className="grid grid-cols-12 gap-5 max-lg:grid-cols-1">
-
-        {/* Total Champions */}
-        <div className="col-span-4 max-lg:col-span-1 flex flex-col rounded-2xl bg-white p-5">
-          <h2 className="font-[family-name:var(--font-jakarta)] text-base font-bold text-[#0F172A]">Total Champions</h2>
-          <p className="mt-2 font-[family-name:var(--font-jakarta)] text-[38px] font-black tracking-tight text-[#0F172A]">
-            {data.totalActiveChampions.toLocaleString()}
-          </p>
-          <p className="mt-1 text-xs text-[#475569]">
-            Dedicated coordinators leading mental health initiatives and guiding student gatekeepers.
-          </p>
-          <div className="mt-auto flex items-center gap-1.5 border-t border-[rgba(226,232,240,0.8)] pt-3 text-[11px] font-semibold text-[#1C1E21]">
-            Active Champions across {data.activeGatekeepersPerClub.length} club{data.activeGatekeepersPerClub.length !== 1 ? 's' : ''}
-          </div>
-        </div>
-
-        {/* Upcoming Events */}
-        <div className="col-span-8 max-lg:col-span-1">
-          <EventsWidget initialData={data.upcomingEvents} />
-        </div>
-      </div>
+      {/* ── Upcoming Events ── */}
+      <EventsWidget initialData={data.upcomingEvents} />
 
       {/* ── Row 2: Active Gatekeepers by Club (6) · Club Onboarding Progress (6) ── */}
       <div className="grid grid-cols-12 gap-5 max-lg:grid-cols-1">
