@@ -2,14 +2,14 @@
 
 // Story 2.1 #5: upcoming events (not cancelled) for active clubs or open to
 // all, with its own range (Next 30 days by default), independent of the other
-// widgets. Portal redesign (Nov 2026) look; each event opens its details on
+// widgets; All upcoming by default (lib/dashboard-events.ts). Portal redesign (Nov 2026) look; each event opens its details on
 // the Events page.
 
 import { useState, useTransition } from 'react'
 import Link from 'next/link'
 import { getUpcomingEvents } from '@/actions/dashboard'
 import type { EventsData } from '@/actions/dashboard'
-import { EVENTS_FILTERS, type EventsFilter } from '@/lib/dashboard-events'
+import { DEFAULT_EVENTS_FILTER, EVENTS_FILTERS, type EventsFilter } from '@/lib/dashboard-events'
 import { CERTIFICATION_PROGRAMME_EVENT, EVENT_TYPE_STYLES, eventTypeLabel } from '@/app/(dashboard)/super-admin/events/event-type'
 import { formatOrgDate, formatOrgTime, isoToOrgDateTime } from '@/lib/org-date'
 
@@ -61,7 +61,7 @@ function EventRow({ ev }: { ev: EventsData['events'][number] }) {
 }
 
 export function EventsWidget({ initialData }: { initialData: EventsData }) {
-  const [filter, setFilter] = useState<EventsFilter>('next_30_days')
+  const [filter, setFilter] = useState<EventsFilter>(DEFAULT_EVENTS_FILTER)
   const [data, setData] = useState(initialData)
   const [isPending, startTransition] = useTransition()
 

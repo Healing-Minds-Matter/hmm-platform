@@ -16,7 +16,11 @@ export const EVENT_WINDOW_DAYS: Record<EventsFilter, number | null> = {
   all_upcoming: null,
 }
 
-/** The range buttons, in the design's order. Next 30 days is the default (Story 2.1). */
+/** Selected when the dashboard opens. All upcoming, as in the latest design
+ *  (Story 2.1 originally said Next 30 days; changed at the user's request, 30 Nov 2026). */
+export const DEFAULT_EVENTS_FILTER: EventsFilter = 'all_upcoming'
+
+/** The range buttons, in the design's order (All first). */
 export const EVENTS_FILTERS: { id: EventsFilter; button: string; heading: string }[] = [
   { id: 'all_upcoming', button: 'All', heading: 'All upcoming' },
   { id: 'next_7_days', button: '7 days', heading: 'Next 7 days' },
