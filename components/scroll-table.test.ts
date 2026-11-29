@@ -79,6 +79,7 @@ const SUPER_ADMIN_TABLE_FILES = [
   'components/certifications/design-versions.tsx',
   // The dashboard's per-club charts share one "View all clubs" table.
   'components/dashboard/club-table-modal.tsx',
+  'components/dashboard/cert-types-card.tsx',
   'components/dashboard/onboarding-widget.tsx',
 ]
 const SHARED_WITH_CHAMPION = [
