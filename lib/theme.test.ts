@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { themeFromCookie } from '@/lib/theme'
+import { sidebarCollapsedFromCookie, themeFromCookie } from '@/lib/theme'
 
 // Portal redesign: dark unless this browser chose light.
 describe('themeFromCookie', () => {
@@ -11,5 +11,13 @@ describe('themeFromCookie', () => {
     expect(themeFromCookie('light')).toBe('light')
     expect(themeFromCookie('dark')).toBe('dark')
     expect(themeFromCookie('anything-else')).toBe('dark')
+  })
+})
+
+describe('sidebarCollapsedFromCookie', () => {
+  it('is open (full width) unless this browser collapsed it', () => {
+    expect(sidebarCollapsedFromCookie(undefined)).toBe(false)
+    expect(sidebarCollapsedFromCookie('full')).toBe(false)
+    expect(sidebarCollapsedFromCookie('mini')).toBe(true)
   })
 })

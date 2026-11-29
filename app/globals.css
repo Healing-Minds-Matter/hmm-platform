@@ -147,3 +147,45 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 h1 { letter-spacing: -0.035em; }
+
+/* ── Redesign: frosted panels and the slow background shapes ───────────────── */
+.hmm-glass {
+  background: var(--hmm-glass);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+}
+:root.hmm-dark .hmm-glass {
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  backdrop-filter: blur(20px) saturate(140%);
+}
+
+/* Content area: old light grey until the page inside is redesigned. */
+.hmm-main { background: #F5F7FA; }
+.hmm-main:has([data-hmm-page]) { background: transparent; }
+
+/* Native controls (scrollbars, selects) follow the theme inside redesigned chrome only. */
+.hmm-chrome { color-scheme: light; }
+:root.hmm-dark .hmm-chrome { color-scheme: dark; }
+
+.hmm-orbs { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.hmm-orbs i { position: absolute; filter: blur(60px); will-change: transform, border-radius; opacity: .95; }
+.hmm-orbs i:nth-child(1) { width: 40vmax; height: 34vmax; left: -20vmax; top: -20vmax; background: var(--hmm-orb-1); border-radius: 42% 58% 62% 38%/45% 40% 60% 55%; animation: hmm-path1 10s ease-in-out infinite alternate, hmm-morph 8s ease-in-out infinite alternate; }
+.hmm-orbs i:nth-child(2) { width: 40vmax; height: 40vmax; right: -12vmax; top: 4vmax; background: var(--hmm-orb-3); border-radius: 58% 42% 38% 62%/52% 60% 40% 48%; animation: hmm-path2 12s ease-in-out infinite alternate, hmm-morph 9s ease-in-out infinite alternate-reverse; }
+.hmm-orbs i:nth-child(3) { width: 46vmax; height: 36vmax; left: 22vmax; bottom: -18vmax; background: var(--hmm-orb-2); border-radius: 50% 50% 40% 60%/60% 45% 55% 40%; animation: hmm-path3 11s ease-in-out infinite alternate, hmm-morph 8.5s ease-in-out infinite alternate; }
+.hmm-orbs i:nth-child(4) { width: 26vmax; height: 24vmax; left: 38vmax; top: 18vmax; background: var(--hmm-orb-4); border-radius: 60% 40% 55% 45%/50% 55% 45% 50%; animation: hmm-path4 9s ease-in-out infinite alternate, hmm-morph 7s ease-in-out infinite alternate-reverse; }
+.hmm-orbs i:nth-child(5) { width: 30vmax; height: 26vmax; right: 6vmax; bottom: -8vmax; background: var(--hmm-orb-5); border-radius: 45% 55% 50% 50%/55% 45% 55% 45%; animation: hmm-path5 13s ease-in-out infinite alternate, hmm-morph 10s ease-in-out infinite alternate; }
+@keyframes hmm-path1 { 50% { transform: translate(14vmax, 8vmax) rotate(25deg) scale(1.1); } 100% { transform: translate(6vmax, 18vmax) rotate(-10deg) scale(.95); } }
+@keyframes hmm-path2 { 50% { transform: translate(-16vmax, 10vmax) rotate(-30deg) scale(1.12); } 100% { transform: translate(-6vmax, 22vmax) rotate(15deg); } }
+@keyframes hmm-path3 { 50% { transform: translate(-14vmax, -10vmax) rotate(20deg) scale(1.08); } 100% { transform: translate(12vmax, -16vmax) rotate(-15deg) scale(.92); } }
+@keyframes hmm-path4 { 50% { transform: translate(-18vmax, 12vmax) scale(1.25); } 100% { transform: translate(16vmax, -6vmax) scale(.9); } }
+@keyframes hmm-path5 { 50% { transform: translate(-20vmax, -12vmax) rotate(30deg) scale(1.15); } 100% { transform: translate(-8vmax, -24vmax) rotate(-20deg); } }
+@keyframes hmm-morph {
+  0% { border-radius: 42% 58% 62% 38%/45% 40% 60% 55%; }
+  33% { border-radius: 62% 38% 45% 55%/58% 62% 38% 42%; }
+  66% { border-radius: 38% 62% 55% 45%/40% 55% 45% 60%; }
+  100% { border-radius: 55% 45% 38% 62%/62% 38% 62% 38%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hmm-orbs i { animation: none; }
+}
