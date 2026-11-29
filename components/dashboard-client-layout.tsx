@@ -15,14 +15,14 @@ import { NotificationBell, type BellNotification } from '@/components/notificati
 import { ModalOverlay } from '@/components/modal-overlay'
 import { MobileNavDrawer } from '@/components/mobile-nav-drawer'
 import { logoutAction, sessionHeartbeatAction, sessionTimeoutLogoutAction } from '@/actions/auth'
-import { SIDEBAR_COOKIE, rememberCookie } from '@/lib/theme'
+import { DARK_CLASS, SIDEBAR_COOKIE, THEME_COOKIE, rememberCookie, type Theme } from '@/lib/theme'
 
 interface Profile {
   full_name: string
   role: 'super_admin' | 'champion' | 'gatekeeper'
 }
 
-// ── Sidebar icons (24px line icons from the redesign) ─────────────────────────
+// ── Icons (24px line icons from the redesign) ─────────────────────────
 
 const PATHS = {
   dash: <><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></>,
@@ -36,6 +36,13 @@ const PATHS = {
   perm: <><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>,
   left: <path d="m15 18-6-6 6-6" />,
   right: <path d="m9 18 6-6-6-6" />,
+  menu: <path d="M4 6h16M4 12h16M4 18h16" />,
+  moon: <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />,
+  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>,
+  help: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2.2-2.4 3.7" /><path d="M12 17h.01" /></>,
+  search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></>,
+  user: <><circle cx="12" cy="8" r="4" /><path d="M5 21a7 7 0 0 1 14 0" /></>,
+  out: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5M21 12H9" /></>,
 } as const
 
 type IconName = keyof typeof PATHS
@@ -220,20 +227,46 @@ function Sidebar({
   )
 }
 
+// ── Top bar pieces ────────────────────────────────────────────────────────────
+
+const ICON_BTN =
+  'relative grid h-[38px] w-[38px] flex-none place-items-center rounded-[10px] text-hmm-ink-2 transition-colors hover:bg-hmm-subtle hover:text-hmm-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus'
+
+function ThemeToggle({ initialTheme }: { initialTheme: Theme }) {
+  const [theme, setTheme] = useState<Theme>(initialTheme)
+  const toggle = () => {
+    const next: Theme = theme === 'dark' ? 'light' : 'dark'
+    document.documentElement.classList.toggle(DARK_CLASS, next === 'dark')
+    rememberCookie(THEME_COOKIE, next)
+    setTheme(next)
+  }
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+      title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+      className={ICON_BTN}
+    >
+      <Icon name={theme === 'dark' ? 'sun' : 'moon'} className="h-[19px] w-[19px]" />
+    </button>
+  )
+}
+
 function getInitials(name: string): string {
   return name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()
 }
 
-function ProfileMenu({ fullName, roleLabel, initials, profileHref }: { fullName: string; roleLabel: string; initials: string; profileHref: string }) {
+const MENU_ITEM =
+  'flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2.5 text-left text-[13.5px] font-medium transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:bg-hmm-subtle'
+
+function ProfileMenu({ fullName, roleLabel, profileHref, homeHref }: { fullName: string; roleLabel: string; profileHref: string; homeHref: string }) {
   const [open, setOpen] = useState(false)
   const [isPending, startTransition] = useTransition()
   const [confirmLogout, setConfirmLogout] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
-  const cancelRef = useRef<HTMLButtonElement>(null)
   // Focus returns here after the logout confirm closes (its Log out menu item is gone by then).
   const menuButtonRef = useRef<HTMLButtonElement>(null)
-  // Focus the safe choice when the confirmation opens.
-  useEffect(() => { if (confirmLogout) cancelRef.current?.focus() }, [confirmLogout])
 
   useEffect(() => {
     if (!open) return
@@ -241,7 +274,7 @@ function ProfileMenu({ fullName, roleLabel, initials, profileHref }: { fullName:
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) setOpen(false)
     }
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
+      if (e.key === 'Escape') { setOpen(false); menuButtonRef.current?.focus() }
     }
     document.addEventListener('mousedown', handlePointerDown)
     document.addEventListener('keydown', handleKeyDown)
@@ -252,50 +285,43 @@ function ProfileMenu({ fullName, roleLabel, initials, profileHref }: { fullName:
   }, [open])
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className="relative ml-1 border-l border-hmm-line pl-2.5">
       <button
         ref={menuButtonRef}
         type="button"
         onClick={() => setOpen(v => !v)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="flex items-center gap-2.5 rounded-lg group"
+        className="flex items-center gap-2.5 rounded-xl px-1.5 py-1 text-left transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus"
       >
-        {/* Phones (under 640px): initials only, so the header fits at 375px. */}
-        <span className="sr-only sm:hidden">{fullName}, {roleLabel}</span>
-        <div className="hidden text-right sm:block">
-          <div className="text-[13px] font-bold text-[#0F172A] group-hover:text-[#F5A623] transition-colors">{fullName}</div>
-          <div className="mt-0.5 flex justify-end">
-            <span className="rounded-full bg-[#F4AC1E] px-1.5 py-[1px] text-[8px] font-extrabold uppercase tracking-wide text-[#022C51]">
-              {roleLabel}
-            </span>
-          </div>
-        </div>
-        <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-[#012C51] text-xs font-bold text-white shadow-[0_0_0_2px_#DBEAFE] group-hover:bg-[#F5A623] group-hover:text-on-amber transition-colors">
-          {initials}
-        </div>
+        <span className="hidden leading-[1.25] sm:block">
+          <span className="block text-[13px] font-semibold text-hmm-ink">{fullName}</span>
+          <span className="block text-[11.5px] text-hmm-muted">{roleLabel}</span>
+        </span>
+        <span aria-hidden="true" className="grid h-9 w-9 flex-none place-items-center rounded-full border border-hmm-glass-line bg-hmm-navy text-[12.5px] font-semibold text-hmm-surface">
+          {getInitials(fullName)}
+        </span>
       </button>
 
       {open && (
         <div
           role="menu"
-          className="absolute right-0 top-[calc(100%+8px)] z-50 w-48 overflow-hidden rounded-lg border border-[#E2E8F0] bg-white py-1.5 shadow-lg"
+          className="absolute right-0 top-[calc(100%+8px)] z-50 flex min-w-[200px] flex-col rounded-[14px] border border-hmm-line bg-hmm-surface p-1.5 text-hmm-ink shadow-hmm-lg"
         >
-          <Link
-            href={profileHref}
-            role="menuitem"
-            onClick={() => setOpen(false)}
-            className="flex items-center px-4 py-2 text-sm font-medium text-[#0F172A] hover:bg-gray-50"
-          >
-            My Profile
+          <Link href={profileHref} role="menuitem" onClick={() => setOpen(false)} className={MENU_ITEM}>
+            <Icon name="user" className="h-4 w-4 text-hmm-muted" />My profile
           </Link>
+          <Link href={homeHref} role="menuitem" onClick={() => setOpen(false)} className={MENU_ITEM}>
+            <Icon name="dash" className="h-4 w-4 text-hmm-muted" />Dashboard
+          </Link>
+          <hr className="my-1 border-hmm-line" />
           <button
             type="button"
             role="menuitem"
             onClick={() => { setOpen(false); setConfirmLogout(true) }}
-            className="flex w-full items-center px-4 py-2 text-left text-sm font-medium text-[#0F172A] hover:bg-gray-50"
+            className={`${MENU_ITEM} text-hmm-err`}
           >
-            Logout
+            <Icon name="out" className="h-4 w-4" />Log out
           </button>
         </div>
       )}
@@ -304,21 +330,28 @@ function ProfileMenu({ fullName, roleLabel, initials, profileHref }: { fullName:
           Rendered into <body>: the header's backdrop blur would otherwise trap
           the fixed overlay inside the header. */}
       {confirmLogout && createPortal(
-        <ModalOverlay onClose={() => { if (!isPending) setConfirmLogout(false) }} returnFocusRef={menuButtonRef}>
+        <ModalOverlay onClose={() => { if (!isPending) setConfirmLogout(false) }} returnFocusRef={menuButtonRef} maxWidth={400}>
           <div
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="logout-confirm-title"
-            className="mx-auto w-full max-w-[400px] overflow-hidden rounded-2xl bg-white shadow-[0_25px_50px_-12px_rgba(0,0,0,0.25)] font-[family-name:var(--font-inter)]"
+            aria-describedby="logout-confirm-desc"
+            className="hmm-pop w-full rounded-[20px] border border-hmm-line bg-hmm-surface p-6 text-center text-hmm-ink shadow-hmm-lg font-[family-name:var(--font-inter)]"
           >
-            <h2 id="logout-confirm-title" className="px-6 pb-4 pt-6 text-[18px] font-bold leading-[24px] text-[#0F172A]">Log out of HMM?</h2>
-            <div className="flex items-center justify-end gap-2.5 border-t border-[#E2E8F0] px-6 py-4">
+            <div aria-hidden="true" className="mx-auto mb-3.5 grid h-[52px] w-[52px] place-items-center rounded-full bg-hmm-err-soft text-hmm-err">
+              <Icon name="out" className="h-6 w-6" />
+            </div>
+            <h2 id="logout-confirm-title" className="mb-1.5 font-[family-name:var(--font-inter)] text-[18px] font-bold leading-[1.3] tracking-normal">Log out of HMM?</h2>
+            <p id="logout-confirm-desc" className="mb-5 text-[13.5px] leading-[1.55] text-hmm-ink-2">You’ll need to sign in again to continue.</p>
+            <div className="flex gap-2.5">
+              {/* The safe choice has focus when the pop-up opens (ModalOverlay
+                  keeps focus that is already inside it). */}
               <button
-                ref={cancelRef}
+                autoFocus
                 type="button"
                 disabled={isPending}
                 onClick={() => setConfirmLogout(false)}
-                className="flex h-10 items-center rounded-lg bg-[#F1F5F9] px-4 text-[13px] font-medium text-[#0F172A] transition-colors hover:bg-[#E2E8F0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#265BA2] disabled:opacity-60"
+                className="h-[42px] flex-1 rounded-xl border border-hmm-line-strong text-[13.5px] font-semibold text-hmm-ink transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus disabled:opacity-60"
               >
                 Cancel
               </button>
@@ -326,7 +359,7 @@ function ProfileMenu({ fullName, roleLabel, initials, profileHref }: { fullName:
                 type="button"
                 disabled={isPending}
                 onClick={() => startTransition(() => logoutAction())}
-                className="flex h-10 items-center rounded-lg bg-[#012C51] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#022C51]/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#265BA2] focus-visible:ring-offset-2 disabled:opacity-60"
+                className="h-[42px] flex-1 rounded-xl bg-hmm-err text-[13.5px] font-semibold text-white transition-opacity hover:opacity-90 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus disabled:cursor-progress disabled:opacity-60 [.hmm-dark_&]:text-[#0A1322]"
               >
                 {isPending ? 'Logging out…' : 'Log out'}
               </button>
@@ -346,12 +379,14 @@ export function DashboardClientLayout({
   profile,
   bell,
   signedInAt,
+  initialTheme,
   initialSidebarCollapsed,
 }: {
   children: React.ReactNode
   profile: Profile
   bell: { notifications: BellNotification[]; unread: number }
   signedInAt: number | null
+  initialTheme: Theme
   initialSidebarCollapsed: boolean
 }) {
   const [, startTransition]  = useTransition()
@@ -382,7 +417,6 @@ export function DashboardClientLayout({
   const helpHref = helpHrefFor(isSuperAdmin ? SUPER_ADMIN_MANUAL : CHAMPION_MANUAL, pathname)
 
   const roleLabel = isSuperAdmin ? 'Super Admin' : 'Champion'
-  const initials  = getInitials(profile.full_name)
 
   const toggleCollapsed = () => {
     const next = !collapsed
@@ -414,13 +448,8 @@ export function DashboardClientLayout({
 
       {/* ── Main area ── */}
       <div className="relative z-10 flex min-w-0 flex-1 flex-col overflow-hidden">
-        {/* Top header */}
-        <header className="flex flex-shrink-0 items-center justify-between gap-3 border-b border-gray-100 bg-white/95 px-4 py-4 lg:gap-6 lg:px-8 backdrop-blur font-[family-name:var(--font-inter)]">
-          {/* Left: global search (presentational — not wired to a search backend yet).
-              Hidden until search is built (Fix O); flip SHOW_HEADER_SEARCH in
-              lib/header-search.ts to bring it back.
-              No page title here — matches Figma exactly; each page is expected to carry
-              its own heading going forward, the way Dashboard's "Executive Overview" does. */}
+        {/* Top bar */}
+        <header className="hmm-chrome hmm-glass relative z-20 flex flex-shrink-0 items-center gap-3 border-b border-hmm-glass-line px-4 py-3 font-[family-name:var(--font-inter)] text-hmm-ink sm:px-7">
           {/* Phones/tablets: opens the slide-out menu (Fix Q1). */}
           <button
             ref={menuButtonRef}
@@ -430,51 +459,40 @@ export function DashboardClientLayout({
             aria-haspopup="dialog"
             aria-expanded={menuOpen}
             aria-controls="mobile-nav"
-            className="-ml-1 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-50 hover:text-gray-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#265BA2] lg:hidden"
+            className={`${ICON_BTN} -ml-1 lg:hidden`}
           >
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
-            </svg>
+            <Icon name="menu" className="h-[19px] w-[19px]" />
           </button>
 
+          {/* Global search: hidden until search is built (Fix O); flip
+              SHOW_HEADER_SEARCH in lib/header-search.ts to bring it back. */}
           {SHOW_HEADER_SEARCH && (
-          <div className="flex min-w-0 max-w-lg flex-1 items-center gap-2 rounded-lg border border-[#E2E8F0] bg-[#F9F9F9] px-4 py-2.5">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" className="flex-shrink-0" aria-hidden="true">
-              <circle cx="6" cy="6" r="5" stroke="#64748B" strokeWidth="1.3" />
-              <path d="M13 13 9.5 9.5" stroke="#64748B" strokeWidth="1.3" strokeLinecap="round" />
-            </svg>
-            <input
-              type="text"
-              placeholder="Search Champions, Gatekeepers, clubs…"
-              aria-label="Search"
-              className="w-full min-w-0 bg-transparent text-[13px] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none"
-            />
-          </div>
+            <label className="flex h-[38px] min-w-0 max-w-[460px] flex-1 items-center gap-2 rounded-[10px] border border-hmm-line bg-hmm-glass-strong px-3 text-hmm-muted">
+              <Icon name="search" className="h-4 w-4" />
+              <input
+                type="search"
+                placeholder="Search gatekeepers, champions, clubs"
+                aria-label="Search"
+                className="min-w-0 flex-1 bg-transparent text-[13.5px] text-hmm-ink placeholder:text-hmm-placeholder focus:outline-none"
+              />
+            </label>
           )}
 
-          {/* Right: help + notifications + divider + name/role/avatar.
+          {/* Right: light/dark, help, notifications and the account menu.
               ml-auto keeps it on the right while the search box is hidden. */}
-          <div className="ml-auto flex flex-shrink-0 items-center gap-3">
-            <div className="flex items-center gap-1">
-              {/* Sheet row 55: Help opens the user manual for this role, at the
-                  section about the current page. */}
-              <Link
-                href={helpHref}
-                aria-label="Help for this page"
-                title="Help"
-                className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#265BA2]"
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/icons/help-circle.svg" alt="" width={15} height={15} />
-              </Link>
-              <NotificationBell notifications={bell.notifications} unread={bell.unread} />
-            </div>
-            <div className="h-6 w-px bg-[#E2E8F0]" />
+          <div className="ml-auto flex flex-shrink-0 items-center gap-1.5">
+            <ThemeToggle initialTheme={initialTheme} />
+            {/* Sheet row 55: Help opens the user manual for this role, at the
+                section about the current page. */}
+            <Link href={helpHref} aria-label="Help for this page" title="Help" className={ICON_BTN}>
+              <Icon name="help" className="h-[19px] w-[19px]" />
+            </Link>
+            <NotificationBell notifications={bell.notifications} unread={bell.unread} />
             <ProfileMenu
               fullName={profile.full_name}
               roleLabel={roleLabel}
-              initials={initials}
-              profileHref={profile.role === 'super_admin' ? '/super-admin/profile' : '/champion/profile'}
+              profileHref={isSuperAdmin ? '/super-admin/profile' : '/champion/profile'}
+              homeHref={homeHref}
             />
           </div>
         </header>

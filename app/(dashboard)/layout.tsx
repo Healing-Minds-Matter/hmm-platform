@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import { cookies } from 'next/headers'
-import { SIDEBAR_COOKIE, sidebarCollapsedFromCookie } from '@/lib/theme'
+import { SIDEBAR_COOKIE, THEME_COOKIE, sidebarCollapsedFromCookie, themeFromCookie } from '@/lib/theme'
 import { createClient } from '@/lib/supabase/server'
 import { DashboardClientLayout } from '@/components/dashboard-client-layout'
 import { loadBell } from '@/lib/notifications.server'
@@ -34,14 +34,17 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const { data: { session } } = await supabase.auth.getSession()
   const signedInAt = signedInAtFromAccessToken(session?.access_token)
 
-  // Portal redesign: remembered sidebar width, read here so the first render matches.
-  const sidebarCollapsed = sidebarCollapsedFromCookie((await cookies()).get(SIDEBAR_COOKIE)?.value)
+  // Portal redesign: remembered choices, read here so the first render matches.
+  const jar = await cookies()
+  const theme = themeFromCookie(jar.get(THEME_COOKIE)?.value)
+  const sidebarCollapsed = sidebarCollapsedFromCookie(jar.get(SIDEBAR_COOKIE)?.value)
 
   return (
     <DashboardClientLayout
       profile={profile}
       bell={bell}
       signedInAt={signedInAt}
+      initialTheme={theme}
       initialSidebarCollapsed={sidebarCollapsed}
     >
       {children}
