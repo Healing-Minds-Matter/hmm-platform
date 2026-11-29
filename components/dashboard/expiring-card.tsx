@@ -36,7 +36,9 @@ export async function ExpiringCard() {
       <div className="mb-4 flex flex-wrap items-start gap-x-3 gap-y-1">
         <div className="min-w-0 flex-[1_1_160px]">
           <h2 className="font-[family-name:var(--font-inter)]! text-[15.5px] font-semibold! tracking-[-0.01em]! text-hmm-ink">Certifications expiring</h2>
-          <p className="mt-0.5 text-[12.5px] text-hmm-muted">Within 90 days. Select one to see the person</p>
+          <p className="mt-0.5 text-[12.5px] text-hmm-muted">
+            {items.length} certificate{items.length === 1 ? '' : 's'} expiring within 90 days (Champions and Gatekeepers)
+          </p>
         </div>
         <span className="flex-none rounded-full bg-hmm-warn-soft px-[9px] py-[3px] text-[11.5px] font-semibold tabular-nums text-hmm-warn" aria-label={`${items.length} expiring`}>
           {items.length}
