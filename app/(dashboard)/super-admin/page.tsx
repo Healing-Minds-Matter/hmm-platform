@@ -10,6 +10,7 @@ import { CertTypesCard } from '@/components/dashboard/cert-types-card'
 import { ExpiringCard } from '@/components/dashboard/expiring-card'
 import { KpiCards, OverviewHeader } from '@/components/dashboard/overview-kpis'
 import { loadDashboardKpis } from '@/lib/dashboard-kpis.server'
+import { ActivityMapCard } from '@/components/dashboard/activity-map/activity-map-card'
 
 export const metadata = { title: 'Dashboard — HMM Super Admin' }
 
@@ -38,8 +39,11 @@ export default async function SuperAdminDashboard() {
       <OverviewHeader activeClubs={kpis.clubs.active} />
       <KpiCards kpis={kpis} />
 
-      {/* ── Gatekeepers by club (Story 2.1 #1 and #4), where the design has its map:
-          clubs have no saved district or map position yet. ── */}
+      {/* ── Gatekeeper activity across Sri Lanka: clubs by district ── */}
+      <ActivityMapCard />
+
+      {/* ── Gatekeepers by club (Story 2.1 #1 and #4). The design has no room
+          for them beside the map, so they sit below it. ── */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <BarChartWidget data={data.activeGatekeepersPerClub} />
         <StackedBarWidget data={data.gatekeeperStatusPerClub} />
