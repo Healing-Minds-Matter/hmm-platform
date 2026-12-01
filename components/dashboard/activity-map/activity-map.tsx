@@ -4,8 +4,8 @@
 // from the prototype (Design/mockups/dashboard.html, README-activity-map.md).
 // Districts are shaded by the chosen figure; the right panel goes all
 // districts → a district's clubs → a club's details, with back links.
-// The prototype's "Clubs by Rotary zone" view is left out (no zone data
-// exists), so "Clubs by district" is the only view button.
+// The prototype's view buttons are left out: "Clubs by Rotary zone" has no
+// zone data, and the user asked for "Clubs by district" to go too.
 
 import Link from 'next/link'
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
@@ -94,12 +94,6 @@ export function ActivityMap({ data }: { data: ActivityMapData }) {
           {MAP_METRICS.map(m => (
             <button key={m.id} type="button" aria-pressed={metric === m.id} onClick={() => setMetric(m.id)}>{m.label}</button>
           ))}
-        </div>
-        {/* The prototype's second view, "Clubs by Rotary zone", is left out
-            (no zone data), so this is the only view. Selecting it goes back to
-            all districts. */}
-        <div className={s.seg} role="group" aria-label="Map view">
-          <button type="button" aria-pressed="true" onClick={() => selectGroup(null)}>Clubs by district</button>
         </div>
       </div>
 
