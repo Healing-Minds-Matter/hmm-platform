@@ -52,7 +52,8 @@
 .seg button { all: unset; cursor: pointer; font-size: 12.5px; font-weight: 500; color: var(--hmm-ink-2); padding: 5px 10px; border-radius: 7px; white-space: nowrap; transition: background .2s, color .2s, box-shadow .2s; }
 .seg button[aria-pressed="true"] { background: var(--hmm-glass-strong); color: var(--hmm-ink); font-weight: 600; box-shadow: var(--hmm-shadow); }
 .seg button:focus-visible { outline: 2px solid var(--hmm-focus); }
-.tabs { margin: -4px 0 14px; max-width: 100%; overflow-x: auto; }
+.tabs { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 12px; margin: -4px 0 14px; max-width: 100%; }
+.tabs > .seg { max-width: 100%; overflow-x: auto; }
 
 /* ── Club search ───────────────────────────────────────────────────────── */
 .csr { position: relative; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; border: 1px solid var(--hmm-line-strong); border-radius: 12px; background: var(--hmm-surface); color: var(--hmm-muted); min-width: 220px; }
@@ -68,7 +69,9 @@
 
 /* ── Layout ────────────────────────────────────────────────────────────── */
 .grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(260px, 1fr); gap: 20px; align-items: stretch; }
-.mapCol { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+/* The district list can be taller than the map, so the map stays in view
+   while it scrolls with the page. */
+.mapCol { display: flex; flex-direction: column; gap: 10px; min-width: 0; position: sticky; top: 76px; align-self: start; }
 .stage { position: relative; display: flex; align-items: center; justify-content: center; border-radius: 16px; background: var(--map-stage); padding: 22px 10px; overflow: hidden; }
 .stage::after { content: ""; position: absolute; left: 50%; bottom: -70px; width: 340px; height: 140px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, var(--map-halo), transparent); pointer-events: none; }
 
@@ -166,8 +169,9 @@ button.maldives:focus-visible { outline: 2px solid var(--hmm-focus); outline-off
 .share { display: flex; height: 14px; border-radius: 999px; overflow: hidden; gap: 2px; background: var(--hmm-subtle); }
 .share i { display: block; height: 100%; transform-origin: left; animation: grow .7s cubic-bezier(.2, .8, .2, 1) backwards; }
 @keyframes grow { from { transform: scaleX(0); } }
-.ranked { display: flex; flex-direction: column; max-height: 300px; overflow-y: auto; margin: 0 -8px; padding: 0 8px; scrollbar-width: thin; scrollbar-color: var(--hmm-line-strong) transparent; }
-.rankRow { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 9px 8px; border-radius: 10px; width: 100%; font-size: 13.5px; color: var(--hmm-ink); }
+/* Every district is listed; no inner scroll box hiding the lower ones. */
+.ranked { display: flex; flex-direction: column; margin: 0 -8px; padding: 0 8px; }
+.rankRow { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 10px; width: 100%; font-size: 13.5px; color: var(--hmm-ink); }
 .rankRow + .rankRow { border-top: 1px solid var(--hmm-line); }
 .rankRow:hover { background: var(--hmm-amber-tint); }
 .rankRow:focus-visible { outline: 2px solid var(--hmm-focus); }
@@ -193,6 +197,7 @@ button.maldives:focus-visible { outline: 2px solid var(--hmm-focus); outline-off
 /* ── Narrow card (phones, tablets beside the sidebar) ──────────────────── */
 @container (max-width: 700px) {
   .grid { grid-template-columns: minmax(0, 1fr); }
+  .mapCol { position: static; }
   .map { height: 380px; }
   .pinLabel { display: none; }
   .stage { flex-direction: column; gap: 12px; }
