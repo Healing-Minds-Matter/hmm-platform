@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { createClubAction } from '@/actions/clubs'
 import { BulkTabLabel, ModeTabs } from '@/components/mode-tabs'
 import { BulkClubUpload } from './bulk-club-upload'
+import { DistrictSelect } from './district-select'
 import { FormErrorsProvider, useFormErrors } from '@/hooks/use-form-errors'
 import { FieldError } from '@/components/field-error'
 import { formLevelError } from '@/lib/form-errors'
@@ -142,6 +143,8 @@ export function CreateClubForm({ onClose }: { onClose?: () => void }) {
               </div>
               <FieldError name="location" />
             </div>
+
+            <DistrictSelect key={v?.district ?? ''} defaultValue={v?.district} required />
 
             <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
               <div>
