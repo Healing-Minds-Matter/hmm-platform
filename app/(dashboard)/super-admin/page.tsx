@@ -6,7 +6,7 @@ import { BarChartWidget } from '@/components/dashboard/bar-chart-widget'
 import { StackedBarWidget } from '@/components/dashboard/stacked-bar-widget'
 import { OnboardingWidget } from '@/components/dashboard/onboarding-widget'
 import { EventsWidget } from '@/components/dashboard/events-widget'
-import { CertificationFiguresCard } from '@/components/certifications/certification-figures-card'
+import { CertTypesCard } from '@/components/dashboard/cert-types-card'
 import { KpiCards, OverviewHeader } from '@/components/dashboard/overview-kpis'
 import { loadDashboardKpis } from '@/lib/dashboard-kpis.server'
 
@@ -44,8 +44,10 @@ export default async function SuperAdminDashboard() {
         <StackedBarWidget data={data.gatekeeperStatusPerClub} />
       </div>
 
-      {/* ── Not redesigned yet: certifications by type (D3), events and onboarding (D4) ── */}
-      <CertificationFiguresCard scope={{ kind: 'all' }} />
+      {/* ── Certifications by type (Story 10.12 Sc03) ── */}
+      <CertTypesCard />
+
+      {/* ── Not redesigned yet: events and onboarding (D4) ── */}
       <EventsWidget initialData={data.upcomingEvents} />
       <OnboardingWidget initialData={data.onboardingProgress} initialMomChangePct={data.onboardingMomChangePct} />
 
