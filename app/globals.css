@@ -58,6 +58,11 @@
   --hmm-chart-none: #C3CDD8;
   --hmm-chart-bar: #FBDB8C;
   --hmm-chart-track: #DCE3EA;
+  /* Series colours, e.g. one per club in a ring chart */
+  --hmm-chart-1: #F4AC1E;
+  --hmm-chart-2: #8DC3B5;
+  --hmm-chart-3: #7FA7C9;
+  --hmm-chart-4: #E3CFA4;
 }
 
 :root.hmm-dark {
@@ -106,6 +111,10 @@
   --hmm-chart-none: #4A5B74;
   --hmm-chart-bar: #6E4410;
   --hmm-chart-track: #2B3C57;
+  --hmm-chart-1: #F6B834;
+  --hmm-chart-2: #7CC2B0;
+  --hmm-chart-3: #8FB3D6;
+  --hmm-chart-4: #CDB98E;
 }
 
 @theme inline {
@@ -156,6 +165,10 @@
   --color-hmm-chart-none: var(--hmm-chart-none);
   --color-hmm-chart-bar: var(--hmm-chart-bar);
   --color-hmm-chart-track: var(--hmm-chart-track);
+  --color-hmm-chart-1: var(--hmm-chart-1);
+  --color-hmm-chart-2: var(--hmm-chart-2);
+  --color-hmm-chart-3: var(--hmm-chart-3);
+  --color-hmm-chart-4: var(--hmm-chart-4);
 }
 
 body {
