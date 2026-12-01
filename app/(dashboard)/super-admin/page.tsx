@@ -37,28 +37,17 @@ export default async function SuperAdminDashboard() {
       <OverviewHeader activeClubs={kpis.clubs.active} />
       <KpiCards kpis={kpis} />
 
-      {/* ── Upcoming Events ── */}
-      <EventsWidget initialData={data.upcomingEvents} />
-
-      {/* ── Row 2: Active Gatekeepers by Club (6) · Club Onboarding Progress (6) ── */}
-      <div className="grid grid-cols-12 gap-5 max-lg:grid-cols-1">
-        <div className="col-span-6 max-lg:col-span-1">
-          <BarChartWidget data={data.activeGatekeepersPerClub} />
-        </div>
-        <div className="col-span-6 max-lg:col-span-1">
-          <OnboardingWidget initialData={data.onboardingProgress} initialMomChangePct={data.onboardingMomChangePct} />
-        </div>
+      {/* ── Gatekeepers by club (Story 2.1 #1 and #4), where the design has its map:
+          clubs have no saved district or map position yet. ── */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <BarChartWidget data={data.activeGatekeepersPerClub} />
+        <StackedBarWidget data={data.gatekeeperStatusPerClub} />
       </div>
 
-      {/* ── Certifications by type (Story 10.12 Sc03) ── */}
+      {/* ── Not redesigned yet: certifications by type (D3), events and onboarding (D4) ── */}
       <CertificationFiguresCard scope={{ kind: 'all' }} />
-
-      {/* ── Row 3: Gatekeeper Activity by Club (full width) ── */}
-      <div className="grid grid-cols-12 gap-5 max-lg:grid-cols-1">
-        <div className="col-span-12 max-lg:col-span-1">
-          <StackedBarWidget data={data.gatekeeperStatusPerClub} />
-        </div>
-      </div>
+      <EventsWidget initialData={data.upcomingEvents} />
+      <OnboardingWidget initialData={data.onboardingProgress} initialMomChangePct={data.onboardingMomChangePct} />
 
     </div>
   )
