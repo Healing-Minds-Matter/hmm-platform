@@ -131,7 +131,7 @@ describe('every CSV export uses the safe writer', () => {
     const text = toCsv(clubsCsvRows([{
       name: '=1+1', club_code: '+C1', location: '@Kandy', district: 'Kandy', is_active: false, gatekeepers: 0, champions: '-A', certified_pct: null,
     }]))
-    expect(text.split('\r\n')[1]).toBe("'=1+1,'+C1,'@Kandy,Kandy,Inactive,0,'-A,")
+    expect(text.split('\r\n')[1]).toBe("'=1+1,'+C1,'@Kandy,Kandy,Paused,0,'-A,")
   })
 
   it('no other code builds a CSV file by hand', async () => {
