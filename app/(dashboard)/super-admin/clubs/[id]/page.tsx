@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { MALDIVES } from '@/lib/districts'
 import { ScrollTable } from '@/components/scroll-table'
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
@@ -79,7 +80,7 @@ export default async function ClubDetailPage({
 
   const { data: club } = await supabase
     .from('clubs')
-    .select('id, club_code, name, location, description, is_active, created_at')
+    .select('id, club_code, name, location, district, description, is_active, created_at')
     .eq('id', id)
     .single()
 
@@ -196,7 +197,7 @@ export default async function ClubDetailPage({
           <div className="flex items-center gap-1.5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/icons/location-pin.svg" alt="" className="h-[13.6px] w-[11.05px] flex-shrink-0" />
-            <p className="text-xs text-[#475569]">{club.location}</p>
+            <p className="text-xs text-[#475569]">{[club.location, club.district && (club.district === MALDIVES ? MALDIVES : `${club.district} district`)].filter(Boolean).join(' · ')}</p>
           </div>
           {club.description && (
             <p className="text-xs text-[#64748B]">{club.description}</p>

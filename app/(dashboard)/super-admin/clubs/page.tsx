@@ -84,7 +84,7 @@ export default async function ClubsPage({
 
   let query = supabase
     .from('clubs')
-    .select('id, club_code, name, location, is_active, created_at')
+    .select('id, club_code, name, location, district, is_active, created_at')
     // Sheet row 16: newest first, id breaks ties so paging is stable.
     .order('created_at', { ascending: false })
     .order('id')
@@ -169,6 +169,7 @@ export default async function ClubsPage({
       name: club.name,
       club_code: club.club_code,
       location: club.location,
+      district: club.district,
       is_active: club.is_active,
       gatekeepers: gatekeeperCountByClub[club.id] ?? 0,
       champions: champions.map(c => c.full_name).join('; '),
@@ -219,26 +220,29 @@ export default async function ClubsPage({
         ) : (
           <>
             {/* Phones/tablets: scrolls sideways, club name stays visible (Fix Q1). */}
-            <ScrollTable label="Clubs" minWidth={760}>
+            <ScrollTable label="Clubs" minWidth={860}>
             <table className="w-full table-fixed">
               <thead>
                 <tr className="h-[46px] border-b border-[rgba(226,232,240,0.8)] bg-[#F9F9F9]">
-                  <th className="w-[21.6%] px-[16px] text-left text-[11px] font-semibold uppercase tracking-[0.55px] text-[#475569]">
+                  <th className="w-[19%] px-[16px] text-left text-[11px] font-semibold uppercase tracking-[0.55px] text-[#475569]">
                     Club
                   </th>
-                  <th className="w-[20.3%] px-[16px] text-left text-[11px] font-semibold uppercase tracking-[0.55px] text-[#475569]">
+                  <th className="w-[11%] px-[16px] text-left text-[11px] font-semibold uppercase tracking-[0.55px] text-[#475569]">
+                    District
+                  </th>
+                  <th className="w-[18%] px-[16px] text-left text-[11px] font-semibold uppercase tracking-[0.55px] text-[#475569]">
                     Assigned Champions
                   </th>
-                  <th className="w-[12.8%] px-[16px] text-center text-[11px] font-semibold uppercase tracking-[0.55px] text-[#475569]">
+                  <th className="w-[10.5%] px-[16px] text-center text-[11px] font-semibold uppercase tracking-[0.55px] text-[#475569]">
                     Gatekeepers
                   </th>
-                  <th className="w-[19.1%] px-[16px] text-left text-[11px] font-semibold uppercase tracking-[0.55px] text-[#475569]">
+                  <th className="w-[17%] px-[16px] text-left text-[11px] font-semibold uppercase tracking-[0.55px] text-[#475569]">
                     Certification Readiness
                   </th>
-                  <th className="w-[12.1%] px-[16px] text-center text-[11px] font-semibold uppercase tracking-[0.55px] text-[#475569]">
+                  <th className="w-[11%] px-[16px] text-center text-[11px] font-semibold uppercase tracking-[0.55px] text-[#475569]">
                     Status
                   </th>
-                  <th className="w-[14.1%] px-[16px]" />
+                  <th className="w-[13.5%] px-[16px]" />
                 </tr>
               </thead>
               <tbody>
@@ -260,6 +264,13 @@ export default async function ClubsPage({
                         <div className="text-[12px] text-[#64748B]">
                           {club.club_code ?? '—'} • {club.location}
                         </div>
+                      </td>
+
+                      {/* District (sets the club's place on the dashboard map) */}
+                      <td className="px-[16px] py-3 text-[13px]">
+                        {club.district
+                          ? <span className="text-[#0F172A]">{club.district}</span>
+                          : <span className="text-[#94A3B8]">Not set</span>}
                       </td>
 
                       {/* Assigned Champions */}
