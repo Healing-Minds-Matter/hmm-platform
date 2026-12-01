@@ -7,12 +7,14 @@ import { updateClubAction } from '@/actions/clubs'
 import { FormErrorsProvider, useFormErrors } from '@/hooks/use-form-errors'
 import { FieldError } from '@/components/field-error'
 import { formLevelError } from '@/lib/form-errors'
+import { DistrictSelect } from '../../district-select'
 
 interface Club {
   id: string
   club_code: string | null
   name: string
   location: string
+  district: string | null
   description: string | null
   contact_email: string | null
   contact_phone: string | null
@@ -118,6 +120,8 @@ export function ClubEditForm({ club, onClose }: { club: Club; onClose?: () => vo
               </div>
               <FieldError name="location" />
             </div>
+
+            <DistrictSelect defaultValue={club.district} required={false} />
 
             <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
               <div>

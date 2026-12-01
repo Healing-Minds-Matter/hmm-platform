@@ -6,6 +6,7 @@ export type ExportRow = {
   name: string
   club_code: string | null
   location: string
+  district: string | null
   is_active: boolean
   gatekeepers: number
   champions: string
@@ -15,11 +16,12 @@ export type ExportRow = {
 /** The export's rows. Written out by the shared, formula-safe CSV helper (Review Finding 13b). */
 export function clubsCsvRows(rows: ExportRow[]): (string | number)[][] {
   return [
-    ['Club Name', 'Club Code', 'Location', 'Status', 'Gatekeepers', 'Assigned Champions', 'Certification Readiness (%)'],
+    ['Club Name', 'Club Code', 'Location', 'District', 'Status', 'Gatekeepers', 'Assigned Champions', 'Certification Readiness (%)'],
     ...rows.map(r => [
       r.name,
       r.club_code ?? '',
       r.location,
+      r.district ?? '',
       r.is_active ? 'Active' : 'Inactive',
       r.gatekeepers,
       r.champions,

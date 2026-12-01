@@ -9,6 +9,7 @@ interface Club {
   club_code: string | null
   name: string
   location: string
+  district: string | null
   description: string | null
   contact_email: string | null
   contact_phone: string | null
