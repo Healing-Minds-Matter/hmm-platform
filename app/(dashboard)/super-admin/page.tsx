@@ -2,8 +2,6 @@ import { redirect } from 'next/navigation'
 import { loginPath } from '@/lib/login-redirect.server'
 import { createClient } from '@/lib/supabase/server'
 import { getDashboardData } from '@/actions/dashboard'
-import { BarChartWidget } from '@/components/dashboard/bar-chart-widget'
-import { StackedBarWidget } from '@/components/dashboard/stacked-bar-widget'
 import { OnboardingWidget } from '@/components/dashboard/onboarding-widget'
 import { EventsWidget } from '@/components/dashboard/events-widget'
 import { CertTypesCard } from '@/components/dashboard/cert-types-card'
@@ -41,13 +39,6 @@ export default async function SuperAdminDashboard() {
 
       {/* ── Gatekeeper activity across Sri Lanka: clubs by district ── */}
       <ActivityMapCard />
-
-      {/* ── Gatekeepers by club (Story 2.1 #1 and #4). The design has no room
-          for them beside the map, so they sit below it. ── */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <BarChartWidget data={data.activeGatekeepersPerClub} />
-        <StackedBarWidget data={data.gatekeeperStatusPerClub} />
-      </div>
 
       {/* ── Certifications by type (Story 10.12 Sc03) ── */}
       <CertTypesCard />
