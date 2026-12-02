@@ -32,3 +32,9 @@ export function normaliseDistrict(value: string | null | undefined): string | nu
   if (!key) return null
   return CLUB_DISTRICTS.find(d => d.toLowerCase() === key) ?? null
 }
+
+/** The province a Sri Lanka district is in, or null (Maldives, unknown). */
+export function provinceOf(district: string | null | undefined): string | null {
+  const d = normaliseDistrict(district)
+  return DISTRICTS_BY_PROVINCE.find(p => p.districts.includes(d ?? ''))?.province ?? null
+}

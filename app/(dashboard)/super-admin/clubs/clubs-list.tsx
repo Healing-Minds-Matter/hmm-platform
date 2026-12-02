@@ -8,7 +8,7 @@ import {
 import { ScrollTable } from '@/components/scroll-table'
 import { PendingArea, PendingLink, PendingNavProvider } from '@/components/hmm/pending-nav'
 import { ClubToolbar } from './club-toolbar'
-import { ClubRow } from './club-row'
+import { ClubQuickViewProvider, QuickViewLink, QuickViewRow, StatusPill } from './club-quick-view'
 import { ExportClubsButton, type ExportRow } from './export-clubs-button'
 
 // Clubs list view (portal redesign, Dec 2026). page.tsx loads every club with
@@ -42,8 +42,11 @@ const th = 'whitespace-nowrap border-b border-hmm-line px-[18px] py-3 text-left 
 const td = 'border-b border-hmm-line px-[18px] py-3 align-middle'
 const iconBtn = 'grid h-8 w-8 place-items-center rounded-lg text-hmm-muted transition-colors hover:bg-hmm-subtle hover:text-hmm-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus'
 
-export function ClubsList({ all, params }: { all: ClubListRow[]; params: ClubListParams }) {
+export function ClubsList({ all, params, openClubId }: { all: ClubListRow[]; params: ClubListParams; openClubId?: string }) {
   const view = pageClubs(sortClubs(filterClubs(all, params), params.sort), params.page)
+  // The quick-view panel can open on any club shown, or on a shared link's club.
+  const shared = openClubId ? all.find(c => c.id === openClubId) : undefined
+  const quickClubs = shared && !view.rows.includes(shared) ? [...view.rows, shared] : view.rows
   const chips = filterChips(params)
   const clearHref = clubListHref(params, { q: '', status: 'all', district: '' })
 
@@ -81,6 +84,7 @@ export function ClubsList({ all, params }: { all: ClubListRow[]; params: ClubLis
       </section>
 
       <PendingNavProvider>
+      <ClubQuickViewProvider clubs={quickClubs}>
       <section className="hmm-card hmm-rise min-w-0 hover:transform-none!" style={{ '--d': '80ms' } as React.CSSProperties} aria-label="Club list">
         <ClubToolbar params={params} districts={districtOptions(all)} clubCount={all.length} />
         <PendingArea label="Updating the club list…">
@@ -123,6 +127,7 @@ export function ClubsList({ all, params }: { all: ClubListRow[]; params: ClubLis
           </div>
         ) : (
           <>
+            {params.view === 'cards' ? <ClubCards rows={view.rows} /> : (
             <ScrollTable label="Clubs" minWidth={820} className={PINNED_THEME}>
               <table className="w-full border-collapse text-[13.5px] text-hmm-ink">
                 <thead>
@@ -140,20 +145,20 @@ export function ClubsList({ all, params }: { all: ClubListRow[]; params: ClubLis
                     const pct = certifiedPct(club)
                     const good = pct !== null && pct >= 80
                     return (
-                      <ClubRow
+                      <QuickViewRow
                         key={club.id}
-                        href={`/super-admin/clubs/${club.id}`}
+                        clubId={club.id}
                         className="cursor-pointer transition-colors hover:bg-hmm-subtle [&:last-child>*]:border-b-0"
                       >
                         <th scope="row" className={`${td} text-left font-normal`}>
-                          <span className="flex min-w-[220px] items-center gap-3">
+                          <span className="flex min-w-[220px] max-w-[280px] items-center gap-3" title={club.name}>
                             <span aria-hidden="true" className={`grid h-9 w-9 flex-none place-items-center rounded-[10px] text-[12.5px] font-bold ${club.is_active ? 'bg-hmm-amber-tint text-hmm-amber-ink' : 'bg-hmm-subtle text-hmm-muted'}`}>
                               {initials(club.name)}
                             </span>
                             <span className="flex min-w-0 flex-col">
-                              <Link href={`/super-admin/clubs/${club.id}`} className="truncate rounded font-semibold text-hmm-ink hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">
+                              <QuickViewLink clubId={club.id} className="truncate rounded font-semibold text-hmm-ink hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">
                                 {club.name}
-                              </Link>
+                              </QuickViewLink>
                               <small className="truncate text-[12px] text-hmm-muted">
                                 {club.club_code ?? '—'} · {club.district ?? 'No district'}
                               </small>
@@ -162,8 +167,8 @@ export function ClubsList({ all, params }: { all: ClubListRow[]; params: ClubLis
                         </th>
                         <td className={td}>
                           {club.champions.length ? (
-                            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                              <span className="text-hmm-ink">{club.champions[0]}</span>
+                            <span className="inline-flex max-w-[200px] items-center gap-1.5 whitespace-nowrap">
+                              <span className="truncate text-hmm-ink" title={club.champions[0]}>{club.champions[0]}</span>
                               {club.champions.length > 1 && (
                                 <span title={club.champions.slice(1).join(', ')} className="flex-none rounded-full bg-hmm-amber-tint px-1.5 text-[10.5px] font-semibold text-hmm-amber-ink">
                                   +{club.champions.length - 1}
@@ -193,19 +198,11 @@ export function ClubsList({ all, params }: { all: ClubListRow[]; params: ClubLis
                           )}
                         </td>
                         <td className={td}>
-                          {club.is_active ? (
-                            <span className="inline-flex items-center gap-[5px] whitespace-nowrap rounded-full bg-hmm-ok-soft px-[9px] py-[3px] text-[11.5px] font-semibold text-hmm-ok">
-                              <i aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />Active
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-[5px] whitespace-nowrap rounded-full bg-hmm-subtle px-[9px] py-[3px] text-[11.5px] font-semibold text-hmm-muted">
-                              <i aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />Paused
-                            </span>
-                          )}
+                          <StatusPill active={club.is_active} />
                         </td>
                         <td className={`${td} text-right`}>
                           <span className="inline-flex items-center justify-end gap-1">
-                            <Link href={`/super-admin/clubs/${club.id}`} aria-label={`View ${club.name}`} className={iconBtn}><Icon>{EYE}</Icon></Link>
+                            <QuickViewLink clubId={club.id} label={`View ${club.name}`} className={iconBtn}><Icon>{EYE}</Icon></QuickViewLink>
                             {club.is_active ? (
                               <Link href={`/super-admin/clubs/${club.id}/edit`} aria-label={`Edit ${club.name}`} className={iconBtn}><Icon>{PEN}</Icon></Link>
                             ) : (
@@ -222,12 +219,13 @@ export function ClubsList({ all, params }: { all: ClubListRow[]; params: ClubLis
                             )}
                           </span>
                         </td>
-                      </ClubRow>
+                      </QuickViewRow>
                     )
                   })}
                 </tbody>
               </table>
             </ScrollTable>
+            )}
 
             <nav aria-label="Club pages" className="flex flex-wrap items-center justify-between gap-3 border-t border-hmm-line px-[18px] py-3.5 text-[13px] text-hmm-ink-2 max-sm:px-4">
               <span>Showing <b className="font-semibold text-hmm-ink">{view.from}–{view.to}</b> of <b className="font-semibold text-hmm-ink">{view.total}</b> clubs</span>
@@ -249,8 +247,55 @@ export function ClubsList({ all, params }: { all: ClubListRow[]; params: ClubLis
         )}
         </PendingArea>
       </section>
+      </ClubQuickViewProvider>
       </PendingNavProvider>
     </div>
+  )
+}
+
+function ClubCards({ rows }: { rows: ClubListRow[] }) {
+  return (
+    <ul aria-label="Clubs" className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3 p-[18px] max-sm:p-4">
+      {rows.map(club => {
+        const pct = club.is_active ? certifiedPct(club) : null
+        return (
+          <li key={club.id} className="min-w-0">
+            <QuickViewLink
+              clubId={club.id}
+              className="flex h-full flex-col gap-1.5 rounded-[14px] border border-hmm-line bg-hmm-glass-strong p-4 transition-colors hover:border-hmm-line-strong hover:bg-hmm-subtle focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus"
+            >
+              <span className="mb-1 flex items-center justify-between gap-2">
+                <span aria-hidden="true" className={`grid h-10 w-10 flex-none place-items-center rounded-[10px] text-[13px] font-bold ${club.is_active ? 'bg-hmm-amber-tint text-hmm-amber-ink' : 'bg-hmm-subtle text-hmm-muted'}`}>
+                  {initials(club.name)}
+                </span>
+                <StatusPill active={club.is_active} />
+              </span>
+              <b className="truncate text-[14px] font-semibold text-hmm-ink">{club.name}</b>
+              <small className="truncate text-[12px] text-hmm-muted">{club.club_code ?? '—'} · {club.district ?? 'No district'}</small>
+              <span className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-hmm-ink-2">
+                <span><b className="font-semibold tabular-nums text-hmm-ink">{club.gatekeepers}</b> gatekeepers</span>
+                <span><b className="font-semibold tabular-nums text-hmm-ink">{pct === null ? '—' : `${pct}%`}</b> certified</span>
+              </span>
+              <span className="mt-auto flex min-w-0 items-center gap-1.5 border-t border-hmm-line pt-2.5 text-[12.5px]">
+                {club.champions.length ? (
+                  <>
+                    <span className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-hmm-muted">Champion</span>
+                    <span className="truncate text-hmm-ink">{club.champions[0]}</span>
+                    {club.champions.length > 1 && (
+                      <span className="flex-none rounded-full bg-hmm-amber-tint px-1.5 text-[10.5px] font-semibold text-hmm-amber-ink">+{club.champions.length - 1}</span>
+                    )}
+                  </>
+                ) : club.is_active ? (
+                  <span className="font-semibold text-hmm-warn">No champion assigned</span>
+                ) : (
+                  <span className="text-hmm-muted">No champion</span>
+                )}
+              </span>
+            </QuickViewLink>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 

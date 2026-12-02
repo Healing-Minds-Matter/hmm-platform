@@ -3,6 +3,8 @@
 // The page loads every club with its figures, then filters, sorts and pages
 // here: sorting by gatekeepers or certified % needs every club's numbers.
 
+import { MALDIVES, provinceOf } from '@/lib/districts'
+
 export type ClubListRow = {
   id: string
   name: string
@@ -19,10 +21,20 @@ export type ClubListRow = {
   certified: number
   /** Active Champions and Gatekeepers. */
   people: number
+  // Quick-view panel (same rules as the club page):
+  /** Every Gatekeeper in the club, active or not. */
+  allGatekeepers: number
+  /** Active Champions and Gatekeepers whose certification status is expiring soon (within 90 days). */
+  expiringSoon: number
+  /** Events for the club or for all clubs, not cancelled, still to start. */
+  upcomingEvents: number
+  contact_email: string | null
+  contact_phone: string | null
 }
 
 export type ClubStatus = 'all' | 'active' | 'paused'
 export type ClubSort = 'newest' | 'name' | 'gatekeepers' | 'certified'
+export type ClubView = 'table' | 'cards'
 
 export type ClubListParams = {
   q: string
@@ -31,6 +43,7 @@ export type ClubListParams = {
   district: string
   sort: ClubSort
   page: number
+  view: ClubView
 }
 
 export const CLUB_PAGE_SIZE = 10
@@ -45,7 +58,7 @@ export const CLUB_SORTS: { value: ClubSort; label: string }[] = [
   { value: 'certified', label: 'Lowest certified %' },
 ]
 
-type RawParams = { q?: string; status?: string; district?: string; sort?: string; page?: string }
+type RawParams = { q?: string; status?: string; district?: string; sort?: string; page?: string; view?: string }
 
 export function parseClubListParams(raw: RawParams): ClubListParams {
   // Old links used status=inactive; that is "Paused" now.
@@ -57,6 +70,7 @@ export function parseClubListParams(raw: RawParams): ClubListParams {
     district: (raw.district ?? '').trim(),
     sort,
     page: Math.max(1, parseInt(raw.page ?? '1', 10) || 1),
+    view: raw.view === 'cards' ? 'cards' : 'table',
   }
 }
 
@@ -134,6 +148,7 @@ export function clubListHref(p: ClubListParams, change: Partial<ClubListParams> 
   if (next.district) usp.set('district', next.district)
   if (next.sort !== 'newest') usp.set('sort', next.sort)
   if (next.page > 1) usp.set('page', String(next.page))
+  if (next.view === 'cards') usp.set('view', 'cards')
   const qs = usp.toString()
   return qs ? `/super-admin/clubs?${qs}` : '/super-admin/clubs'
 }
@@ -147,4 +162,22 @@ export function filterChips(p: ClubListParams): FilterChip[] {
   if (p.status !== 'all') chips.push({ key: 'status', label: p.status === 'active' ? 'Active' : 'Paused', href: clubListHref(p, { status: 'all' }) })
   if (p.district) chips.push({ key: 'district', label: p.district === NO_DISTRICT ? 'No district set' : p.district, href: clubListHref(p, { district: '' }) })
   return chips
+}
+
+/** The list's URL with the quick-view panel open on a club (`club=<id>`), or closed with null. */
+export function withQuickView(href: string, clubId: string | null): string {
+  const [path, qs = ''] = href.split('?')
+  const usp = new URLSearchParams(qs)
+  if (clubId) usp.set('club', clubId)
+  else usp.delete('club')
+  const out = usp.toString()
+  return out ? `${path}?${out}` : path
+}
+
+/** "Kalutara, Western Province", "Maldives", or null when the club has no district. */
+export function clubPlace(district: string | null): string | null {
+  if (!district) return null
+  if (district === MALDIVES) return MALDIVES
+  const province = provinceOf(district)
+  return province ? `${district}, ${province} Province` : district
 }

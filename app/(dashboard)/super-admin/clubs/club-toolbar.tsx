@@ -7,7 +7,7 @@
 import { useEffect, useRef } from 'react'
 import { ListDropdown } from '@/components/hmm/list-dropdown'
 import { usePendingNav } from '@/components/hmm/pending-nav'
-import { CLUB_SORTS, clubListHref, type ClubListParams, type ClubStatus, type DistrictOption } from '@/lib/club-list'
+import { CLUB_SORTS, clubListHref, type ClubListParams, type ClubStatus, type ClubView, type DistrictOption } from '@/lib/club-list'
 
 const STATUSES: { value: ClubStatus; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -16,6 +16,10 @@ const STATUSES: { value: ClubStatus; label: string }[] = [
 ]
 const PIN = <><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" /></>
 const SORT = <path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4" />
+const VIEWS: { value: ClubView; label: string; icon: React.ReactNode }[] = [
+  { value: 'table', label: 'Table view', icon: <path d="M4 6h16M4 12h16M4 18h16" /> },
+  { value: 'cards', label: 'Card view', icon: <><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" /></> },
+]
 
 export function ClubToolbar({ params, districts, clubCount }: {
   params: ClubListParams
@@ -91,6 +95,24 @@ export function ClubToolbar({ params, districts, clubCount }: {
         onChange={v => go({ sort: v as ClubListParams['sort'] })}
         className="max-sm:flex-[1_1_calc(50%-5px)]"
       />
+
+      <div role="group" aria-label="View" className="inline-flex gap-0.5 rounded-[9px] bg-hmm-subtle p-[3px]">
+        {VIEWS.map(v => (
+          <button
+            key={v.value}
+            type="button"
+            aria-pressed={params.view === v.value}
+            aria-label={v.label}
+            title={v.label}
+            onClick={() => params.view !== v.value && go({ view: v.value, page: params.page })}
+            className={`grid h-[30px] w-[34px] place-items-center rounded-[7px] transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus ${
+              params.view === v.value ? 'bg-hmm-glass-strong text-hmm-ink shadow-[var(--hmm-shadow)]' : 'text-hmm-muted hover:text-hmm-ink'
+            }`}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="h-4 w-4">{v.icon}</svg>
+          </button>
+        ))}
+      </div>
     </div>
   )
 }
