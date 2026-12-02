@@ -34,7 +34,9 @@ export const CONTROL = 'w-full rounded-xl border border-hmm-line-strong bg-hmm-s
 /** The panel itself: header, scrolling body, footer. */
 export function Sheet({ children }: { children: ReactNode }) {
   return (
-    <div className="flex h-full flex-col border-l border-hmm-glass-line bg-hmm-glass-strong font-[family-name:var(--font-inter)] text-hmm-ink shadow-hmm-lg backdrop-blur-[18px] backdrop-saturate-150">
+    // Solid, like the quick view: a see-through panel over the dimmed page
+    // looked grey in light mode, with the page showing through.
+    <div className="flex h-full flex-col border-l border-hmm-line bg-hmm-surface font-[family-name:var(--font-inter)] text-hmm-ink shadow-[-24px_0_60px_-30px_rgba(2,12,27,.5)]">
       {children}
     </div>
   )
