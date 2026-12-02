@@ -4,9 +4,9 @@
 // District and Sort. Every choice lives in the URL (lib/club-list.ts), so the
 // server page filters and a link or refresh keeps the view.
 
-import { useRouter } from 'next/navigation'
 import { useEffect, useRef } from 'react'
 import { ListDropdown } from '@/components/hmm/list-dropdown'
+import { usePendingNav } from '@/components/hmm/pending-nav'
 import { CLUB_SORTS, clubListHref, type ClubListParams, type ClubStatus, type DistrictOption } from '@/lib/club-list'
 
 const STATUSES: { value: ClubStatus; label: string }[] = [
@@ -23,7 +23,7 @@ export function ClubToolbar({ params, districts, clubCount }: {
   /** Every club, for the "All districts" count. */
   clubCount: number
 }) {
-  const router = useRouter()
+  const { navigate } = usePendingNav()
   const search = useRef<HTMLInputElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
@@ -35,11 +35,11 @@ export function ClubToolbar({ params, districts, clubCount }: {
   }, [params.q])
   useEffect(() => () => clearTimeout(timer.current), [])
 
-  const go = (change: Partial<ClubListParams>) => router.push(clubListHref(params, change), { scroll: false })
+  const go = (change: Partial<ClubListParams>) => navigate(clubListHref(params, change))
 
   function onSearch(value: string) {
     clearTimeout(timer.current)
-    timer.current = setTimeout(() => router.replace(clubListHref(params, { q: value.trim() }), { scroll: false }), 300)
+    timer.current = setTimeout(() => navigate(clubListHref(params, { q: value.trim() }), { replace: true }), 300)
   }
 
   return (

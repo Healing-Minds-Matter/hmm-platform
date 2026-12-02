@@ -6,6 +6,7 @@ import {
   sortClubs, type ClubListParams, type ClubListRow,
 } from '@/lib/club-list'
 import { ScrollTable } from '@/components/scroll-table'
+import { PendingArea, PendingLink, PendingNavProvider } from '@/components/hmm/pending-nav'
 import { ClubToolbar } from './club-toolbar'
 import { ClubRow } from './club-row'
 import { ExportClubsButton, type ExportRow } from './export-clubs-button'
@@ -79,25 +80,26 @@ export function ClubsList({ all, params }: { all: ClubListRow[]; params: ClubLis
         </div>
       </section>
 
+      <PendingNavProvider>
       <section className="hmm-card hmm-rise min-w-0 hover:transform-none!" style={{ '--d': '80ms' } as React.CSSProperties} aria-label="Club list">
         <ClubToolbar params={params} districts={districtOptions(all)} clubCount={all.length} />
+        <PendingArea label="Updating the club list…">
 
         {chips.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 px-[18px] pt-3 max-sm:px-4">
             {chips.map(c => (
-              <Link
+              <PendingLink
                 key={c.key}
                 href={c.href}
-                scroll={false}
                 aria-label={`Remove filter ${c.label}`}
                 className="inline-flex items-center gap-1.5 rounded-full bg-hmm-amber-tint px-2.5 py-1 text-[12.5px] font-semibold text-hmm-amber-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus"
               >
                 {c.label}<span aria-hidden="true" className="text-[14px] leading-none">×</span>
-              </Link>
+              </PendingLink>
             ))}
-            <Link href={clearHref} scroll={false} className="rounded text-[12.5px] font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">
+            <PendingLink href={clearHref} className="rounded text-[12.5px] font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">
               Clear all
-            </Link>
+            </PendingLink>
           </div>
         )}
 
@@ -110,13 +112,12 @@ export function ClubsList({ all, params }: { all: ClubListRow[]; params: ClubLis
               <>
                 <b className="text-[14px] text-hmm-ink">No clubs match your filters</b>
                 <p className="max-w-[30ch] text-[12.5px]">Try a different name or clear the filters.</p>
-                <Link
+                <PendingLink
                   href={clearHref}
-                  scroll={false}
                   className="mt-1 inline-flex h-10 items-center rounded-[10px] border border-hmm-line-strong bg-hmm-glass-strong px-4 text-[13.5px] font-semibold text-hmm-ink hover:bg-hmm-subtle focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus"
                 >
                   Clear filters
-                </Link>
+                </PendingLink>
               </>
             )}
           </div>
@@ -246,7 +247,9 @@ export function ClubsList({ all, params }: { all: ClubListRow[]; params: ClubLis
             </nav>
           </>
         )}
+        </PendingArea>
       </section>
+      </PendingNavProvider>
     </div>
   )
 }
@@ -256,8 +259,8 @@ function PageLink({ href, current = false, label, children }: { href: string | n
   if (!href) return <span aria-hidden="true" className={`${cls} text-hmm-ink-2 opacity-35`}>{children}</span>
   if (current) return <span aria-current="page" aria-label={label} className={`${cls} bg-hmm-amber font-bold text-hmm-on-amber`}>{children}</span>
   return (
-    <Link href={href} aria-label={label} className={`${cls} font-medium text-hmm-ink-2 transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus`}>
+    <PendingLink href={href} aria-label={label} className={`${cls} font-medium text-hmm-ink-2 transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus`}>
       {children}
-    </Link>
+    </PendingLink>
   )
 }
