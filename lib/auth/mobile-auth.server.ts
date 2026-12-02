@@ -148,8 +148,16 @@ export async function mobileSignIn(request: Request): Promise<Response> {
 // ---------------------------------------------------------------------------
 const SENT = { sent: true }
 
-/** Only the app's own reset link: a custom scheme, or this site's /mobile/reset-password page. */
-export function isAllowedResetRedirect(value: string, siteUrl = process.env.NEXT_PUBLIC_SITE_URL): boolean {
+/**
+ * Only the app's own reset link: a custom scheme, or this site's /mobile/reset-password page.
+ * Expo Go links (exp://, exps://) are for development only, so the live site refuses them.
+ * The live site is VERCEL_ENV=production; NODE_ENV can't tell, as develop is a production build too.
+ */
+export function isAllowedResetRedirect(
+  value: string,
+  siteUrl = process.env.NEXT_PUBLIC_SITE_URL,
+  vercelEnv = process.env.VERCEL_ENV,
+): boolean {
   let url: URL
   try {
     url = new URL(value)
@@ -165,8 +173,9 @@ export function isAllowedResetRedirect(value: string, siteUrl = process.env.NEXT
       return false
     }
   }
-  // hmm:// in store builds; exp:// in Expo Go during development.
-  return ['hmm:', 'exp:', 'exps:'].includes(url.protocol)
+  // hmm:// in store builds; exp:// in Expo Go during development (never on the live site).
+  if (url.protocol === 'hmm:') return true
+  return vercelEnv !== 'production' && ['exp:', 'exps:'].includes(url.protocol)
 }
 
 /** Has this Gatekeeper ever been sent their welcome (set-password) email, or signed in? */
