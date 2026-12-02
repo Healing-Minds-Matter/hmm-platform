@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
+import { fetchAllRows } from '@/lib/fetch-all-rows'
 import { loadCertSummary } from '@/lib/cert-summary.server'
 import { certifiedFigures } from '@/lib/cert-summary'
 import { reactivateClubFormAction } from '@/actions/clubs'
@@ -101,7 +102,9 @@ export default async function ClubsPage({
   const clubList = clubs ?? []
   const clubIds = clubList.map(c => c.id)
 
-  const [{ data: champRows }, { data: gkRows }, { data: peopleRows }] = clubIds.length
+  // Gatekeeper and people rows are read in batches so nobody past 1,000 is
+  // left out of the counts (HMM-442).
+  const [{ data: champRows }, gkRows, peopleRows] = clubIds.length
     ? await Promise.all([
         supabase
           .from('profiles')
@@ -110,20 +113,24 @@ export default async function ClubsPage({
           .eq('is_active', true)
           .in('club_id', clubIds)
           .order('full_name'),
-        supabase
+        fetchAllRows<{ club_id: string | null }>((from, to) => supabase
           .from('profiles')
           .select('club_id')
           .eq('role', 'gatekeeper')
           .eq('is_active', true)
-          .in('club_id', clubIds),
-        supabase
+          .in('club_id', clubIds)
+          .order('id')
+          .range(from, to)),
+        fetchAllRows<{ id: string; club_id: string | null }>((from, to) => supabase
           .from('profiles')
           .select('id, club_id')
           .in('role', ['champion', 'gatekeeper'])
           .eq('is_active', true)
-          .in('club_id', clubIds),
+          .in('club_id', clubIds)
+          .order('id')
+          .range(from, to)),
       ])
-    : [{ data: [] }, { data: [] }, { data: [] }]
+    : [{ data: [] }, [], []]
 
   const championsByClub: Record<string, { id: string; full_name: string }[]> = {}
   for (const row of champRows ?? []) {

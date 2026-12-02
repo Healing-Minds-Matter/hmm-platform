@@ -9,13 +9,17 @@ import { BulkAwardButton } from '@/components/certifications/bulk-award-button'
 import { ChampionGatekeeperFilters } from './champion-gatekeeper-filters'
 import { CertChips } from '@/components/certifications/cert-chips'
 import { CertListFilters } from '@/components/certifications/cert-list-filters'
-import { loadCertSummary } from '@/lib/cert-summary.server'
+import { loadCertSummary, type CertSummary } from '@/lib/cert-summary.server'
+import { fetchAllRows, listPageWindow } from '@/lib/fetch-all-rows'
 import { matchesCertFilter, personCertStatus } from '@/lib/cert-summary'
 import { certCan } from '@/lib/certifications.server'
 
 export const metadata = { title: 'Gatekeepers — HMM Champion' }
 
 const PAGE_SIZE = 10
+
+const LIST_COLUMNS = 'id, full_name, email, phone, gatekeeper_code, is_active'
+type ListRow = { id: string; full_name: string; email: string; phone: string | null; gatekeeper_code: string | null; is_active: boolean }
 
 function buildHref(params: { q?: string; status?: string; cert?: string; cstatus?: string; page?: number }) {
   const usp = new URLSearchParams()
@@ -44,49 +48,78 @@ export default async function ChampionGatekeepersPage({
 
   const todayStr = todayDateString()
 
-  let query = supabase
-    .from('profiles')
-    .select('id, full_name, email, phone, gatekeeper_code, is_active')
-    .eq('club_id', profile.club_id)
+  const clubId = profile.club_id
+  const userId = user.id
+  const search = q ? `full_name.ilike.%${q}%,email.ilike.%${q}%,phone.ilike.%${q}%,gatekeeper_code.ilike.%${q}%` : null
+  // The club's Gatekeepers, or just the Champion's own row (`self`).
+  // `countOnly`: the database counts the matches and sends no rows.
+  function listQuery(who: 'gatekeepers' | 'self' | 'both', countOnly = false) {
+    let query = supabase.from('profiles').select(LIST_COLUMNS, countOnly ? { count: 'exact', head: true } : undefined).eq('club_id', clubId)
+    if (who === 'gatekeepers') query = query.eq('role', 'gatekeeper')
+    else if (who === 'self') query = query.eq('id', userId)
     // The Champion is certified like a Gatekeeper, so their own row is listed
     // too; the dashboard's certification figures count them.
-    .or(`role.eq.gatekeeper,id.eq.${user.id}`)
-    // Sheet row 16: newest first, id breaks ties so paging is stable.
-    .order('created_at', { ascending: false })
-    .order('id')
+    else query = query.or(`role.eq.gatekeeper,id.eq.${userId}`)
+    if (search) query = query.or(search)
+    return query
+  }
+  const listRows = (who: 'gatekeepers' | 'both', from: number, to: number) =>
+    listQuery(who)
+      // Sheet row 16: newest first, id breaks ties so paging is stable.
+      .order('created_at', { ascending: false })
+      .order('id')
+      .range(from, to)
 
-  if (q) query = query.or(`full_name.ilike.%${q}%,email.ilike.%${q}%,phone.ilike.%${q}%,gatekeeper_code.ilike.%${q}%`)
+  const [certTypes, mayRenew] = await Promise.all([awardableTypes(supabase), certCan(supabase, 'certifications.award')])
+  // The club's active Gatekeepers, for adding a certification to several at once
+  // (Story 10.5 Sc07), read in batches so nobody past 1,000 is left out (HMM-442).
+  const activeGatekeepers = certTypes?.length
+    ? await fetchAllRows<{ id: string; full_name: string; gatekeeper_code: string | null }>((from, to) =>
+      supabase.from('profiles').select('id, full_name, gatekeeper_code').eq('role', 'gatekeeper').eq('club_id', clubId).eq('is_active', true)
+        .order('full_name').order('id').range(from, to))
+    : []
 
-  const [{ data: gatekeepers }, certTypes, summary, mayRenew] = await Promise.all([query, awardableTypes(supabase), loadCertSummary(supabase), certCan(supabase, 'certifications.award')])
-  const typeMap = new Map(summary.types.map(t => [t.id, t]))
-  const allMatching = gatekeepers ?? []
-  // The club's active Gatekeepers, for adding a certification to several at once (Story 10.5 Sc07).
-  const { data: activeGatekeepers } = certTypes?.length
-    ? await supabase.from('profiles').select('id, full_name, gatekeeper_code').eq('role', 'gatekeeper').eq('club_id', profile.club_id).eq('is_active', true).order('full_name')
-    : { data: [] }
-
-  const withStatus = allMatching
-    .map(g => ({
-      ...g,
-      isSelf: g.id === user.id,
+  // Status and certification filters are worked out here from the certificates,
+  // so they need every matching row (read in batches). Otherwise the database
+  // counts the matches and sends just this page's rows, with the Champion's own
+  // row first on page 1 (HMM-442).
+  let pageRows: (ListRow & { isSelf: boolean })[]
+  let summary: CertSummary
+  let pageWindow: ReturnType<typeof listPageWindow>
+  let selfListed: boolean
+  if (status || cert || cstatus) {
+    const [allMatching, fullSummary] = await Promise.all([fetchAllRows<ListRow>((from, to) => listRows('both', from, to)), loadCertSummary(supabase)])
+    summary = fullSummary
+    const filtered = allMatching
+      .map(g => ({ ...g, isSelf: g.id === user.id }))
+      // The Champion's own row first.
+      .sort((a, b) => Number(b.isSelf) - Number(a.isSelf))
       // One certification status across all of the person's current certificates.
-      status: personCertStatus(g.is_active, summary.byHolder.get(g.id)),
-    }))
-    // The Champion's own row first.
-    .sort((a, b) => Number(b.isSelf) - Number(a.isSelf))
-
-  const filtered = withStatus
-    .filter(g => !status || g.status === status)
-    .filter(g => matchesCertFilter(summary.byHolder.get(g.id) ?? [], cert, cstatus))
-
-  const total = filtered.length
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
-  const page = Math.min(requestedPage, totalPages)
-  const from = (page - 1) * PAGE_SIZE
-  const pageRows = filtered.slice(from, from + PAGE_SIZE)
-
-  const showingFrom = total === 0 ? 0 : from + 1
-  const showingTo = Math.min(from + pageRows.length, total)
+      .filter(g => !status || personCertStatus(g.is_active, summary.byHolder.get(g.id)) === status)
+      .filter(g => matchesCertFilter(summary.byHolder.get(g.id) ?? [], cert, cstatus))
+    selfListed = filtered.some(g => g.isSelf)
+    pageWindow = listPageWindow({ requestedPage, pageSize: PAGE_SIZE, pagedTotal: filtered.length })
+    pageRows = pageWindow.rangeFrom === null ? [] : filtered.slice(pageWindow.rangeFrom, pageWindow.rangeTo! + 1)
+  } else {
+    const [{ count, error }, { data: self, error: selfError }] = await Promise.all([
+      listQuery('gatekeepers', true),
+      listQuery('self'),
+    ])
+    if (error || selfError) throw new Error(`Could not count Gatekeepers: ${(error ?? selfError)!.message}`)
+    const selfRows = ((self ?? []) as ListRow[]).map(g => ({ ...g, isSelf: true }))
+    selfListed = selfRows.length > 0
+    pageWindow = listPageWindow({ requestedPage, pageSize: PAGE_SIZE, pagedTotal: count ?? 0, pinned: selfRows.length })
+    let gatekeepers: ListRow[] = []
+    if (pageWindow.rangeFrom !== null) {
+      const { data, error: rowsError } = await listRows('gatekeepers', pageWindow.rangeFrom, pageWindow.rangeTo!)
+      if (rowsError) throw new Error(`Could not read Gatekeepers: ${rowsError.message}`)
+      gatekeepers = (data ?? []) as ListRow[]
+    }
+    pageRows = [...selfRows.slice(0, pageWindow.pinnedOnPage), ...gatekeepers.map(g => ({ ...g, isSelf: false }))]
+    summary = await loadCertSummary(supabase, pageRows.map(g => g.id))
+  }
+  const typeMap = new Map(summary.types.map(t => [t.id, t]))
+  const { page, total, totalPages, showingFrom, showingTo } = pageWindow
 
   return (
     <div className="flex flex-col gap-4 p-8 max-sm:p-4 font-[family-name:var(--font-inter)]">
@@ -102,7 +135,7 @@ export default async function ChampionGatekeepersPage({
           <BulkAwardButton
             types={certTypes}
             today={todayDateString()}
-            people={(activeGatekeepers ?? []).map(g => ({ id: g.id, name: g.full_name, code: g.gatekeeper_code, clubId: profile.club_id, clubName: null }))}
+            people={activeGatekeepers.map(g => ({ id: g.id, name: g.full_name, code: g.gatekeeper_code, clubId: profile.club_id, clubName: null }))}
           />
         )}
         <Link
@@ -217,7 +250,7 @@ export default async function ChampionGatekeepersPage({
             <div className="flex items-center justify-between border-t border-[rgba(226,232,240,0.8)] bg-white py-[16px] pl-[25px] pr-[16px] max-sm:flex-wrap max-sm:gap-3 max-sm:pl-[16px]">
               <p className="text-[10px] text-[#8492A6]">
                 Showing <span className="font-bold text-[#5D626E]">{showingFrom} to {showingTo}</span> of{' '}
-                <span className="font-bold text-[#5D626E]">{total}</span> {filtered.some(g => g.isSelf) ? 'people' : 'Gatekeepers'}
+                <span className="font-bold text-[#5D626E]">{total}</span> {selfListed ? 'people' : 'Gatekeepers'}
               </p>
               <div className="flex flex-wrap items-center gap-[6px]">
                 {page <= 1 ? (
