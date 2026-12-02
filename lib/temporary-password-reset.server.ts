@@ -15,7 +15,15 @@ import { hasSignedIn, issueAccountSetupInvite, revokeUserSessions } from '@/lib/
 //   - made-up address (example.com, .test, ...) → random password and every
 //     session ended, but NO email (it could only bounce). A Super Admin can
 //     also switch any approved line to this in the approval file (e.g. for a
-//     real inbox that isn't the person's).
+//     real inbox that isn't the person's);
+//   - deactivated account → the same "no email" retirement, so the old
+//     temporary password can't come back to life on reactivation (Review L6).
+//     They can't sign in anyway; once reactivated they get a Welcome Email or
+//     use Forgot password.
+//
+// The run STOPS at the first email that doesn't go out (Review N2): the
+// account it was for has already lost its temporary password, so carrying on
+// (e.g. past SendGrid's daily limit) would lock out everyone after it too.
 //
 // "Still on a temporary password" = profiles.must_change_password is true.
 // New accounts are created with it false; the database clears it whenever
@@ -29,7 +37,6 @@ export const ACTIONS = {
   replacePasswordAndNotify: 'replace_password_and_notify',
   replacePasswordNoEmail: 'replace_password_no_email',
   skipSuperAdmin: 'skip_super_admin',
-  skipDeactivated: 'skip_deactivated',
 } as const
 export type PlannedAction = (typeof ACTIONS)[keyof typeof ACTIONS]
 const RUNNABLE: ReadonlySet<PlannedAction> = new Set([
@@ -67,6 +74,8 @@ export type PlanRow = {
   fullName: string
   role: string
   club: string
+  /** False = deactivated (handled without an email). */
+  active: boolean
   /** 'unknown' = couldn't be checked; treated as signed in (fail closed). */
   signedIn: 'never' | 'yes' | 'unknown'
   action: PlannedAction
@@ -79,10 +88,18 @@ export type Outcome =
   | 'password_replaced_sessions_not_ended'
   | 'password_replaced_no_email'
   | 'failed'
-  | 'skipped_not_on_list'
-  | 'skipped_changed_since_dry_run'
+  /** Not touched: the run stopped at an earlier email failure. */
+  | 'not_started'
 
-export type RunResult = { id: string; email: string; action: PlannedAction | null; outcome: Outcome; note?: string }
+export type RunResult = {
+  id: string
+  email: string
+  action: PlannedAction | null
+  outcome: Outcome
+  note?: string
+  /** True when this account was due an email that did not (or may not) go out. */
+  emailFailed?: boolean
+}
 
 export type ResetDeps = {
   listFlaggedProfiles(): Promise<FlaggedProfile[]>
@@ -117,8 +134,7 @@ export async function buildPlan(deps: ResetDeps): Promise<PlanRow[]> {
     }
     const action: PlannedAction =
       p.role === 'super_admin' ? ACTIONS.skipSuperAdmin
-        : !p.is_active ? ACTIONS.skipDeactivated
-          : isUndeliverableEmail(p.email) ? ACTIONS.replacePasswordNoEmail
+        : !p.is_active || isUndeliverableEmail(p.email) ? ACTIONS.replacePasswordNoEmail
             : signedIn === 'never' ? ACTIONS.sendSetPasswordLink
               : ACTIONS.replacePasswordAndNotify
     rows.push({
@@ -127,6 +143,7 @@ export async function buildPlan(deps: ResetDeps): Promise<PlanRow[]> {
       fullName: p.full_name ?? '',
       role: p.role,
       club: p.club_id ? clubs.get(p.club_id) ?? '(unknown club)' : '-',
+      active: p.is_active,
       signedIn,
       action,
     })
@@ -147,7 +164,7 @@ export function formatApprovalFile(plan: PlanRow[], createdAt: Date): string {
     `# Fix B dry run, ${createdAt.toISOString()}: ${runnable.length} account(s).`,
     '# Delete the line of any account you do NOT approve. Lines starting with # are ignored.',
     `# To retire a password WITHOUT sending an email, change that line's action to ${ACTIONS.replacePasswordNoEmail}.`,
-    ...runnable.map(r => `${r.id} ${r.action}  # ${r.email} (${r.role}, ${r.club})`),
+    ...runnable.map(r => `${r.id} ${r.action}  # ${r.email} (${r.role}, ${r.club}${r.active ? '' : ', deactivated'})`),
     '',
   ].join('\n')
 }
@@ -202,7 +219,11 @@ export async function prepareLiveRun(
   return { batch: matching.slice(0, limit), deferred: matching.slice(limit), changed, notOnList, notApproved }
 }
 
-/** Does the live run. One account failing never stops the rest. */
+/**
+ * Does the live run. An account failing for any other reason doesn't stop the
+ * rest, but the FIRST email that doesn't go out does: every account after it
+ * is returned as 'not_started' (untouched, no audit entry).
+ */
 export async function runLive(params: {
   batch: PlanRow[]
   actorId: string
@@ -223,7 +244,11 @@ export async function runLive(params: {
     try {
       result = await handleOne(row, actorId, deps)
     } catch {
-      result = { id: row.id, email: row.email, action: row.action, outcome: 'failed', note: 'unexpected error' }
+      // We can't tell whether its email went out, so an email account stops the run.
+      result = {
+        id: row.id, email: row.email, action: row.action, outcome: 'failed', note: 'unexpected error',
+        ...(sendsEmail(row.action) ? { emailFailed: true } : {}),
+      }
     }
     try {
       await deps.audit({
@@ -236,6 +261,12 @@ export async function runLive(params: {
     }
     results.push(result)
     params.onResult?.(result, i)
+    if (result.emailFailed) {
+      for (const rest of batch.slice(i + 1)) {
+        results.push({ id: rest.id, email: rest.email, action: rest.action, outcome: 'not_started' })
+      }
+      break
+    }
   }
   return results
 }
@@ -245,7 +276,8 @@ async function handleOne(row: PlanRow, actorId: string, deps: ResetDeps): Promis
 
   if (row.action === ACTIONS.sendSetPasswordLink) {
     const res = await deps.issueSetupLink(row.id, actorId)
-    return 'ok' in res ? { ...base, outcome: 'link_sent' } : { ...base, outcome: 'failed', note: res.error }
+    // No link reached them, whatever the reason (the invite may already have replaced the password).
+    return 'ok' in res ? { ...base, outcome: 'link_sent' } : { ...base, outcome: 'failed', note: res.error, emailFailed: true }
   }
 
   // Kill the temporary password first, then sessions, then (unless "no email") tell them.
@@ -258,8 +290,12 @@ async function handleOne(row: PlanRow, actorId: string, deps: ResetDeps): Promis
   }
   const to = (await deps.authEmail(row.id)) ?? row.email
   const sent = to ? await deps.sendNotice({ to, fullName: row.fullName, role: row.role }) : { error: 'no email address' }
-  if (!sessionsEnded) return { ...base, outcome: 'password_replaced_sessions_not_ended', note: sent.error ? 'notice email also failed' : undefined }
-  if (sent.error) return { ...base, outcome: 'password_replaced_notice_failed', note: sent.reason ?? sent.status?.toString() }
+  if (!sessionsEnded) {
+    return sent.error
+      ? { ...base, outcome: 'password_replaced_sessions_not_ended', note: 'notice email also failed', emailFailed: true }
+      : { ...base, outcome: 'password_replaced_sessions_not_ended' }
+  }
+  if (sent.error) return { ...base, outcome: 'password_replaced_notice_failed', note: sent.reason ?? sent.status?.toString(), emailFailed: true }
   return { ...base, outcome: 'password_replaced_notice_sent' }
 }
 
