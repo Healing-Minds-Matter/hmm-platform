@@ -9,6 +9,7 @@ interface Club {
   club_code: string | null
   name: string
   location: string
+  district: string | null
   description: string | null
   contact_email: string | null
   contact_phone: string | null
@@ -20,7 +21,7 @@ export function EditClubModal({ club }: { club: Club }) {
   const close = () => router.back()
 
   return (
-    <ModalOverlay onClose={close}>
+    <ModalOverlay onClose={close} variant="sheet" maxWidth={500}>
       <ClubEditForm club={club} onClose={close} />
     </ModalOverlay>
   )

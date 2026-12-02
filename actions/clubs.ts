@@ -10,6 +10,7 @@ import { invalid, type FieldErrors } from '@/lib/form-errors'
 import { readCsvUpload } from '@/lib/csv'
 import { batchLines, bulkIntent, type BulkUploadState } from '@/lib/bulk-upload'
 import { dbErrorState, logDbError } from '@/lib/db-errors'
+import { normaliseDistrict } from '@/lib/districts'
 import {
   createClubsFromCsv,
   describeClubInsertError,
@@ -31,6 +32,7 @@ export type ClubFormValues = {
   club_code: string
   name: string
   location: string
+  district: string
   description: string
   contact_email: string
   contact_phone: string
@@ -45,6 +47,7 @@ export async function createClubAction(
   const clubCode   = (formData.get('club_code')   as string | null)?.trim()
   const name       = (formData.get('name')         as string | null)?.trim()
   const location   = (formData.get('location')     as string | null)?.trim()
+  const district   = (formData.get('district')     as string | null)?.trim()
   const description = (formData.get('description') as string | null)?.trim() || null
   const contactEmail = (formData.get('contact_email') as string | null)?.trim() || null
   const contactPhone = (formData.get('contact_phone') as string | null)?.trim() || null
@@ -56,6 +59,7 @@ export async function createClubAction(
     club_code: clubCode ?? '',
     name: name ?? '',
     location: location ?? '',
+    district: district ?? '',
     description: description ?? '',
     contact_email: contactEmail ?? '',
     contact_phone: contactPhone ?? '',
@@ -66,7 +70,7 @@ export async function createClubAction(
 
   // Same rules as the bulk upload below — see lib/club-rules.ts.
   const checked = validateClubFields({
-    name, code: clubCode, address: location, contactEmail, contactPhone, description,
+    name, code: clubCode, address: location, district, contactEmail, contactPhone, description,
   })
   if ('error' in checked) return fail(checked.error, checked.field)
   const fields = checked.club
@@ -116,7 +120,7 @@ async function logClubCreated(actorId: string, clubId: string, fields: ClubField
     action: 'club.created',
     entityType: 'club',
     entityId: clubId,
-    details: { club_code: fields.club_code, name: fields.name, ...extra },
+    details: { club_code: fields.club_code, name: fields.name, district: fields.district, ...extra },
   })
 }
 
@@ -158,12 +162,17 @@ export async function updateClubAction(
   const clubId     = formData.get('club_id')    as string
   const name       = (formData.get('name')      as string | null)?.trim()
   const location   = (formData.get('location')  as string | null)?.trim()
+  const districtInput = (formData.get('district') as string | null)?.trim() || null
   const description = (formData.get('description') as string | null)?.trim() || null
   const contactEmail = (formData.get('contact_email') as string | null)?.trim() || null
   const contactPhone = (formData.get('contact_phone') as string | null)?.trim() || null
 
   if (!name)     return invalid('name', 'Club name is required.')
   if (!location) return invalid('location', 'Location is required.')
+  // Optional when editing (clubs made before districts existed may not have
+  // one yet), but it must be one of the list when given.
+  const district = districtInput === null ? null : normaliseDistrict(districtInput)
+  if (districtInput !== null && !district) return invalid('district', 'Choose one of the 25 Sri Lanka districts or Maldives.')
 
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -171,7 +180,7 @@ export async function updateClubAction(
 
   const { error } = await supabase
     .from('clubs')
-    .update({ name, location, description, contact_email: contactEmail, contact_phone: contactPhone })
+    .update({ name, location, district, description, contact_email: contactEmail, contact_phone: contactPhone })
     .eq('id', clubId)
 
   if (error) {
@@ -185,7 +194,7 @@ export async function updateClubAction(
     action: 'club.updated',
     entityType: 'club',
     entityId: clubId,
-    details: { name, location },
+    details: { name, location, district },
   })
 
   revalidatePath(`/super-admin/clubs/${clubId}`)

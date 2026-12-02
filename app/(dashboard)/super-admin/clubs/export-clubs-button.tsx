@@ -6,6 +6,7 @@ export type ExportRow = {
   name: string
   club_code: string | null
   location: string
+  district: string | null
   is_active: boolean
   gatekeepers: number
   champions: string
@@ -15,12 +16,13 @@ export type ExportRow = {
 /** The export's rows. Written out by the shared, formula-safe CSV helper (Review Finding 13b). */
 export function clubsCsvRows(rows: ExportRow[]): (string | number)[][] {
   return [
-    ['Club Name', 'Club Code', 'Location', 'Status', 'Gatekeepers', 'Assigned Champions', 'Certification Readiness (%)'],
+    ['Club Name', 'Club Code', 'Location', 'District', 'Status', 'Gatekeepers', 'Assigned Champions', 'Certification Readiness (%)'],
     ...rows.map(r => [
       r.name,
       r.club_code ?? '',
       r.location,
-      r.is_active ? 'Active' : 'Inactive',
+      r.district ?? '',
+      r.is_active ? 'Active' : 'Paused',
       r.gatekeepers,
       r.champions,
       r.certified_pct === null ? '' : r.certified_pct,
@@ -39,10 +41,9 @@ export function ExportClubsButton({ rows }: { rows: ExportRow[] }) {
       type="button"
       onClick={handleExport}
       disabled={rows.length === 0}
-      className="flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-[17px] py-[9px] text-[12px] font-semibold tracking-[0.24px] text-[#0F172A] shadow-[0_1px_1px_rgba(0,0,0,0.05)] transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+      className="inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] border border-hmm-line-strong bg-hmm-glass-strong px-4 text-[13.5px] font-semibold text-hmm-ink backdrop-blur transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus disabled:cursor-not-allowed disabled:opacity-50"
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/icons/export.svg" alt="" width={12} height={12} />
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="h-[17px] w-[17px]"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></svg>
       Export
     </button>
   )

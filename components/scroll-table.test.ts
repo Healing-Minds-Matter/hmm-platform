@@ -46,7 +46,7 @@ describe('ScrollTable (wide tables on phones)', () => {
   })
 
   it('is used on the Super Admin Clubs table (the Q1 example)', () => {
-    const src = readFileSync('app/(dashboard)/super-admin/clubs/page.tsx', 'utf8')
+    const src = readFileSync('app/(dashboard)/super-admin/clubs/clubs-list.tsx', 'utf8')
     expect(src).toMatch(/<ScrollTable label="Clubs"[^>]*>\s*<table/)
   })
 
@@ -65,7 +65,7 @@ const SUPER_ADMIN_TABLE_FILES = [
   'app/(dashboard)/super-admin/certifications/audit/page.tsx',
   'app/(dashboard)/super-admin/champions/page.tsx',
   'app/(dashboard)/super-admin/champions/[id]/page.tsx',
-  'app/(dashboard)/super-admin/clubs/page.tsx',
+  'app/(dashboard)/super-admin/clubs/clubs-list.tsx',
   'app/(dashboard)/super-admin/clubs/[id]/page.tsx',
   'app/(dashboard)/super-admin/events/event-detail-panel.tsx',
   'app/(dashboard)/super-admin/gatekeepers/page.tsx',
@@ -77,9 +77,9 @@ const SUPER_ADMIN_TABLE_FILES = [
   'app/(dashboard)/super-admin/permissions/groups/[id]/page.tsx',
   'app/(dashboard)/super-admin/resources/categories/page.tsx',
   'components/certifications/design-versions.tsx',
-  'components/dashboard/bar-chart-widget.tsx',
-  'components/dashboard/onboarding-widget.tsx',
-  'components/dashboard/stacked-bar-widget.tsx',
+  // The dashboard's per-club charts share one "View all clubs" table.
+  'components/dashboard/club-table-modal.tsx',
+  'components/dashboard/cert-types-card.tsx',
 ]
 const SHARED_WITH_CHAMPION = [
   'components/certifications/types-table.tsx',

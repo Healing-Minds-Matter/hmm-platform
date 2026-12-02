@@ -8,7 +8,7 @@ export default async function InterceptedEditClubPage({ params }: { params: Prom
 
   const { data: club } = await supabase
     .from('clubs')
-    .select('id, club_code, name, location, description, contact_email, contact_phone, is_active')
+    .select('id, club_code, name, location, district, description, contact_email, contact_phone, is_active')
     .eq('id', id)
     .single()
 

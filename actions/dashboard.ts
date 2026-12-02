@@ -2,29 +2,25 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { EVENT_CLUBS_EMBED, eventClubsLabel, isEventForClub } from '@/lib/event-clubs'
+import { DEFAULT_EVENTS_FILTER, EVENTS_SHOWN, EVENT_WINDOW_DAYS, type EventsFilter } from '@/lib/dashboard-events'
 
-export type BarItem = { club_id: string; club_name: string; count: number; club_location?: string | null }
-export type StackedItem = { club_id: string; club_name: string; active: number; inactive: number }
+export type BarItem = { club_id: string; club_name: string; count: number }
 export type UpcomingEvent = { id: string; title: string; club_name: string; starts_at: string; type: string; type_description?: string | null }
 export type EventsData = { total: number; events: UpcomingEvent[] }
 export type OnboardingFilter = 'this_month' | 'last_month' | 'this_quarter'
-export type EventsFilter = 'next_7_days' | 'next_30_days' | 'all_upcoming'
+export type { EventsFilter } from '@/lib/dashboard-events'
 
 export type DashboardData = {
-  activeGatekeepersPerClub: BarItem[]
   totalActiveChampions: number
   onboardingProgress: BarItem[]
   onboardingMomChangePct: number | null
-  gatekeeperStatusPerClub: StackedItem[]
   upcomingEvents: EventsData
 }
 
 const EMPTY: DashboardData = {
-  activeGatekeepersPerClub: [],
   totalActiveChampions: 0,
   onboardingProgress: [],
   onboardingMomChangePct: null,
-  gatekeeperStatusPerClub: [],
   upcomingEvents: { total: 0, events: [] },
 }
 
@@ -66,7 +62,7 @@ export async function getDashboardData(): Promise<DashboardData> {
 
   const { data: clubs } = await supabase
     .from('clubs')
-    .select('id, name, location')
+    .select('id, name')
     .eq('is_active', true)
 
   const activeClubs = clubs ?? []
@@ -78,29 +74,23 @@ export async function getDashboardData(): Promise<DashboardData> {
   const now = new Date()
   const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString()
   const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString()
-  const in30Days = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString()
+  // First load of Upcoming events uses the widget's default range.
+  const defaultDays = EVENT_WINDOW_DAYS[DEFAULT_EVENTS_FILTER]
+  const eventsUntil = defaultDays === null ? null : new Date(now.getTime() + defaultDays * 24 * 60 * 60 * 1000).toISOString()
+  let eventsQuery = supabase.from('events').select(`id, title, starts_at, type, type_description, ${EVENT_CLUBS_EMBED}`).gt('starts_at', now.toISOString()).eq('is_cancelled', false).order('starts_at', { ascending: true })
+  if (eventsUntil) eventsQuery = eventsQuery.lte('starts_at', eventsUntil)
 
   const [
-    { data: allGk },
     { count: champCount },
     { data: newGk },
     { count: lastMonthGkCount },
     { data: events },
   ] = await Promise.all([
-    supabase.from('profiles').select('club_id, is_active').eq('role', 'gatekeeper').in('club_id', clubIds),
     supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'champion').eq('is_active', true).in('club_id', clubIds),
     supabase.from('profiles').select('club_id').eq('role', 'gatekeeper').in('club_id', clubIds).gte('created_at', thisMonthStart),
     supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'gatekeeper').in('club_id', clubIds).gte('created_at', lastMonthStart).lt('created_at', thisMonthStart),
-    supabase.from('events').select(`id, title, starts_at, type, type_description, ${EVENT_CLUBS_EMBED}`).gt('starts_at', now.toISOString()).eq('is_cancelled', false).order('starts_at', { ascending: true }).lte('starts_at', in30Days),
+    eventsQuery,
   ])
-
-  const activeGkByClub: Record<string, number> = {}
-  const inactiveGkByClub: Record<string, number> = {}
-  for (const gk of allGk ?? []) {
-    if (!gk.club_id) continue
-    if (gk.is_active) activeGkByClub[gk.club_id] = (activeGkByClub[gk.club_id] ?? 0) + 1
-    else inactiveGkByClub[gk.club_id] = (inactiveGkByClub[gk.club_id] ?? 0) + 1
-  }
 
   const newGkByClub: Record<string, number> = {}
   for (const gk of newGk ?? []) {
@@ -111,10 +101,6 @@ export async function getDashboardData(): Promise<DashboardData> {
   const eventList = (events ?? []).filter(e => isEventForClub(e, clubIds))
 
   return {
-    activeGatekeepersPerClub: activeClubs
-      .map(c => ({ club_id: c.id, club_name: c.name, club_location: c.location, count: activeGkByClub[c.id] ?? 0 }))
-      .sort((a, b) => b.count - a.count),
-
     totalActiveChampions: champCount ?? 0,
 
     onboardingProgress: activeClubs
@@ -123,18 +109,9 @@ export async function getDashboardData(): Promise<DashboardData> {
 
     onboardingMomChangePct: momChange((newGk ?? []).length, lastMonthGkCount ?? 0),
 
-    gatekeeperStatusPerClub: activeClubs
-      .map(c => ({
-        club_id: c.id,
-        club_name: c.name,
-        active: activeGkByClub[c.id] ?? 0,
-        inactive: inactiveGkByClub[c.id] ?? 0,
-      }))
-      .sort((a, b) => (b.active + b.inactive) - (a.active + a.inactive)),
-
     upcomingEvents: {
       total: eventList.length,
-      events: eventList.slice(0, 3).map(e => ({
+      events: eventList.slice(0, EVENTS_SHOWN).map(e => ({
         id: e.id,
         title: e.title,
         club_name: eventClubsLabel(e, nameById),
@@ -207,11 +184,9 @@ export async function getUpcomingEvents(filter: EventsFilter): Promise<EventsDat
     .eq('is_cancelled', false)
     .order('starts_at', { ascending: true })
 
-  if (filter === 'next_7_days') {
-    const end = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000)
-    query = query.lte('starts_at', end.toISOString())
-  } else if (filter === 'next_30_days') {
-    const end = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)
+  const days = EVENT_WINDOW_DAYS[filter]
+  if (days !== null) {
+    const end = new Date(now.getTime() + days * 24 * 60 * 60 * 1000)
     query = query.lte('starts_at', end.toISOString())
   }
 
@@ -221,7 +196,7 @@ export async function getUpcomingEvents(filter: EventsFilter): Promise<EventsDat
 
   return {
     total: eventList.length,
-    events: eventList.slice(0, 3).map(e => ({
+    events: eventList.slice(0, EVENTS_SHOWN).map(e => ({
       id: e.id,
       title: e.title,
       club_name: eventClubsLabel(e, nameById),
