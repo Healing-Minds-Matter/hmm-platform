@@ -20,6 +20,7 @@ export function ModalOverlay({
   maxWidth = 672,
   ariaLabel,
   returnFocusRef,
+  variant = 'center',
 }: {
   onClose: () => void
   children: React.ReactNode
@@ -28,6 +29,9 @@ export function ModalOverlay({
   ariaLabel?: string
   /** Where focus goes on close if the element that opened the pop-up is gone. */
   returnFocusRef?: React.RefObject<HTMLElement | null>
+  /** 'sheet': a full-height panel that slides in from the right (redesigned
+   *  pages, e.g. Create / Edit club). maxWidth is then the panel's width. */
+  variant?: 'center' | 'sheet'
 }) {
   const cardRef = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
@@ -128,7 +132,9 @@ export function ModalOverlay({
   const name = dialog.own ? dialog.name : null
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[rgba(86,86,86,0.41)] p-4 backdrop-blur-sm"
+      className={variant === 'sheet'
+        ? 'fixed inset-0 z-50 flex justify-end bg-[rgba(2,12,27,.45)] backdrop-blur-[2px]'
+        : 'fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[rgba(86,86,86,0.41)] p-4 backdrop-blur-sm'}
       onClick={onClose}
     >
       <div
@@ -139,7 +145,9 @@ export function ModalOverlay({
         aria-labelledby={name && 'labelledBy' in name ? name.labelledBy : undefined}
         aria-label={name && 'label' in name ? name.label : undefined}
         onClick={e => e.stopPropagation()}
-        className="w-full outline-none"
+        className={variant === 'sheet'
+          ? 'h-full w-full animate-[hmm-sheet-in_.25s_cubic-bezier(.2,.8,.2,1)] outline-none motion-reduce:animate-none'
+          : 'w-full outline-none'}
         style={{ maxWidth }}
       >
         {children}

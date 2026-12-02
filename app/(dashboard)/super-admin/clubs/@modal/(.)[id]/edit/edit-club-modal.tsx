@@ -21,7 +21,7 @@ export function EditClubModal({ club }: { club: Club }) {
   const close = () => router.back()
 
   return (
-    <ModalOverlay onClose={close}>
+    <ModalOverlay onClose={close} variant="sheet" maxWidth={500}>
       <ClubEditForm club={club} onClose={close} />
     </ModalOverlay>
   )

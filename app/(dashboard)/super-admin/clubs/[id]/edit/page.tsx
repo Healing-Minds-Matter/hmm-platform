@@ -15,8 +15,11 @@ export default async function EditClubPage({ params }: { params: Promise<{ id: s
   if (!club) notFound()
 
   return (
-    <div className="p-8 max-sm:p-4">
-      <ClubEditForm club={club} />
+    // Opened directly (not from the club page): the same panel, as a card.
+    <div data-hmm-page className="p-6 max-sm:p-4">
+      <div className="mx-auto h-[min(900px,calc(100dvh-120px))] max-w-[500px] overflow-hidden rounded-2xl">
+        <ClubEditForm club={club} />
+      </div>
     </div>
   )
 }
