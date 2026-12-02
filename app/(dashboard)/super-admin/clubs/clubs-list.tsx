@@ -151,7 +151,7 @@ export function ClubsList({ all, params, openClubId }: { all: ClubListRow[]; par
                         className="cursor-pointer transition-colors hover:bg-hmm-subtle [&:last-child>*]:border-b-0"
                       >
                         <th scope="row" className={`${td} text-left font-normal`}>
-                          <span className="flex min-w-[220px] items-center gap-3">
+                          <span className="flex min-w-[220px] max-w-[280px] items-center gap-3" title={club.name}>
                             <span aria-hidden="true" className={`grid h-9 w-9 flex-none place-items-center rounded-[10px] text-[12.5px] font-bold ${club.is_active ? 'bg-hmm-amber-tint text-hmm-amber-ink' : 'bg-hmm-subtle text-hmm-muted'}`}>
                               {initials(club.name)}
                             </span>
@@ -167,8 +167,8 @@ export function ClubsList({ all, params, openClubId }: { all: ClubListRow[]; par
                         </th>
                         <td className={td}>
                           {club.champions.length ? (
-                            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                              <span className="text-hmm-ink">{club.champions[0]}</span>
+                            <span className="inline-flex max-w-[200px] items-center gap-1.5 whitespace-nowrap">
+                              <span className="truncate text-hmm-ink" title={club.champions[0]}>{club.champions[0]}</span>
                               {club.champions.length > 1 && (
                                 <span title={club.champions.slice(1).join(', ')} className="flex-none rounded-full bg-hmm-amber-tint px-1.5 text-[10.5px] font-semibold text-hmm-amber-ink">
                                   +{club.champions.length - 1}
