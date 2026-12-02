@@ -8,9 +8,10 @@ export const metadata = { title: 'Clubs — HMM Super Admin' }
 export default async function ClubsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; status?: string; district?: string; sort?: string; page?: string }>
+  searchParams: Promise<{ q?: string; status?: string; district?: string; sort?: string; page?: string; view?: string; club?: string }>
 }) {
-  const params = parseClubListParams(await searchParams)
+  const raw = await searchParams
+  const params = parseClubListParams(raw)
   const all = await loadClubListRows(await createClient())
-  return <ClubsList all={all} params={params} />
+  return <ClubsList all={all} params={params} openClubId={raw.club} />
 }
