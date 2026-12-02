@@ -170,7 +170,7 @@ export default async function ClubDetailPage({
           <PanelSection title="Contact">
             <ContactLine icon={I.pin} label="Address">{club.location || '—'}</ContactLine>
             <ContactLine icon={I.map} label="District">{place ?? 'No district set'}</ContactLine>
-            <ContactLine icon={I.mail} label="Email">{club.contact_email || '—'}</ContactLine>
+            <ContactLine icon={I.mail} label="Email">{club.contact_email ? <span className="block truncate" title={club.contact_email}>{club.contact_email}</span> : '—'}</ContactLine>
             <ContactLine icon={I.phone} label="Phone">{club.contact_phone || '—'}</ContactLine>
           </PanelSection>
 
@@ -318,7 +318,7 @@ function RosterTable({ clubId, sp, page, byHolder }: { clubId: string; sp: ClubP
                       <Link href={`/super-admin/gatekeepers/${g.id}`} title={g.full_name} className="truncate rounded font-semibold hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">{g.full_name}</Link>
                     </span>
                   </th>
-                  <td className={`${td} text-hmm-ink-2`}><span className="block max-w-[260px] truncate" title={g.email}>{g.email}</span></td>
+                  <td className={`${td} text-hmm-ink-2`}><span className="block max-w-[200px] truncate" title={g.email}>{g.email}</span></td>
                   <td className={td}>
                     <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-[3px] text-[12px] font-semibold ${BADGE[badge.tone]}`}>{badge.text}</span>
                   </td>
