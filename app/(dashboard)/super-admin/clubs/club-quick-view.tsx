@@ -5,15 +5,15 @@
 // already has each club's figures (lib/club-list.server.ts, same rules as the
 // club page). The open club lives in the URL (`club=<id>`, set with
 // history.pushState, which Next keeps in sync), so Back closes it and the link
-// can be shared. Pause/Reactivate use the club page's server actions unchanged.
+// can be shared. Pause/Reactivate use the shared ClubStatusConfirm (club page's server actions, unchanged).
 
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import {
-  createContext, useCallback, useContext, useEffect, useId, useRef, useState, useTransition,
+  createContext, useCallback, useContext, useEffect, useId, useRef, useState,
   type KeyboardEvent, type MouseEvent, type ReactNode,
 } from 'react'
-import { deactivateClubAction, reactivateClubAction } from '@/actions/clubs'
+import { ClubStatusConfirm, SECONDARY_BTN, STATUS_BTN } from './club-status-confirm'
 import { certifiedPct, clubPlace, withQuickView, type ClubListRow } from '@/lib/club-list'
 import { ORG_TIME_ZONE } from '@/lib/org-date'
 
@@ -238,45 +238,11 @@ function ClubDrawer({ club, onClose }: { club: ClubListRow; onClose: () => void 
 
 function ClubDrawerFooter({ club }: { club: ClubListRow }) {
   const [confirm, setConfirm] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [pending, startTransition] = useTransition()
-  const btn = 'inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-[10px] px-3.5 text-[13px] font-semibold transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus disabled:opacity-50'
-  const secondary = `${btn} border border-hmm-line-strong bg-hmm-glass-strong text-hmm-ink hover:bg-hmm-subtle`
 
   if (confirm) {
-    // Same server actions and checks as the club page's status button; the text says what happens.
-    const action = club.is_active ? deactivateClubAction : reactivateClubAction
     return (
-      <div className="flex flex-col gap-3 border-t border-hmm-line px-5 py-4">
-        <div>
-          <p className="m-0 text-[13.5px] font-semibold text-hmm-ink">{club.is_active ? `Pause ${club.name}?` : `Reactivate ${club.name}?`}</p>
-          <p className="m-0 mt-1 text-[12.5px] text-hmm-ink-2">
-            {club.is_active
-              ? `Its ${club.champions.length} champion${club.champions.length === 1 ? '' : 's'} and ${club.gatekeepers} gatekeeper${club.gatekeepers === 1 ? '' : 's'} won't be able to use the portal or app until you reactivate it. All records are kept.`
-              : 'Its members who were paused with the club will get access back.'}
-          </p>
-          {error && <p role="alert" className="m-0 mt-1.5 text-[12.5px] font-semibold text-hmm-err">{error}</p>}
-        </div>
-        <form
-          className="flex flex-wrap justify-end gap-2"
-          action={fd => startTransition(async () => {
-            setError(null)
-            const result = await action(fd)
-            if (result && 'error' in result) setError(result.error)
-            else setConfirm(false)
-          })}
-        >
-          <input type="hidden" name="club_id" value={club.id} />
-          {/* Focus starts on Cancel, so Enter never pauses a club by accident. */}
-          <button type="button" autoFocus onClick={() => { setConfirm(false); setError(null) }} className={secondary}>Cancel</button>
-          <button
-            type="submit"
-            disabled={pending}
-            className={`${btn} ${club.is_active ? 'border border-hmm-err/40 bg-hmm-err-soft text-hmm-err hover:border-hmm-err' : 'bg-hmm-amber text-hmm-on-amber hover:opacity-90'}`}
-          >
-            {pending ? 'Saving…' : club.is_active ? 'Yes, pause club' : 'Yes, reactivate'}
-          </button>
-        </form>
+      <div className="border-t border-hmm-line px-5 py-4">
+        <ClubStatusConfirm club={club} champions={club.champions.length} gatekeepers={club.gatekeepers} onClose={() => setConfirm(false)} />
       </div>
     )
   }
@@ -286,16 +252,16 @@ function ClubDrawerFooter({ club }: { club: ClubListRow }) {
       <button
         type="button"
         onClick={() => setConfirm(true)}
-        className={club.is_active ? `${btn} text-hmm-err hover:bg-hmm-err-soft` : secondary}
+        className={club.is_active ? `${STATUS_BTN} text-hmm-err hover:bg-hmm-err-soft` : SECONDARY_BTN}
       >
         {club.is_active ? 'Pause club' : 'Reactivate club'}
       </button>
       <span className="flex-1" />
-      <Link href={`/super-admin/clubs/${club.id}`} className={secondary}>
+      <Link href={`/super-admin/clubs/${club.id}`} className={SECONDARY_BTN}>
         <Icon>{EXPAND}</Icon>Open full page
       </Link>
       {club.is_active && (
-        <Link href={`/super-admin/clubs/${club.id}/edit`} className={`${btn} bg-hmm-amber text-hmm-on-amber hover:opacity-90`}>Edit</Link>
+        <Link href={`/super-admin/clubs/${club.id}/edit`} className={`${STATUS_BTN} bg-hmm-amber text-hmm-on-amber hover:opacity-90`}>Edit</Link>
       )}
     </div>
   )
@@ -319,14 +285,15 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-export function StatusPill({ active }: { active: boolean }) {
+/** Active / Paused pill (clubs). People pass inactiveLabel="Inactive". */
+export function StatusPill({ active, inactiveLabel = 'Paused' }: { active: boolean; inactiveLabel?: string }) {
   return active ? (
     <span className="inline-flex items-center gap-[5px] whitespace-nowrap rounded-full bg-hmm-ok-soft px-[9px] py-[3px] text-[11.5px] font-semibold text-hmm-ok">
       <i aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />Active
     </span>
   ) : (
     <span className="inline-flex items-center gap-[5px] whitespace-nowrap rounded-full bg-hmm-subtle px-[9px] py-[3px] text-[11.5px] font-semibold text-hmm-muted">
-      <i aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />Paused
+      <i aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />{inactiveLabel}
     </span>
   )
 }
