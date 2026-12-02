@@ -85,7 +85,7 @@ export function SheetSection({ id, title, children }: { id: string; title: strin
 
 export function SheetFooter({ hint, children }: { hint: string; children: ReactNode }) {
   return (
-    <div className="flex items-center gap-2.5 border-t border-hmm-line px-6 py-4 max-sm:px-4">
+    <div className="flex items-center justify-end gap-2.5 border-t border-hmm-line px-6 py-4 max-sm:px-4">
       <span className="flex-1 text-[12px] text-hmm-muted max-sm:hidden">{hint}</span>
       {children}
     </div>
