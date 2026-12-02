@@ -35,8 +35,8 @@ export function BulkCsvUpload(props: Props) {
 }
 
 const code = 'rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-[11px]'
-const plural = (n: number, noun: { one: string; many: string }) => `${n} ${n === 1 ? noun.one : noun.many}`
-const rows = (n: number) => `${n} ${n === 1 ? 'row' : 'rows'}`
+export const plural = (n: number, noun: { one: string; many: string }) => `${n} ${n === 1 ? noun.one : noun.many}`
+export const rows = (n: number) => `${n} ${n === 1 ? 'row' : 'rows'}`
 
 // The uploaded file's own rows that failed, with a "problem" column saying
 // why. Both uploads ignore that column, so the fixed file can go straight back.
@@ -51,7 +51,11 @@ async function downloadFailedRows(file: File, results: BulkRowResult[], fileName
   ])
 }
 
-function BulkCsvUploadSteps({ action, noun, formatHelp, template, checkHeader, options, batchSize, onClose, onRestart }: Props & { onRestart: () => void }) {
+type UploadSetup = Pick<Props, 'action' | 'batchSize' | 'checkHeader' | 'noun'>
+
+// The upload's state and steps, shared by this screen (Gatekeepers) and the
+// redesigned Clubs panel (clubs/bulk-club-upload.tsx), which only look different.
+export function useBulkCsvUpload({ action, batchSize, checkHeader, noun }: UploadSetup) {
   const [state, setState] = useState<BulkUploadState>(null)
   const [file, setFile] = useState<File | null>(null)
   const [headerError, setHeaderError] = useState<string | null>(null)
@@ -59,7 +63,7 @@ function BulkCsvUploadSteps({ action, noun, formatHelp, template, checkHeader, o
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const isPending = progress !== null
 
-  const step = state?.results ? (state.intent === 'save' ? 'done' : 'preview') : 'choose'
+  const step: 'choose' | 'preview' | 'done' = state?.results ? (state.intent === 'save' ? 'done' : 'preview') : 'choose'
   const counts = countBulkResults(state?.results ?? [])
 
   // Sends the file once per batch with that batch's line numbers, so each
@@ -122,6 +126,16 @@ function BulkCsvUploadSteps({ action, noun, formatHelp, template, checkHeader, o
   }
 
   const failedFileName = `${noun.many}-failed-rows.csv`
+  const downloadFailed = () => {
+    if (file && state?.results) void downloadFailedRows(file, state.results, failedFileName)
+  }
+
+  return { state, file, headerError, pendingIntent, progress, isPending, step, counts, chooseFile, submit, downloadFailed }
+}
+
+function BulkCsvUploadSteps({ action, noun, formatHelp, template, checkHeader, options, batchSize, onClose, onRestart }: Props & { onRestart: () => void }) {
+  const { state, file, headerError, pendingIntent, progress, isPending, step, counts, chooseFile, submit, downloadFailed } =
+    useBulkCsvUpload({ action, batchSize, checkHeader, noun })
 
   return (
     <form onSubmit={submit} className="flex flex-1 flex-col overflow-hidden">
@@ -191,7 +205,7 @@ function BulkCsvUploadSteps({ action, noun, formatHelp, template, checkHeader, o
         {step === 'done' ? (
           <>
             {counts.failed > 0 && file && (
-              <button type="button" onClick={() => downloadFailedRows(file, state!.results!, failedFileName)} className="mr-auto text-[13px] font-semibold text-[#003495] underline-offset-2 hover:underline">
+              <button type="button" onClick={downloadFailed} className="mr-auto text-[13px] font-semibold text-[#003495] underline-offset-2 hover:underline">
                 Download failed rows
               </button>
             )}

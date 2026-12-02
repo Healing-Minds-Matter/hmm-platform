@@ -43,7 +43,7 @@ export function CreateClubForm({ onClose }: { onClose?: () => void }) {
       <ModePicker value={mode} onChange={setMode} />
 
       {mode === 'bulk' ? (
-        <div className="flex flex-1 flex-col overflow-hidden pt-5">
+        <div className="flex flex-1 flex-col overflow-hidden">
           <BulkClubUpload onClose={close} />
         </div>
       ) : (
