@@ -15,7 +15,12 @@
 // Made-up addresses (example.com, .test, ...) are planned as "no email": the
 // password is replaced and sessions ended, but nothing is sent. To do the same
 // for any other approved account, change its line's action in the approval
-// file to replace_password_no_email.
+// file to replace_password_no_email. Deactivated accounts are always planned
+// as "no email" too (they can't sign in until reactivated).
+//
+// The live run STOPS at the first email that doesn't go out (e.g. SendGrid's
+// daily limit). Accounts after it are not touched; fix the email problem,
+// then do a new dry run and approve again.
 import fs from 'fs'
 import { parseArgs } from 'util'
 import {
@@ -31,7 +36,6 @@ const ACTION_TEXT: Record<string, string> = {
   [ACTIONS.replacePasswordAndNotify]: 'replace password, sign out, send notice',
   [ACTIONS.replacePasswordNoEmail]: 'replace password, sign out, NO email',
   [ACTIONS.skipSuperAdmin]: 'SKIP (Super Admin)',
-  [ACTIONS.skipDeactivated]: 'SKIP (deactivated)',
 }
 
 const USAGE = `Dry run (default; changes nothing, sends nothing):
@@ -49,7 +53,8 @@ function printPlan(rows: PlanRow[], title: string) {
   if (!rows.length) { console.log('  (none)'); return }
   rows.forEach((r, i) => {
     const signed = r.signedIn === 'never' ? 'never signed in' : r.signedIn === 'yes' ? 'has signed in' : 'sign-in unknown (treated as signed in)'
-    console.log(`  ${String(i + 1).padStart(3)}. ${r.email} | ${r.role} | ${r.club} | ${signed} | ${ACTION_TEXT[r.action]}`)
+    const status = r.active ? '' : ' | deactivated'
+    console.log(`  ${String(i + 1).padStart(3)}. ${r.email} | ${r.role}${status} | ${r.club} | ${signed} | ${ACTION_TEXT[r.action]}`)
     console.log(`       id ${r.id}`)
   })
 }
@@ -61,8 +66,7 @@ const OUTCOME_TEXT: Record<RunResult['outcome'], string> = {
   password_replaced_sessions_not_ended: 'CHECK: password replaced, but sessions could NOT be ended',
   password_replaced_no_email: 'OK: password replaced, signed out, no email (as planned)',
   failed: 'FAILED',
-  skipped_not_on_list: 'skipped',
-  skipped_changed_since_dry_run: 'skipped',
+  not_started: 'NOT STARTED (run stopped)',
 }
 
 async function main() {
@@ -153,12 +157,27 @@ async function main() {
   })
 
   const OK_OUTCOMES = new Set<RunResult['outcome']>(['link_sent', 'password_replaced_notice_sent', 'password_replaced_no_email'])
-  const ok = results.filter(r => OK_OUTCOMES.has(r.outcome)).length
-  const failed = results.filter(r => r.outcome === 'failed').length
-  console.log(`\nDone: ${ok} OK, ${results.length - ok - failed} need a check, ${failed} failed.`)
+  const notStarted = results.filter(r => r.outcome === 'not_started')
+  const done = results.filter(r => r.outcome !== 'not_started')
+  const ok = done.filter(r => OK_OUTCOMES.has(r.outcome)).length
+  const failed = done.filter(r => r.outcome === 'failed').length
+  const check = done.length - ok - failed
+  const stoppedAt = done.find(r => r.emailFailed)
+
+  if (stoppedAt) {
+    console.log(`\nSTOPPED: the email to ${stoppedAt.email} did not go out${stoppedAt.note ? ` (${stoppedAt.note})` : ''}.`)
+    console.log('That account may no longer have its temporary password. Once email works again:')
+    console.log(stoppedAt.action === ACTIONS.sendSetPasswordLink
+      ? '  open its page in the portal and press "Send Welcome Email".'
+      : '  ask the person to use "Forgot password" on the login page.')
+    console.log(`${notStarted.length} account(s) after it were NOT touched (nothing changed, nothing sent):`)
+    notStarted.forEach(r => console.log(`  ${r.email}  id ${r.id}`))
+    console.log('Fix the email problem (e.g. wait for the SendGrid daily limit to reset), then run a new dry run and approve again.')
+  }
+  console.log(`\nDone: ${ok} OK, ${check} need a check, ${failed} failed, ${notStarted.length} not started.`)
   if (failed) console.log('Failed: see the reason above. Any account still on a temporary password is retried by the next run (new dry run first).')
-  if (results.length - ok - failed) console.log('"Need a check" accounts no longer have their temporary password but may need a manual follow-up (see above).')
-  if (failed) process.exitCode = 1
+  if (check) console.log('"Need a check" accounts no longer have their temporary password but may need a manual follow-up (see above).')
+  if (failed || stoppedAt) process.exitCode = 1
 }
 
 main().catch(e => fail(`${e instanceof Error ? e.message : 'Unexpected error'}. Nothing more was done.`))

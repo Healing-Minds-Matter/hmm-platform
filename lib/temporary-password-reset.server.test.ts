@@ -81,11 +81,19 @@ describe('buildPlan (dry run)', () => {
     expect(byId[UNKNOWN]).toMatchObject({ club: '-', signedIn: 'unknown', action: ACTIONS.replacePasswordAndNotify })
   })
 
-  it('skips Super Admins and deactivated accounts, listed last', async () => {
+  it('skips Super Admins, listed last', async () => {
     const plan = await buildPlan(deps)
     expect(plan.find(r => r.id === SUPER)?.action).toBe(ACTIONS.skipSuperAdmin)
-    expect(plan.find(r => r.id === INACTIVE)?.action).toBe(ACTIONS.skipDeactivated)
-    expect(plan.slice(-2).map(r => r.id).sort()).toEqual([SUPER, INACTIVE].sort())
+    expect(plan.at(-1)?.id).toBe(SUPER)
+  })
+
+  it('deactivated accounts: password retired with NO email, whatever their address (L6)', async () => {
+    const realInbox = { id: id(7), email: 'zz-off2@clubmail.lk', full_name: 'ZZ Off2', role: 'champion', club_id: 'c1', is_active: false }
+    deps.listFlaggedProfiles.mockImplementation(async () => [...profiles(), realInbox])
+    const plan = await buildPlan(deps)
+    expect(plan.find(r => r.id === INACTIVE)).toMatchObject({ active: false, action: ACTIONS.replacePasswordNoEmail })
+    expect(plan.find(r => r.id === realInbox.id)).toMatchObject({ active: false, action: ACTIONS.replacePasswordNoEmail })
+    expect(plan.find(r => r.id === NEVER)?.active).toBe(true)
   })
 
   it('changes nothing and sends nothing', async () => {
@@ -99,10 +107,11 @@ describe('approval file', () => {
     const plan = await buildPlan(deps)
     const text = formatApprovalFile(plan, new Date('2026-11-27T00:00:00Z'))
     expect(text).not.toContain(SUPER)
-    expect(text).not.toContain(INACTIVE)
+    expect(text).toContain('zz-off@example.com (gatekeeper, ZZ Club, deactivated)')
     expect([...parseApprovalFile(text)]).toEqual([
       [SIGNED, ACTIONS.replacePasswordAndNotify],
       [NEVER, ACTIONS.sendSetPasswordLink],
+      [INACTIVE, ACTIONS.replacePasswordNoEmail],
       [UNKNOWN, ACTIONS.replacePasswordAndNotify],
     ])
   })
@@ -129,7 +138,7 @@ describe('prepareLiveRun', () => {
   it('only takes approved accounts whose planned action is unchanged; new accounts slip in nowhere', async () => {
     const p = await prepareLiveRun(approve([[NEVER, ACTIONS.sendSetPasswordLink]]), 50, deps)
     expect(p.batch.map(r => r.id)).toEqual([NEVER])
-    expect(p.notApproved.map(r => r.id).sort()).toEqual([SIGNED, UNKNOWN].sort())
+    expect(p.notApproved.map(r => r.id).sort()).toEqual([SIGNED, UNKNOWN, INACTIVE].sort())
   })
 
   it('leaves an account alone if it signed in since the dry run', async () => {
@@ -208,10 +217,11 @@ describe('runLive', () => {
     expect(b.outcome).toBe('password_replaced_sessions_not_ended')
   })
 
-  it('one account failing does not stop the rest', async () => {
-    deps.issueSetupLink.mockRejectedValueOnce(new Error('boom'))
+  it('a failure that is not an email failure does not stop the rest', async () => {
+    deps.replacePassword.mockResolvedValueOnce(false)
     const results = await runLive({ batch: await batchOf(NEVER, SIGNED, UNKNOWN), actorId: ACTOR, delayMs: 0, deps })
-    expect(results.map(r => r.outcome)).toEqual(['password_replaced_notice_sent', 'failed', 'password_replaced_notice_sent'])
+    expect(results.map(r => r.outcome)).toEqual(['failed', 'link_sent', 'password_replaced_notice_sent'])
+    expect(results.some(r => r.emailFailed)).toBe(false)
   })
 
   it('a refused invite is reported as failed with its reason', async () => {
@@ -221,11 +231,11 @@ describe('runLive', () => {
   })
 
   it('writes one audit entry per account, failures included', async () => {
-    deps.issueSetupLink.mockRejectedValueOnce(new Error('boom'))
+    deps.replacePassword.mockResolvedValueOnce(false)
     await runLive({ batch: await batchOf(NEVER, SIGNED), actorId: ACTOR, delayMs: 0, deps })
     expect(deps.audit).toHaveBeenCalledTimes(2)
-    expect(deps.audit).toHaveBeenCalledWith({ actorId: ACTOR, userId: NEVER, details: { action: ACTIONS.sendSetPasswordLink, outcome: 'failed', note: 'unexpected error' } })
-    expect(deps.audit).toHaveBeenCalledWith({ actorId: ACTOR, userId: SIGNED, details: { action: ACTIONS.replacePasswordAndNotify, outcome: 'password_replaced_notice_sent' } })
+    expect(deps.audit).toHaveBeenCalledWith({ actorId: ACTOR, userId: SIGNED, details: { action: ACTIONS.replacePasswordAndNotify, outcome: 'failed', note: 'password could not be replaced (nothing changed)' } })
+    expect(deps.audit).toHaveBeenCalledWith({ actorId: ACTOR, userId: NEVER, details: { action: ACTIONS.sendSetPasswordLink, outcome: 'link_sent' } })
   })
 
   it('a failed audit write is reported and does not stop the run', async () => {
@@ -233,6 +243,69 @@ describe('runLive', () => {
     const results = await runLive({ batch: await batchOf(NEVER, SIGNED), actorId: ACTOR, delayMs: 0, deps })
     expect(results[0].note).toMatch(/audit log entry not written/)
     expect(results).toHaveLength(2)
+  })
+
+  describe('stops at the first email failure (N2)', () => {
+    // batchOf sorts by email: SIGNED (zz-champ), NEVER (zz-gk), UNKNOWN (zz-unknown)
+    const order = async () => batchOf(NEVER, SIGNED, UNKNOWN)
+
+    it('a failed notice email stops the run; later accounts are not touched', async () => {
+      deps.sendNotice.mockResolvedValueOnce({ error: 'x', status: 401, reason: 'Maximum credits exceeded' })
+      const results = await runLive({ batch: await order(), actorId: ACTOR, delayMs: 0, deps })
+      expect(results.map(r => [r.id, r.outcome])).toEqual([
+        [SIGNED, 'password_replaced_notice_failed'], [NEVER, 'not_started'], [UNKNOWN, 'not_started'],
+      ])
+      expect(results[0].emailFailed).toBe(true)
+      expect(calls).toEqual([`password:${SIGNED}`, `sessions:${SIGNED}`])
+      expect(deps.sendNotice).toHaveBeenCalledTimes(1)
+      expect(deps.issueSetupLink).not.toHaveBeenCalled()
+      expect(deps.replacePassword).toHaveBeenCalledTimes(1)
+      expect(deps.audit).toHaveBeenCalledTimes(1)
+      expect(deps.sleep).not.toHaveBeenCalled()
+    })
+
+    it('a set-password link that could not be sent stops the run', async () => {
+      deps.issueSetupLink.mockResolvedValueOnce({ error: 'The invite email couldn’t be sent. Please try again.' })
+      const results = await runLive({ batch: await order(), actorId: ACTOR, delayMs: 0, deps })
+      expect(results.map(r => r.outcome)).toEqual(['password_replaced_notice_sent', 'failed', 'not_started'])
+      expect(results[1]).toMatchObject({ id: NEVER, emailFailed: true })
+      expect(deps.replacePassword).not.toHaveBeenCalledWith(UNKNOWN)
+    })
+
+    it('an unexpected error on an email account stops the run (we cannot tell if it was sent)', async () => {
+      deps.issueSetupLink.mockRejectedValueOnce(new Error('boom'))
+      const results = await runLive({ batch: await order(), actorId: ACTOR, delayMs: 0, deps })
+      expect(results.map(r => r.outcome)).toEqual(['password_replaced_notice_sent', 'failed', 'not_started'])
+    })
+
+    it('a failed notice plus a failed sign-out also stops the run', async () => {
+      deps.revokeSessions.mockResolvedValueOnce(false)
+      deps.sendNotice.mockResolvedValueOnce({ error: 'x' })
+      const results = await runLive({ batch: await order(), actorId: ACTOR, delayMs: 0, deps })
+      expect(results.map(r => r.outcome)).toEqual(['password_replaced_sessions_not_ended', 'not_started', 'not_started'])
+    })
+
+    it('a failed sign-out alone (email sent) does not stop the run', async () => {
+      deps.revokeSessions.mockResolvedValueOnce(false)
+      const results = await runLive({ batch: await order(), actorId: ACTOR, delayMs: 0, deps })
+      expect(results.map(r => r.outcome)).toEqual(['password_replaced_sessions_not_ended', 'link_sent', 'password_replaced_notice_sent'])
+    })
+
+    it('an unexpected error on a no-email account does not stop the run', async () => {
+      deps.replacePassword.mockRejectedValueOnce(new Error('boom'))
+      const plan = await buildPlan(deps)
+      const batch = [plan.find(r => r.id === INACTIVE)!, plan.find(r => r.id === NEVER)!]
+      const results = await runLive({ batch, actorId: ACTOR, delayMs: 0, deps })
+      expect(results.map(r => r.outcome)).toEqual(['failed', 'link_sent'])
+    })
+  })
+
+  it('deactivated account: password replaced and signed out, no email', async () => {
+    const batch = (await buildPlan(deps)).filter(r => r.id === INACTIVE)
+    const [r] = await runLive({ batch, actorId: ACTOR, delayMs: 0, deps })
+    expect(r.outcome).toBe('password_replaced_no_email')
+    expect(calls).toEqual([`password:${INACTIVE}`, `sessions:${INACTIVE}`])
+    expect(deps.sendNotice).not.toHaveBeenCalled()
   })
 
   it('waits between accounts (to stay under the email limit)', async () => {
@@ -321,12 +394,16 @@ describe('made-up addresses: password retired, no email', () => {
     expect(p.changed.map(r => r.id)).toEqual([FAKE])
   })
 
-  it('"no email" still never touches a Super Admin or a deactivated account', async () => {
-    const p = await prepareLiveRun(new Map([
-      [SUPER, ACTIONS.replacePasswordNoEmail], [INACTIVE, ACTIONS.replacePasswordNoEmail],
-    ]), 50, deps)
+  it('"no email" still never touches a Super Admin', async () => {
+    const p = await prepareLiveRun(new Map([[SUPER, ACTIONS.replacePasswordNoEmail]]), 50, deps)
     expect(p.batch).toEqual([])
-    expect(p.changed.map(r => r.id).sort()).toEqual([SUPER, INACTIVE].sort())
+    expect(p.changed.map(r => r.id)).toEqual([SUPER])
+  })
+
+  it('a deactivated account approved to get an email is not touched', async () => {
+    const p = await prepareLiveRun(new Map([[INACTIVE, ACTIONS.sendSetPasswordLink]]), 50, deps)
+    expect(p.batch).toEqual([])
+    expect(p.changed.map(r => r.id)).toEqual([INACTIVE])
   })
 })
 
