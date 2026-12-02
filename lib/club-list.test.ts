@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
   NO_DISTRICT, certifiedPct, clubListHref, districtOptions, filterChips, filterClubs,
-  pageClubs, pageNumbers, parseClubListParams, sortClubs, type ClubListRow,
+  pageClubs, pageNumbers, parseClubListParams, sortClubs, withQuickView, clubPlace, type ClubListRow,
 } from './club-list'
 
 const row = (o: Partial<ClubListRow> & { id: string; name: string }): ClubListRow => ({
   club_code: null, location: '', district: null, is_active: true, created_at: '2026-01-01T00:00:00Z',
-  champions: [], gatekeepers: 0, certified: 0, people: 0, ...o,
+  champions: [], gatekeepers: 0, certified: 0, people: 0,
+  allGatekeepers: 0, expiringSoon: 0, upcomingEvents: 0, contact_email: null, contact_phone: null, ...o,
 })
 
 const ROWS = [
@@ -18,7 +19,7 @@ const ROWS = [
 
 describe('parseClubListParams', () => {
   it('defaults to all clubs, newest first, page 1', () => {
-    expect(parseClubListParams({})).toEqual({ q: '', status: 'all', district: '', sort: 'newest', page: 1 })
+    expect(parseClubListParams({})).toEqual({ q: '', status: 'all', district: '', sort: 'newest', page: 1, view: 'table' })
   })
   it('reads the old status=inactive link as Paused', () => {
     expect(parseClubListParams({ status: 'inactive' }).status).toBe('paused')
@@ -115,5 +116,41 @@ describe('clubListHref / filterChips', () => {
       { key: 'district', label: 'Galle', href: '/super-admin/clubs?q=gal&status=active&sort=name' },
     ])
     expect(filterChips(parseClubListParams({ district: NO_DISTRICT }))[0].label).toBe('No district set')
+  })
+})
+
+describe('card view', () => {
+  it('reads view=cards and anything else as the table', () => {
+    expect(parseClubListParams({ view: 'cards' }).view).toBe('cards')
+    expect(parseClubListParams({ view: 'grid' }).view).toBe('table')
+  })
+  it('keeps the card view in links, and leaves the default table out', () => {
+    const p = parseClubListParams({ view: 'cards', status: 'active' })
+    expect(clubListHref(p)).toBe('/super-admin/clubs?status=active&view=cards')
+    expect(clubListHref(p, { view: 'table' })).toBe('/super-admin/clubs?status=active')
+    expect(clubListHref(parseClubListParams({ page: '3' }), { view: 'cards', page: 3 })).toBe('/super-admin/clubs?page=3&view=cards')
+  })
+})
+
+describe('withQuickView', () => {
+  it('adds and removes the open club, keeping the other params', () => {
+    expect(withQuickView('/super-admin/clubs', 'abc')).toBe('/super-admin/clubs?club=abc')
+    expect(withQuickView('/super-admin/clubs?status=active', 'abc')).toBe('/super-admin/clubs?status=active&club=abc')
+    expect(withQuickView('/super-admin/clubs?status=active&club=abc', null)).toBe('/super-admin/clubs?status=active')
+    expect(withQuickView('/super-admin/clubs?club=abc', null)).toBe('/super-admin/clubs')
+  })
+  it('filter links never carry the open club', () => {
+    expect(clubListHref(parseClubListParams({ q: 'x' }))).not.toContain('club=')
+  })
+})
+
+describe('clubPlace', () => {
+  it('names the district and its province', () => {
+    expect(clubPlace('Kalutara')).toBe('Kalutara, Western Province')
+    expect(clubPlace('Nuwara Eliya')).toBe('Nuwara Eliya, Central Province')
+  })
+  it('handles the Maldives and clubs with no district', () => {
+    expect(clubPlace('Maldives')).toBe('Maldives')
+    expect(clubPlace(null)).toBeNull()
   })
 })
