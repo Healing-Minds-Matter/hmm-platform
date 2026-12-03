@@ -47,7 +47,7 @@ function BulkClubSteps({ onClose, onRestart }: { onClose: () => void; onRestart:
 
   return (
     <form onSubmit={submit} className="flex flex-1 flex-col overflow-hidden">
-      <div className="flex flex-1 flex-col overflow-y-auto px-6 py-5 max-sm:px-4">
+      <div className="flex flex-1 flex-col overflow-y-auto px-6 pb-5 pt-2 max-sm:px-4">
         <ol className="m-0 flex list-none flex-col p-0">
           <Step n={1} title="Get the template" done={!!file} current={!file}>
             <p className={P}>Your file needs this header row, in this order. Highlighted columns are required.</p>

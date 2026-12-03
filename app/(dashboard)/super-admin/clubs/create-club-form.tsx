@@ -49,7 +49,7 @@ export function CreateClubForm({ onClose }: { onClose?: () => void }) {
       ) : (
         <form ref={bindForm} noValidate onSubmit={checkThen()} action={formAction} className="flex flex-1 flex-col overflow-hidden">
           <FormErrorsProvider value={fe}>
-            <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-6 py-5 max-sm:px-4">
+            <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-6 pb-5 pt-2 max-sm:px-4">
               {formLevelError(state) && (
                 <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-hmm-err/30 bg-hmm-err-soft px-3.5 py-3 text-[13px] text-hmm-err">
                   <Icon className="mt-px h-4 w-4 flex-none">{SI.info}</Icon>
@@ -103,7 +103,7 @@ function ModePicker({ value, onChange }: { value: Mode; onChange: (m: Mode) => v
     refs.current[MODES.indexOf(next)]?.focus()
   }
   return (
-    <div role="radiogroup" aria-label="How do you want to add clubs?" onKeyDown={onKeyDown} className="grid grid-cols-2 gap-2.5 px-6 pt-5 max-sm:grid-cols-1 max-sm:px-4">
+    <div role="radiogroup" aria-label="How do you want to add clubs?" onKeyDown={onKeyDown} className="grid grid-cols-2 gap-2.5 px-6 pb-3 pt-5 max-sm:grid-cols-1 max-sm:px-4">
       {MODES.map((m, i) => {
         const on = m.value === value
         return (
