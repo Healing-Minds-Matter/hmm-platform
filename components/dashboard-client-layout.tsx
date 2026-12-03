@@ -399,8 +399,11 @@ export function DashboardClientLayout({
 
       {/* ── Main area ── */}
       <div className="flex flex-1 flex-col overflow-hidden">
-        {/* Top header */}
-        <header className="flex flex-shrink-0 items-center justify-between gap-3 border-b border-gray-100 bg-white/95 px-4 py-4 lg:gap-6 lg:px-8 backdrop-blur font-[family-name:var(--font-inter)]">
+        {/* Top header. `relative z-30` (HMM-445): backdrop-blur gives the header its
+            own layer, so without a z-index the page below (sticky table column,
+            filters) painted over the bell list and account menu. 30 keeps it under
+            the slide-out menu (z-40/50) and pop-ups (z-50). */}
+        <header className="relative z-30 flex flex-shrink-0 items-center justify-between gap-3 border-b border-gray-100 bg-white/95 px-4 py-4 lg:gap-6 lg:px-8 backdrop-blur font-[family-name:var(--font-inter)]">
           {/* Left: global search (presentational — not wired to a search backend yet).
               Hidden until search is built (Fix O); flip SHOW_HEADER_SEARCH in
               lib/header-search.ts to bring it back.
