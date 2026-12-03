@@ -47,13 +47,13 @@ export function TypesTable({ types, holders, manage, base }: {
               {manage && (
                 <td className={`px-[16px] py-3 ${pinRight} max-lg:bg-white max-lg:group-hover:bg-gray-50`}>
                   <div className="flex items-center justify-end gap-1">
-                    <Link href={`${base}/${t.id}`} aria-label={`View ${t.name}`} className="flex items-center justify-center rounded-[8px] p-2 transition-colors hover:bg-gray-100">
+                    <Link href={`${base}/${t.id}`} aria-label={`View ${t.name}`} className="flex shrink-0 items-center justify-center rounded-[8px] p-2 transition-colors hover:bg-gray-100">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src="/icons/eye.svg" alt="" width={16.5} height={11.25} />
+                      <img src="/icons/eye.svg" alt="" width={16.5} height={11.25} className="shrink-0" />
                     </Link>
-                    <Link href={`${base}/${t.id}/edit`} aria-label={`Edit ${t.name}`} className="flex items-center justify-center rounded-[8px] p-2 transition-colors hover:bg-gray-100">
+                    <Link href={`${base}/${t.id}/edit`} aria-label={`Edit ${t.name}`} className="flex shrink-0 items-center justify-center rounded-[8px] p-2 transition-colors hover:bg-gray-100">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src="/icons/pencil.svg" alt="" width={13.5} height={13.5} />
+                      <img src="/icons/pencil.svg" alt="" width={13.5} height={13.5} className="shrink-0" />
                     </Link>
                   </div>
                 </td>

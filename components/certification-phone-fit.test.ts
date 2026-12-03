@@ -36,6 +36,17 @@ describe('certification types table keeps View / Edit in view on phones (HMM-446
     for (const c of classes) expect(c.startsWith('max-lg:')).toBe(true) // desktop unchanged
   })
 
+  it('eye and pencil buttons cannot be squeezed to nothing when the columns are crowded', () => {
+    // Real phone, 3 Dec: with long status badges and dates the table squeezed
+    // the last column and the icons shrank until they could not be seen.
+    const imgs = [...table.matchAll(/<img [^>]*\/>/g)].map(m => m[0])
+    expect(imgs.length).toBe(2)
+    for (const tag of imgs) expect(tag).toMatch(/className="[^"]*\bshrink-0\b/)
+    const links = [...table.matchAll(/<Link [^>]*aria-label=\{`(?:View|Edit)[^>]*>/g)].map(m => m[0])
+    expect(links.length).toBe(2)
+    for (const tag of links) expect(tag).toMatch(/className="[^"]*\bshrink-0\b/)
+  })
+
   it('pinned header and cells have a solid background so scrolled cells hide behind them', () => {
     expect(table).toMatch(/<th className=\{`[^`]*\$\{pinRight\}[^`]*max-lg:bg-\[/)
     expect(table).toMatch(/<td className=\{`[^`]*\$\{pinRight\}[^`]*max-lg:bg-white/)
