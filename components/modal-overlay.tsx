@@ -139,7 +139,10 @@ export function ModalOverlay({
         aria-labelledby={name && 'labelledBy' in name ? name.labelledBy : undefined}
         aria-label={name && 'label' in name ? name.label : undefined}
         onClick={e => e.stopPropagation()}
-        className="w-full outline-none"
+        // min-w-0: the card is a flex item, so without it anything inside that
+        // won't shrink (e.g. Android Chrome's date boxes) widens the pop-up past
+        // the screen (HMM-446).
+        className="w-full min-w-0 outline-none"
         style={{ maxWidth }}
       >
         {children}

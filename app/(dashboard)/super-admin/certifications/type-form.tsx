@@ -147,9 +147,9 @@ export function TypeForm({ type, issued, today, inModal = false }: {
                 <label htmlFor="offered_from" className={LABEL}>{TYPE_TEXT.offeredFromLabel} <span className="text-[#DC2626]">*</span></label>
                 <div className="relative">
                   {locked ? (
-                    <input id="offered_from" name="offered_from" type="date" readOnly aria-readonly="true" value={type?.offered_from ?? ''} aria-describedby="from-hint" className={LOCKED_INPUT} />
+                    <input id="offered_from" name="offered_from" type="date" readOnly aria-readonly="true" value={type?.offered_from ?? ''} aria-describedby="from-hint" className={`${LOCKED_INPUT} min-w-0`} />
                   ) : (
-                    <input id="offered_from" name="offered_from" type="date" required value={from} onChange={e => setFrom(e.target.value)} aria-describedby="from-hint" className={INPUT} />
+                    <input id="offered_from" name="offered_from" type="date" required value={from} onChange={e => setFrom(e.target.value)} aria-describedby="from-hint" className={`${INPUT} min-w-0`} />
                   )}
                   {locked && <LockIcon />}
                 </div>
@@ -158,7 +158,7 @@ export function TypeForm({ type, issued, today, inModal = false }: {
               </div>
               <div>
                 <label htmlFor="offered_until" className={LABEL}>{TYPE_TEXT.offeredUntilLabel}</label>
-                <input id="offered_until" name="offered_until" type="date" min={untilMin || undefined} defaultValue={v?.offered_until ?? type?.offered_until ?? ''} aria-describedby="until-hint" className={INPUT} />
+                <input id="offered_until" name="offered_until" type="date" min={untilMin || undefined} defaultValue={v?.offered_until ?? type?.offered_until ?? ''} aria-describedby="until-hint" className={`${INPUT} min-w-0`} />
                 <FieldError name="offered_until" />
                 <p id="until-hint" className={HINT}>
                   {TYPE_TEXT.offeredUntilHint}{latest ? ` It can’t be earlier than ${formatCertDate(latest)}, the latest date achieved on an issued certificate.` : ''} It stops new certificates only; existing ones stay as they are. To stop existing certificates, retire the type instead.
