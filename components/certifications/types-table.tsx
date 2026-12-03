@@ -12,6 +12,9 @@ export function TypesTable({ types, holders, manage, base }: {
   base: string
 }) {
   const th = 'px-[16px] text-left text-[11px] font-semibold uppercase tracking-[0.55px] text-[#475569]'
+  // HMM-446: below 1024px the View / Edit column stays pinned on the right, so
+  // it shows without sliding the table (Android hides the scroll bar).
+  const pinRight = 'max-lg:sticky max-lg:right-0 max-lg:z-[1] max-lg:shadow-[-1px_0_0_#E2E8F0]'
   if (types.length === 0) {
     return <div className="rounded-[12px] border border-[#E2E8F0] bg-white p-12 text-center text-sm text-[#64748B]">No certification types yet.</div>
   }
@@ -26,12 +29,12 @@ export function TypesTable({ types, holders, manage, base }: {
             <th className={th}>{TYPE_TEXT.periodLabel}</th>
             <th className={th}>Status</th>
             {manage && <th className={th}>Holders</th>}
-            {manage && <th className="w-[100px] px-[16px]"><span className="sr-only">Actions</span></th>}
+            {manage && <th className={`w-[100px] px-[16px] ${pinRight} max-lg:bg-[#F9F9F9]`}><span className="sr-only">Actions</span></th>}
           </tr>
         </thead>
         <tbody>
           {types.map(t => (
-            <tr key={t.id} className="h-[65px] border-t border-[rgba(226,232,240,0.5)] transition-colors hover:bg-gray-50">
+            <tr key={t.id} className="group h-[65px] border-t border-[rgba(226,232,240,0.5)] transition-colors hover:bg-gray-50">
               <td className="px-[16px] py-3">
                 <div className="text-[13px] font-semibold text-[#0F172A]">{t.name}</div>
                 {t.created_from_existing && <div className="text-[11px] text-[#64748B]">Created from earlier certification records</div>}
@@ -42,7 +45,7 @@ export function TypesTable({ types, holders, manage, base }: {
               <td className="px-[16px] py-3"><TypeStatusBadge type={t} /></td>
               {manage && <td className="px-[16px] py-3 text-[13px] tabular-nums text-[#0F172A]">{holders[t.id] ?? 0}</td>}
               {manage && (
-                <td className="px-[16px] py-3">
+                <td className={`px-[16px] py-3 ${pinRight} max-lg:bg-white max-lg:group-hover:bg-gray-50`}>
                   <div className="flex items-center justify-end gap-1">
                     <Link href={`${base}/${t.id}`} aria-label={`View ${t.name}`} className="flex items-center justify-center rounded-[8px] p-2 transition-colors hover:bg-gray-100">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
