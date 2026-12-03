@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { ScrollTable } from '@/components/scroll-table'
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { fetchAllRows } from '@/lib/fetch-all-rows'
 import { loadCertSummary } from '@/lib/cert-summary.server'
 import { certifiedFigures } from '@/lib/cert-summary'
 import { ClubStatusToggle } from './club-status-toggle'
@@ -85,19 +86,22 @@ export default async function ClubDetailPage({
 
   if (!club) notFound()
 
-  const [{ data: champions }, { data: gatekeepers }, { data: events }] = await Promise.all([
+  const [{ data: champions }, gatekeepers, { data: events }] = await Promise.all([
     supabase
       .from('profiles')
       .select('id, full_name, email, is_active')
       .eq('club_id', id)
       .eq('role', 'champion')
       .order('full_name'),
-    supabase
+    // Read in batches so nobody past 1,000 is left out (HMM-442).
+    fetchAllRows<{ id: string; full_name: string; email: string; is_active: boolean }>((from, to) => supabase
       .from('profiles')
       .select('id, full_name, email, is_active')
       .eq('club_id', id)
       .eq('role', 'gatekeeper')
-      .order('full_name'),
+      .order('full_name')
+      .order('id')
+      .range(from, to)),
     supabase
       .from('events')
       .select(`id, title, type, type_description, starts_at, ends_at, venue, max_participants, is_cancelled, ${EVENT_CLUBS_EMBED}`)
