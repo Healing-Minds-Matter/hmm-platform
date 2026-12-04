@@ -66,7 +66,9 @@ const LOOK = {
     add: PRIMARY_BTN,
   },
   hmm: {
-    section: 'hmm-card hmm-rise hover:transform-none! flex min-w-0 flex-col gap-6 p-6 max-sm:p-4',
+    // The card look without .hmm-card's backdrop blur: a blurred ancestor becomes the containing
+    // block for position:fixed, which would trap this panel's pop-ups inside the card.
+    section: 'hmm-rise flex min-w-0 flex-col gap-6 rounded-[20px] border border-hmm-glass-line bg-hmm-glass-strong p-6 shadow-[var(--hmm-shadow)] max-sm:p-4',
     title: 'text-[16px] font-bold text-hmm-ink',
     muted: 'text-hmm-muted',
     ink: 'text-hmm-ink',
