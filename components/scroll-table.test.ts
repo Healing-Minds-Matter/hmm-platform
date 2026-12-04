@@ -68,7 +68,7 @@ const SUPER_ADMIN_TABLE_FILES = [
   // The club and champion pages' tables live in one shared file.
   'components/hmm/club-page-parts.tsx',
   'app/(dashboard)/super-admin/events/event-detail-panel.tsx',
-  'app/(dashboard)/super-admin/gatekeepers/page.tsx',
+  'app/(dashboard)/super-admin/gatekeepers/gatekeepers-list.tsx',
   'app/(dashboard)/super-admin/permissions/audit/page.tsx',
   'app/(dashboard)/super-admin/permissions/delegations/page.tsx',
   'app/(dashboard)/super-admin/permissions/effective/effective-permissions-table.tsx',
