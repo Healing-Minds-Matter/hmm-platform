@@ -11,6 +11,7 @@ import { CertChips } from '@/components/certifications/cert-chips'
 import { todayDateString } from '@/lib/org-date'
 import { StatusPill } from '../clubs/club-quick-view'
 import { ChampionToolbar } from './champion-toolbar'
+import { ChampionQuickViewLink, ChampionQuickViewProvider, ChampionQuickViewRow } from './champion-quick-view'
 import { ExportChampionsButton, type ExportRow } from './export-champions-button'
 
 // Champions list view (portal redesign, Dec 2026). page.tsx loads every
@@ -40,13 +41,18 @@ const th = 'whitespace-nowrap border-b border-hmm-line px-[18px] py-3 text-left 
 const td = 'border-b border-hmm-line px-[18px] py-3 align-middle'
 const iconBtn = 'grid h-8 w-8 place-items-center rounded-lg text-hmm-muted transition-colors hover:bg-hmm-subtle hover:text-hmm-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus'
 
-export function ChampionsList({ all, clubs, types, params }: {
+export function ChampionsList({ all, clubs, types, params, openChampionId }: {
   all: ChampionListRow[]
   clubs: { id: string; name: string }[]
   types: { id: string; name: string; code: string; status: string }[]
   params: ChampionListParams
+  /** `champion=<id>`: open the quick view on this Champion (e.g. a shared link). */
+  openChampionId?: string
 }) {
   const view = pageChampions(filterChampions(all, params), params.page)
+  // The quick-view panel can open on any Champion shown, or on a shared link's Champion.
+  const shared = openChampionId ? all.find(c => c.id === openChampionId) : undefined
+  const quickRows = shared && !view.rows.includes(shared) ? [...view.rows, shared] : view.rows
   const chips = championFilterChips(params, clubs, types)
   const clearHref = championListHref(params, { q: '', status: 'all', club: '', cert: '', cstatus: '' })
   const typeMap = new Map(types.map(t => [t.id, t]))
@@ -85,6 +91,7 @@ export function ChampionsList({ all, clubs, types, params }: {
       </section>
 
       <PendingNavProvider>
+      <ChampionQuickViewProvider champions={quickRows} types={types} today={today}>
       <section className="hmm-card hmm-rise min-w-0 hover:transform-none!" style={{ '--d': '80ms' } as React.CSSProperties} aria-label="Champion list">
         <ChampionToolbar params={params} clubs={clubOptions(clubs, all)} types={types} championCount={all.length} />
         <PendingArea label="Updating the champion list…">
@@ -144,16 +151,16 @@ export function ChampionsList({ all, clubs, types, params }: {
                     const name = championDisplayName(ch.full_name, ch.title)
                     const href = `/super-admin/champions/${ch.id}`
                     return (
-                      <tr key={ch.id} className="transition-colors hover:bg-hmm-subtle [&:last-child>*]:border-b-0">
+                      <ChampionQuickViewRow key={ch.id} championId={ch.id} className="cursor-pointer transition-colors hover:bg-hmm-subtle [&:last-child>*]:border-b-0">
                         <th scope="row" className={`${td} text-left font-normal`}>
                           <span className="flex min-w-[220px] max-w-[300px] items-center gap-3">
                             <span aria-hidden="true" className={`grid h-9 w-9 flex-none place-items-center rounded-full text-[12.5px] font-bold ${ch.is_active ? 'bg-hmm-navy-soft text-hmm-navy' : 'bg-hmm-subtle text-hmm-muted'}`}>
                               {initials(ch.full_name)}
                             </span>
                             <span className="flex min-w-0 flex-col">
-                              <Link href={href} title={name} className={`truncate rounded font-semibold hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus ${ch.is_active ? 'text-hmm-ink' : 'text-hmm-ink-2'}`}>
+                              <ChampionQuickViewLink championId={ch.id} title={name} className={`truncate rounded font-semibold hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus ${ch.is_active ? 'text-hmm-ink' : 'text-hmm-ink-2'}`}>
                                 {name}
-                              </Link>
+                              </ChampionQuickViewLink>
                               <small className="truncate text-[12px] text-hmm-muted" title={ch.email}>{ch.email}</small>
                             </span>
                           </span>
@@ -181,12 +188,12 @@ export function ChampionsList({ all, clubs, types, params }: {
                         </td>
                         <td className={`${td} text-right`}>
                           <span className="inline-flex items-center justify-end gap-1">
-                            <Link href={href} aria-label={`View ${ch.full_name}`} className={iconBtn}><Icon>{EYE}</Icon></Link>
+                            <ChampionQuickViewLink championId={ch.id} label={`View ${ch.full_name}`} className={iconBtn}><Icon>{EYE}</Icon></ChampionQuickViewLink>
                             {/* Same two actions on every row, active or not (design). Reactivating is on the champion page, which asks first. */}
                             <Link href={`${href}/edit`} aria-label={`Edit ${ch.full_name}`} className={iconBtn}><Icon>{PEN}</Icon></Link>
                           </span>
                         </td>
-                      </tr>
+                      </ChampionQuickViewRow>
                     )
                   })}
                 </tbody>
@@ -213,6 +220,7 @@ export function ChampionsList({ all, clubs, types, params }: {
         )}
         </PendingArea>
       </section>
+      </ChampionQuickViewProvider>
       </PendingNavProvider>
     </div>
   )

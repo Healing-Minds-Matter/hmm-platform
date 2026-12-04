@@ -8,9 +8,10 @@ export const metadata = { title: 'Champions — HMM Super Admin' }
 export default async function ChampionsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; club?: string; status?: string; cert?: string; cstatus?: string; page?: string }>
+  searchParams: Promise<{ q?: string; club?: string; status?: string; cert?: string; cstatus?: string; page?: string; champion?: string }>
 }) {
-  const params = parseChampionListParams(await searchParams)
+  const raw = await searchParams
+  const params = parseChampionListParams(raw)
   const { rows, clubs, types } = await loadChampionListRows(await createClient())
-  return <ChampionsList all={rows} clubs={clubs} types={types} params={params} />
+  return <ChampionsList all={rows} clubs={clubs} types={types} params={params} openChampionId={raw.champion} />
 }

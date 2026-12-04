@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  NO_CLUB, championDisplayName, championFilterChips, championListHref, clubOptions, filterChampions,
+  NO_CLUB, clubCertifiedPct, withChampionQuickView, championDisplayName, championFilterChips, championListHref, clubOptions, filterChampions,
   pageChampions, parseChampionListParams, type ChampionListParams, type ChampionListRow,
 } from './champion-list'
 import type { CurrentCert } from './cert-summary'
@@ -12,7 +12,8 @@ const club = (id: string, name: string, is_active = true) => ({ id, name, distri
 
 const row = (o: Partial<ChampionListRow> & { id: string }): ChampionListRow => ({
   full_name: `Person ${o.id}`, email: `${o.id}@example.org`, phone: null, title: null, is_active: true,
-  created_at: '2026-01-01T00:00:00Z', club: club('c1', 'Alpha'), gatekeepers: 0, certs: [], ...o,
+  deactivation_reason: null, created_at: '2026-01-01T00:00:00Z', club: club('c1', 'Alpha'), gatekeepers: 0, certs: [],
+  clubGatekeepers: 0, clubCertified: 0, clubPeople: 0, ...o,
 })
 
 const base = parseChampionListParams({})
@@ -99,4 +100,17 @@ describe('championListHref and chips', () => {
 it('championDisplayName', () => {
   expect(championDisplayName('Marcus Chen', 'MSW')).toBe('Marcus Chen, MSW')
   expect(championDisplayName('Marcus Chen', null)).toBe('Marcus Chen')
+})
+
+describe('quick view helpers', () => {
+  it('adds and removes champion=<id>, keeping the filters', () => {
+    expect(withChampionQuickView('/super-admin/champions?club=c1&page=2', 'x')).toBe('/super-admin/champions?club=c1&page=2&champion=x')
+    expect(withChampionQuickView('/super-admin/champions?champion=x&club=c1', null)).toBe('/super-admin/champions?club=c1')
+    expect(withChampionQuickView('/super-admin/champions?champion=x', null)).toBe('/super-admin/champions')
+  })
+  it('club certified % needs a club and someone to count', () => {
+    expect(clubCertifiedPct(row({ id: 'a', clubCertified: 2, clubPeople: 3 }))).toBe(67)
+    expect(clubCertifiedPct(row({ id: 'a', clubPeople: 0 }))).toBeNull()
+    expect(clubCertifiedPct(row({ id: 'a', club: null, clubCertified: 1, clubPeople: 1 }))).toBeNull()
+  })
 })

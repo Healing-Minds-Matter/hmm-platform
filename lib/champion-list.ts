@@ -12,12 +12,21 @@ export type ChampionListRow = {
   phone: string | null
   title: string | null
   is_active: boolean
+  /** Why an inactive Champion was deactivated: 'manual' or 'club_deactivated'. */
+  deactivation_reason: string | null
   created_at: string
   club: { id: string; name: string; district: string | null; is_active: boolean } | null
   /** Active Gatekeepers in the Champion's club (0 with no club). */
   gatekeepers: number
   /** Current certificates. */
   certs: CurrentCert[]
+  // Quick-view panel, about the Champion's club (same rules as the Clubs list):
+  /** Every Gatekeeper in the club, active or not. */
+  clubGatekeepers: number
+  /** The club's active Champions and Gatekeepers holding a current certificate (valid or expiring soon). */
+  clubCertified: number
+  /** The club's active Champions and Gatekeepers. */
+  clubPeople: number
 }
 
 export type ChampionStatus = 'all' | 'active' | 'inactive'
@@ -133,6 +142,21 @@ export function championFilterChips(
     chips.push({ key: 'cstatus', label, href: championListHref(p, { cstatus: '' }) })
   }
   return chips
+}
+
+/** The list's URL with the quick-view panel open on a Champion (`champion=<id>`), or closed with null. */
+export function withChampionQuickView(href: string, championId: string | null): string {
+  const [path, qs = ''] = href.split('?')
+  const usp = new URLSearchParams(qs)
+  if (championId) usp.set('champion', championId)
+  else usp.delete('champion')
+  const out = usp.toString()
+  return out ? `${path}?${out}` : path
+}
+
+/** Certified share of the club's active Champions and Gatekeepers, or null with no club or no one to count. */
+export function clubCertifiedPct(r: Pick<ChampionListRow, 'club' | 'clubCertified' | 'clubPeople'>): number | null {
+  return r.club && r.clubPeople > 0 ? Math.round((r.clubCertified / r.clubPeople) * 100) : null
 }
 
 /** "Marcus Chen" + "MSW" -> "Marcus Chen, MSW". */
