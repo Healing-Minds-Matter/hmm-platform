@@ -100,8 +100,10 @@ export async function confirmAccountEmailChange(token: string): Promise<ConfirmE
   if (!req || req.confirmed_at || req.cancelled_at || new Date(req.expires_at).getTime() <= Date.now()) return 'invalid'
 
   // 1. Every check first. Nothing is marked used yet, so a failed check leaves
-  // the link working (Release Readiness M2). Review Finding 2: a Champion's
-  // request stops working once the Gatekeeper has signed in.
+  // the link working (Release Readiness M2). Review Finding 2: the requester
+  // must still be allowed. Release Readiness row G: only a Super Admin may
+  // change someone's email; the database refuses anyone else when the link is
+  // claimed below (42501 → not_allowed).
   if (!req.requested_by) return 'not_allowed'
   const { data: allowed, error: allowedError } = await admin.rpc('can_manage_account_sign_in', { p_actor: req.requested_by, p_target: req.user_id })
   if (allowedError) {
