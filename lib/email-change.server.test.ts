@@ -51,6 +51,20 @@ beforeEach(() => {
 })
 
 describe('requestAccountEmailChange', () => {
+  it('release review L2: with no site address on a deployed site, it stops before anything changes', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SITE_URL', '')
+    vi.stubEnv('NODE_ENV', 'production')
+    try {
+      await expect(requestAccountEmailChange({
+        userId: 'gk', currentEmail: 'old@example.com', newEmail: 'new@example.com', fullName: 'Asha', requestedBy: 'champ',
+      })).rejects.toThrow(/NEXT_PUBLIC_SITE_URL is not set/)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+    expect(h.db.tables.email_change_requests).toEqual([])
+    expect(h.mails).toEqual([])
+  })
+
   it('stores only a hash, emails the link to the NEW address and a notice to the current one, changes nothing yet', async () => {
     expect(await request()).toEqual({ ok: true })
     const token = tokenFromMail()
