@@ -3,30 +3,20 @@ import type { ReactNode } from 'react'
 import { ScrollTable } from '@/components/scroll-table'
 import { PendingArea, PendingLink, PendingNavProvider } from '@/components/hmm/pending-nav'
 import { CertChips } from '@/components/certifications/cert-chips'
-import { Badge, type Tone } from '@/components/certifications/cert-ui'
+import { Badge } from '@/components/certifications/cert-ui'
 import { BulkAwardButton, type BulkPerson } from '@/components/certifications/bulk-award-button'
 import type { AwardableType } from '@/lib/certifications.server'
-import type { CurrentCert } from '@/lib/cert-summary'
 import { pageNumbers } from '@/lib/club-list'
-import { gatekeeperFilterChips, gatekeeperListHref, hasGatekeeperFilters, type GatekeeperListParams } from '@/lib/gatekeeper-list'
-import { PERSON_CERT_STATUS_LABEL, type PersonCertStatus } from './gatekeeper-status'
+import { gatekeeperFilterChips, gatekeeperListHref, hasGatekeeperFilters, type GatekeeperListParams, type GatekeeperListRow } from '@/lib/gatekeeper-list'
+import { PERSON_CERT_STATUS_LABEL } from './gatekeeper-status'
 import { GatekeeperToolbar } from './gatekeeper-toolbar'
+import { GatekeeperQuickViewLink, GatekeeperQuickViewProvider, GatekeeperQuickViewRow } from './gatekeeper-quick-view'
+import { STATUS_TONE } from './status-tone'
 
 // Gatekeepers list view (portal redesign, Dec 2026). page.tsx reads one page
 // of Gatekeepers from the database (HMM-442) and passes it here with the
-// figures each row needs; this only lays them out.
-
-export type GatekeeperListRow = {
-  id: string
-  full_name: string
-  gatekeeper_code: string | null
-  is_active: boolean
-  status: PersonCertStatus
-  certs: CurrentCert[]
-  club: { name: string; is_active: boolean } | null
-  /** The club's active Champion, if any. */
-  championName: string | null
-}
+// figures each row needs; this only lays them out. A row, name or eye button
+// opens the quick-view panel (gatekeeper-quick-view.tsx).
 
 const Icon = ({ children, className = 'h-4 w-4' }: { children: ReactNode; className?: string }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>{children}</svg>
@@ -36,8 +26,6 @@ const PEN = <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 
 const PLUS = <path d="M12 5v14M5 12h14" />
 const PEOPLE = <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6" /></>
 const PERSON = <><circle cx="12" cy="8" r="4" /><path d="M5 21a7 7 0 0 1 14 0" /></>
-
-const STATUS_TONE: Record<PersonCertStatus, Tone> = { certified: 'ok', expiring_soon: 'warn', expired: 'bad', none: 'info', inactive: 'grey' }
 
 const initials = (name: string) => name.trim().split(/[\s-]+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase()
 
@@ -56,9 +44,11 @@ const iconBtn = 'grid h-8 w-8 place-items-center rounded-lg text-hmm-muted trans
 const secondaryBtn = 'inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] border border-hmm-line-strong bg-hmm-glass-strong px-4 text-[13.5px] font-semibold text-hmm-ink transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus'
 
 export function GatekeepersList({
-  rows, params, page, clubs, champions, types, activeClubCount, mayRenew, bulk, today,
+  rows, shared, params, page, clubs, champions, types, activeClubCount, mayRenew, bulk, today,
 }: {
   rows: GatekeeperListRow[]
+  /** `gatekeeper=<id>` from a shared link, when that Gatekeeper isn't on this page. */
+  shared: GatekeeperListRow | null
   params: GatekeeperListParams
   page: { page: number; total: number; totalPages: number; showingFrom: number; showingTo: number }
   /** Active clubs, for the club filter. */
@@ -107,6 +97,7 @@ export function GatekeepersList({
       </section>
 
       <PendingNavProvider>
+      <GatekeeperQuickViewProvider gatekeepers={shared ? [...rows, shared] : rows} types={types} today={today}>
       <section className="hmm-card hmm-rise min-w-0 hover:transform-none!" style={{ '--d': '80ms' } as React.CSSProperties} aria-label="Gatekeeper list">
         <GatekeeperToolbar params={params} clubs={clubs} champions={champions} types={types} />
         <PendingArea label="Updating the gatekeeper list…">
@@ -159,16 +150,16 @@ export function GatekeepersList({
                   {rows.map(g => {
                     const href = `/super-admin/gatekeepers/${g.id}`
                     return (
-                      <tr key={g.id} className="transition-colors hover:bg-hmm-subtle [&:last-child>*]:border-b-0">
+                      <GatekeeperQuickViewRow key={g.id} gatekeeperId={g.id} className="cursor-pointer transition-colors hover:bg-hmm-subtle [&:last-child>*]:border-b-0">
                         <th scope="row" className={`${td} text-left font-normal`}>
                           <span className="flex min-w-[220px] max-w-[300px] items-center gap-3">
                             <span aria-hidden="true" className={`grid h-9 w-9 flex-none place-items-center rounded-full text-[12.5px] font-bold ${g.is_active ? 'bg-hmm-navy-soft text-hmm-navy' : 'bg-hmm-subtle text-hmm-muted'}`}>
                               {initials(g.full_name)}
                             </span>
                             <span className="flex min-w-0 flex-col">
-                              <Link href={href} title={g.full_name} className={`truncate rounded font-semibold hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus ${g.is_active ? 'text-hmm-ink' : 'text-hmm-ink-2'}`}>
+                              <GatekeeperQuickViewLink gatekeeperId={g.id} title={g.full_name} className={`truncate rounded font-semibold hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus ${g.is_active ? 'text-hmm-ink' : 'text-hmm-ink-2'}`}>
                                 {g.full_name}
-                              </Link>
+                              </GatekeeperQuickViewLink>
                               {g.gatekeeper_code && <small className="font-mono text-[12px] text-hmm-muted">{g.gatekeeper_code}</small>}
                             </span>
                           </span>
@@ -194,12 +185,12 @@ export function GatekeepersList({
                         </td>
                         <td className={`${td} text-right`}>
                           <span className="inline-flex items-center justify-end gap-1">
-                            <Link href={href} aria-label={`View ${g.full_name}`} className={iconBtn}><Icon>{EYE}</Icon></Link>
+                            <GatekeeperQuickViewLink gatekeeperId={g.id} label={`View ${g.full_name}`} className={iconBtn}><Icon>{EYE}</Icon></GatekeeperQuickViewLink>
                             {/* Same two actions on every row, active or not (design, as on Champions). Reactivating is on the gatekeeper page, which asks first. */}
                             <Link href={`${href}/edit`} aria-label={`Edit ${g.full_name}`} className={iconBtn}><Icon>{PEN}</Icon></Link>
                           </span>
                         </td>
-                      </tr>
+                      </GatekeeperQuickViewRow>
                     )
                   })}
                 </tbody>
@@ -226,6 +217,7 @@ export function GatekeepersList({
         )}
         </PendingArea>
       </section>
+      </GatekeeperQuickViewProvider>
       </PendingNavProvider>
     </div>
   )

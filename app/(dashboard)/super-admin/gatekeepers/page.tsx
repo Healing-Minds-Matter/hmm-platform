@@ -2,8 +2,8 @@ import { createClient } from '@/lib/supabase/server'
 import { awardableTypes } from '@/lib/certifications.server'
 import { todayDateString } from '@/lib/org-date'
 import { loadCertSummary, type CertSummary } from '@/lib/cert-summary.server'
-import { parseGatekeeperListParams } from '@/lib/gatekeeper-list'
-import { GatekeepersList, type GatekeeperListRow } from './gatekeepers-list'
+import { parseGatekeeperListParams, type GatekeeperListRow } from '@/lib/gatekeeper-list'
+import { GatekeepersList } from './gatekeepers-list'
 import { fetchAllRows, listPageWindow } from '@/lib/fetch-all-rows'
 import { matchesCertFilter, personCertStatus } from '@/lib/cert-summary'
 import { certCan } from '@/lib/certifications.server'
@@ -12,15 +12,21 @@ export const metadata = { title: 'Gatekeepers — HMM Super Admin' }
 
 const PAGE_SIZE = 10
 
-const LIST_COLUMNS = 'id, full_name, email, phone, gatekeeper_code, is_active, club_id'
-type ListRow = { id: string; full_name: string; email: string; phone: string | null; gatekeeper_code: string | null; is_active: boolean; club_id: string | null }
+const LIST_COLUMNS = 'id, full_name, email, phone, gatekeeper_code, preferred_language, is_active, deactivation_reason, club_id'
+type ListRow = {
+  id: string; full_name: string; email: string; phone: string | null; gatekeeper_code: string | null
+  preferred_language: string | null; is_active: boolean; deactivation_reason: string | null; club_id: string | null
+}
 
 export default async function GatekeepersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; club?: string; status?: string; champion?: string; cert?: string; cstatus?: string; page?: string }>
+  searchParams: Promise<{ q?: string; club?: string; status?: string; champion?: string; cert?: string; cstatus?: string; page?: string; gatekeeper?: string }>
 }) {
-  const params = parseGatekeeperListParams(await searchParams)
+  const raw = await searchParams
+  const params = parseGatekeeperListParams(raw)
+  // Quick-view link (`gatekeeper=<id>`); only a well-formed id is looked up.
+  const sharedId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw.gatekeeper ?? '') ? raw.gatekeeper! : null
   const { q, club: clubFilter, status, champion: championFilter, cert, cstatus, page: requestedPage } = params
   const supabase = await createClient()
   const todayStr = todayDateString()
@@ -87,28 +93,42 @@ export default async function GatekeepersPage({
       if (rowsError) throw new Error(`Could not read Gatekeepers: ${rowsError.message}`)
       pageRows = (data ?? []) as ListRow[]
     }
-    summary = await loadCertSummary(supabase, pageRows.map(g => g.id))
+    summary = await loadCertSummary(supabase, [...pageRows.map(g => g.id), ...(sharedId ? [sharedId] : [])])
   }
   const { page, total, totalPages, showingFrom, showingTo } = pageWindow
 
-  const rows: GatekeeperListRow[] = pageRows.map(g => {
+  // A shared quick-view link (`gatekeeper=<id>`) for someone not on this page:
+  // read just that Gatekeeper so the panel can open on them.
+  let sharedRow: ListRow | null = null
+  if (sharedId && !pageRows.some(g => g.id === sharedId)) {
+    const { data } = await supabase.from('profiles').select(LIST_COLUMNS).eq('role', 'gatekeeper').eq('id', sharedId).maybeSingle()
+    sharedRow = (data as ListRow | null) ?? null
+  }
+
+  const toRow = (g: ListRow): GatekeeperListRow => {
     const club = g.club_id ? clubById[g.club_id] : null
     const certs = summary.byHolder.get(g.id) ?? []
     return {
       id: g.id,
       full_name: g.full_name,
+      email: g.email,
+      phone: g.phone,
       gatekeeper_code: g.gatekeeper_code,
+      preferred_language: g.preferred_language,
       is_active: g.is_active,
+      deactivation_reason: g.deactivation_reason,
       status: personCertStatus(g.is_active, certs),
       certs,
-      club: club ? { name: club.name, is_active: club.is_active } : null,
+      club: club ? { name: club.name, code: club.club_code, is_active: club.is_active } : null,
       championName: g.club_id ? championByClub[g.club_id]?.full_name ?? null : null,
     }
-  })
+  }
+  const rows = pageRows.map(toRow)
 
   return (
     <GatekeepersList
       rows={rows}
+      shared={sharedRow ? toRow(sharedRow) : null}
       params={params}
       page={{ page, total, totalPages, showingFrom, showingTo }}
       clubs={clubList.filter(c => c.is_active).map(c => ({ id: c.id, name: c.name }))}
