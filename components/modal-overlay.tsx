@@ -14,12 +14,18 @@ import { FOCUSABLE_SELECTOR, dialogName, isTabbable, isTopModal, nextTrapTarget,
 // whatever opened it when it closes (else `returnFocusRef`, else <main>).
 // Content that already declares its own dialog role (e.g. the logout
 // confirm) keeps that role and the card stays a plain box.
+//
+// `backdropClassName` swaps only the backdrop's colour / layer (default: the
+// grey blur at z-50) for pop-ups that were designed with a different one.
+const DEFAULT_BACKDROP = 'z-50 bg-[rgba(86,86,86,0.41)] backdrop-blur-sm'
+
 export function ModalOverlay({
   onClose,
   children,
   maxWidth = 672,
   ariaLabel,
   returnFocusRef,
+  backdropClassName = DEFAULT_BACKDROP,
 }: {
   onClose: () => void
   children: React.ReactNode
@@ -28,6 +34,8 @@ export function ModalOverlay({
   ariaLabel?: string
   /** Where focus goes on close if the element that opened the pop-up is gone. */
   returnFocusRef?: React.RefObject<HTMLElement | null>
+  /** Backdrop colour and z-index classes; defaults to the grey blur at z-50. */
+  backdropClassName?: string
 }) {
   const cardRef = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
@@ -128,7 +136,7 @@ export function ModalOverlay({
   const name = dialog.own ? dialog.name : null
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[rgba(86,86,86,0.41)] p-4 backdrop-blur-sm"
+      className={`fixed inset-0 flex items-center justify-center overflow-y-auto p-4 ${backdropClassName}`}
       onClick={onClose}
     >
       <div

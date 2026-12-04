@@ -5,6 +5,7 @@ import { ScrollTable } from '@/components/scroll-table'
 import { countTickStep } from '@/lib/chart-scale'
 import Link from 'next/link'
 import type { BarItem } from '@/actions/dashboard'
+import { ModalOverlay } from '@/components/modal-overlay'
 
 const MAX_VISIBLE = 7
 const CHART_HEIGHT = 180
@@ -43,10 +44,9 @@ function ViewAllModal({
   const arrow = (key: SortKey) => sortKey === key ? (sortDir === 'asc' ? ' ↑' : ' ↓') : ''
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-      onClick={e => e.target === e.currentTarget && onClose()}
-    >
+    // Shared pop-up (HMM-456): focus stays inside, Esc closes, focus returns
+    // to the "View all" button. Same black backdrop as before.
+    <ModalOverlay onClose={onClose} maxWidth={512} backdropClassName="z-50 bg-black/40">
       <div className="flex max-h-[80vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
         <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
           <h2 className="text-base font-semibold text-[#0F172A]">{title} — All Clubs</h2>
@@ -77,7 +77,7 @@ function ViewAllModal({
           </table>
         </ScrollTable>
       </div>
-    </div>
+    </ModalOverlay>
   )
 }
 
