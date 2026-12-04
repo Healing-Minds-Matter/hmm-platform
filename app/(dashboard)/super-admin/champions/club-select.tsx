@@ -7,10 +7,12 @@ import { CONTROL, Icon, LABEL, Required, SI } from '../clubs/club-sheet'
 
 const CHEVRON = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")`
 
-export function ClubSelect({ clubs, defaultValue, help }: { clubs: { id: string; name: string }[]; defaultValue?: string | null; help?: string }) {
+export function ClubSelect({ clubs, defaultValue, help, label = 'Assigned Club' }: {
+  clubs: { id: string; name: string }[]; defaultValue?: string | null; help?: string; label?: string
+}) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <label htmlFor="club_id" className={LABEL}>Assigned Club<Required /></label>
+      <label htmlFor="club_id" className={LABEL}>{label}<Required /></label>
       {clubs.length === 0 ? (
         <p className="m-0 text-[13px] text-hmm-err">
           No active clubs available.{' '}

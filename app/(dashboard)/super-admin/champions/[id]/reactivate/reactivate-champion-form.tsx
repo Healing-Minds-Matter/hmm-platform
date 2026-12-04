@@ -1,15 +1,23 @@
 'use client'
 
+// Reactivate Champion (portal redesign, Dec 2026): a side sheet like Edit
+// Champion. Same field, checks and server action as before
+// (reactivateChampionAction): confirm or change the club, then restore access.
+
 import { useActionState, useEffect } from 'react'
 import { useSubmitWithoutReset } from '@/hooks/use-submit-without-reset'
 import { useRouter } from 'next/navigation'
 import { reactivateChampionAction } from '@/actions/champions'
 import { FormErrorsProvider, useFormErrors } from '@/hooks/use-form-errors'
-import { FieldError } from '@/components/field-error'
 import { formLevelError } from '@/lib/form-errors'
+import { StatusPill } from '../../../clubs/club-quick-view'
+import { BTN_PRIMARY, BTN_SECONDARY, Icon, SI, Sheet, SheetFooter, SheetHeader, SheetSection } from '../../../clubs/club-sheet'
+import { ClubSelect } from '../../club-select'
 
 interface Champion { id: string; full_name: string; email: string; club_id: string | null }
 interface Club { id: string; name: string; is_active?: boolean }
+
+const initials = (name: string) => name.trim().split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase()
 
 export function ReactivateChampionForm({
   champion,
@@ -36,79 +44,53 @@ export function ReactivateChampionForm({
   }, [state])
 
   return (
-    <div className="mx-auto w-full max-w-[560px] overflow-hidden rounded-2xl bg-white shadow-[0_25px_50px_-12px_rgba(0,0,0,0.25)] font-[family-name:var(--font-inter)]">
-      <div className="flex items-start justify-between gap-4 px-6 pb-4 pt-6">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-[18px] font-bold leading-[24px] text-[#0F172A]">Reactivate Champion</h1>
-          <p className="text-[12px] leading-[16px] text-[#64748B]">{champion.full_name} · {champion.email}</p>
-        </div>
-        <button
-          type="button"
-          onClick={close}
-          aria-label="Close"
-          className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-[#64748B] transition-colors hover:bg-[#F1F5F9]"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icons/x-close.svg" alt="" width={11.67} height={11.67} />
-        </button>
-      </div>
+    <Sheet>
+      <SheetHeader
+        badge={initials(champion.full_name)}
+        badgeMuted
+        title="Reactivate Champion"
+        sub={<>{champion.full_name} · {champion.email}</>}
+        extra={<StatusPill active={false} inactiveLabel="Inactive" />}
+        onClose={close}
+      />
 
-      <form ref={bindForm} noValidate onSubmit={checkThen(submit)}>
-      <FormErrorsProvider value={fe}>
-        <input type="hidden" name="champion_id" value={champion.id} />
-        <div className="flex flex-col gap-4 bg-[#F8FAFC] p-6">
-          {clubIsInactive && (
-            <div className="rounded-lg border border-[#FDE68A] bg-[#FFFBEB] p-3 text-xs text-[#92400E]">
-              <strong>{currentClub.name}</strong> is currently inactive. Assign an active club below before reactivating.
-            </div>
-          )}
-          {formLevelError(state) && (
-            <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">
-              {formLevelError(state)}
-            </div>
-          )}
+      <form ref={bindForm} noValidate onSubmit={checkThen(submit)} className="flex flex-1 flex-col overflow-hidden">
+        <FormErrorsProvider value={fe}>
+          <input type="hidden" name="champion_id" value={champion.id} />
 
-          <div className="rounded-xl bg-white p-5">
-            <label htmlFor="club_id" className="mb-1.5 block text-[13px] font-medium text-[#0F172A]">
-              Club Assignment <span className="text-[#DC2626]">*</span>
-            </label>
-            <select
-              id="club_id"
-              name="club_id"
-              required
-              defaultValue={!clubIsInactive ? (champion.club_id ?? '') : ''}
-              className="h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-[#0F172A] focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[#1E4BB8]"
-            >
-              <option value="">Select a club…</option>
-              {activeClubs.map(c => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
-            <FieldError name="club_id" />
-            <p className="mt-1.5 text-[11px] text-[#94A3B8]">
-              Confirm or change the club before restoring access.
-            </p>
+          <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-6 py-5 max-sm:px-4">
+            {clubIsInactive && (
+              <div role="status" className="flex items-start gap-2.5 rounded-xl border border-hmm-warn/30 bg-hmm-warn-soft px-3.5 py-3 text-[13px] text-hmm-warn">
+                <Icon className="mt-px h-4 w-4 flex-none">{SI.warn}</Icon>
+                <span><strong>{currentClub.name}</strong> is currently inactive. Assign an active club below before reactivating.</span>
+              </div>
+            )}
+            {formLevelError(state) && (
+              <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-hmm-err/30 bg-hmm-err-soft px-3.5 py-3 text-[13px] text-hmm-err">
+                <Icon className="mt-px h-4 w-4 flex-none">{SI.info}</Icon>
+                <span>{formLevelError(state)}</span>
+              </div>
+            )}
+
+            <SheetSection id="reactivate-champion-club" title="Club">
+              <ClubSelect
+                clubs={activeClubs}
+                label="Club Assignment"
+                defaultValue={!clubIsInactive ? (champion.club_id ?? '') : ''}
+                help="Confirm or change the club before restoring access."
+              />
+            </SheetSection>
           </div>
-        </div>
 
-        <div className="flex items-center justify-end gap-2.5 border-t border-[#E2E8F0] px-6 py-4">
-          <button
-            type="button"
-            onClick={close}
-            className="flex h-10 items-center rounded-lg bg-[#F1F5F9] px-4 text-[13px] font-medium text-[#0F172A] transition-colors hover:bg-[#E2E8F0]"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={isPending}
-            className="flex h-10 items-center gap-2 rounded-lg bg-[#0D8275] px-5 text-[13px] font-semibold text-white shadow-[0_1px_1px_rgba(0,0,0,0.05)] transition-colors hover:bg-[#0B6E63] disabled:opacity-60"
-          >
-            {isPending ? 'Reactivating…' : 'Reactivate Champion'}
-          </button>
-        </div>
-      </FormErrorsProvider>
+          <SheetFooter hint="* Required">
+            <button type="button" onClick={close} className={BTN_SECONDARY}>Cancel</button>
+            <button type="submit" disabled={isPending} className={BTN_PRIMARY}>
+              {!isPending && <Icon className="h-4 w-4">{SI.refresh}</Icon>}
+              {isPending ? 'Reactivating…' : 'Reactivate Champion'}
+            </button>
+          </SheetFooter>
+        </FormErrorsProvider>
       </form>
-    </div>
+    </Sheet>
   )
 }

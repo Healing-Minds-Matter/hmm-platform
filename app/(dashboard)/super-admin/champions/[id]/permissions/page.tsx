@@ -21,12 +21,15 @@ export default async function ChampionPermissionsPage({ params }: { params: Prom
   const { data: rows, error } = await supabase.rpc('list_effective_permissions', { p_user_id: id })
 
   return (
-    <div className="flex justify-center p-8 max-sm:p-4">
-      <ChampionPermissionsCard
-        champion={champion}
-        rows={(rows ?? []) as EffectiveRow[]}
-        error={error ? "This person’s permissions couldn’t be loaded. Please refresh the page and try again." : undefined}
-      />
+    // Opened directly (not from the champion page): the same panel, as a card.
+    <div data-hmm-page className="p-6 max-sm:p-4">
+      <div className="mx-auto h-[min(900px,calc(100dvh-120px))] max-w-[760px] overflow-hidden rounded-2xl">
+        <ChampionPermissionsCard
+          champion={champion}
+          rows={(rows ?? []) as EffectiveRow[]}
+          error={error ? "This person’s permissions couldn’t be loaded. Please refresh the page and try again." : undefined}
+        />
+      </div>
     </div>
   )
 }
