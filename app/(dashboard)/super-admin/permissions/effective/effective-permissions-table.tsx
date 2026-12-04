@@ -45,6 +45,7 @@ const LOOK = {
     allow: 'bg-green-100 text-green-700',
     deny: 'bg-red-100 text-red-700',
     pill: SOURCE_PILL,
+    nowrap: '',
   },
   hmm: {
     box: 'overflow-hidden rounded-2xl border border-hmm-line bg-hmm-surface',
@@ -59,6 +60,7 @@ const LOOK = {
     allow: 'bg-hmm-ok-soft text-hmm-ok',
     deny: 'bg-hmm-err-soft text-hmm-err',
     pill: HMM_SOURCE_PILL,
+    nowrap: 'whitespace-nowrap',
   },
 }
 
@@ -108,14 +110,14 @@ export function EffectivePermissionsTable({ rows, roleName, theme = 'classic' }:
               <tr key={row.permission} className={L.row}>
                 <td className={`px-6 py-4 text-[13px] font-semibold ${L.name}`}>{row.permission}</td>
                 <td className="px-6 py-4">
-                  <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-[0.44px] ${
+                  <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-[0.44px] ${L.nowrap} ${
                     row.is_enabled ? L.allow : L.deny
                   }`}>
                     {row.is_enabled ? 'Allow' : 'Deny'}
                   </span>
                 </td>
                 <td className="px-6 py-4">
-                  <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-[0.44px] ${L.pill[row.source]}`}>
+                  <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-[0.44px] ${L.nowrap} ${L.pill[row.source]}`}>
                     {SOURCE_LABEL[row.source]}
                   </span>
                 </td>
