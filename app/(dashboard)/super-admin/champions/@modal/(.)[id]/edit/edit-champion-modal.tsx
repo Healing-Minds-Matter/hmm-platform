@@ -20,7 +20,7 @@ export function EditChampionModal({ champion, clubs }: { champion: Champion; clu
   const close = () => router.back()
 
   return (
-    <ModalOverlay onClose={close}>
+    <ModalOverlay onClose={close} variant="sheet" maxWidth={500}>
       <ChampionEditForm champion={champion} clubs={clubs} onClose={close} />
     </ModalOverlay>
   )

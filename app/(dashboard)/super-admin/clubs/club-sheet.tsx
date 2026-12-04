@@ -24,6 +24,8 @@ export const SI = {
   plus: <path d="M12 5v14M5 12h14" />,
   warn: <><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /><path d="M12 9v4M12 17h.01" /></>,
   download: <path d="M12 4v12M7 11l5 5 5-5M4 20h16" />,
+  userPlus: <><circle cx="9" cy="8" r="4" /><path d="M2 21a7 7 0 0 1 14 0M19 8v6M16 11h6" /></>,
+  badge: <><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5a3 3 0 0 1 6 0v2" /></>,
 }
 
 export const BTN = 'inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] px-4 text-[13.5px] font-semibold transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus disabled:cursor-not-allowed disabled:opacity-50'
@@ -99,7 +101,7 @@ export function Required() {
 }
 
 /** A labelled text input or textarea, with an optional leading icon and help line. */
-export function TextField({ name, label, required, icon, help, mono, type = 'text', defaultValue, placeholder, textarea }: {
+export function TextField({ name, label, required, icon, help, mono, type = 'text', defaultValue, placeholder, textarea, autoComplete }: {
   name: string
   label: string
   required?: boolean
@@ -110,6 +112,7 @@ export function TextField({ name, label, required, icon, help, mono, type = 'tex
   defaultValue?: string | null
   placeholder?: string
   textarea?: boolean
+  autoComplete?: string
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
@@ -126,6 +129,7 @@ export function TextField({ name, label, required, icon, help, mono, type = 'tex
             required={required}
             defaultValue={defaultValue ?? ''}
             placeholder={placeholder}
+            autoComplete={autoComplete}
             className={`${CONTROL} h-[42px] ${icon ? 'pl-[38px]' : 'pl-3'} pr-3 ${mono ? 'font-mono' : ''}`}
           />
         </div>
