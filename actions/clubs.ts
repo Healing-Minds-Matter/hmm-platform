@@ -235,11 +235,6 @@ export async function reactivateClubAction(formData: FormData): Promise<ClubStat
   return setClubActive(formData, true)
 }
 
-/** For a plain <form action> (the clubs list's Reactivate button). */
-export async function reactivateClubFormAction(formData: FormData): Promise<void> {
-  await setClubActive(formData, true)
-}
-
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 async function requireSuperAdminForClubs() {

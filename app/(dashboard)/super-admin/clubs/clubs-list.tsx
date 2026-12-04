@@ -1,6 +1,5 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
-import { reactivateClubFormAction } from '@/actions/clubs'
 import {
   certifiedPct, clubListHref, districtOptions, filterChips, filterClubs, pageClubs, pageNumbers,
   sortClubs, type ClubListParams, type ClubListRow,
@@ -22,7 +21,6 @@ const Icon = ({ children, className = 'h-4 w-4' }: { children: ReactNode; classN
 const EYE = <><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>
 const PEN = <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></>
 const PLUS = <path d="M12 5v14M5 12h14" />
-const REACTIVATE = <><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16" /><path d="M3 21v-5h5" /></>
 const SEARCH = <><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></>
 
 const initials = (name: string) => name.trim().split(/[\s-]+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase()
@@ -203,20 +201,8 @@ export function ClubsList({ all, params, openClubId }: { all: ClubListRow[]; par
                         <td className={`${td} text-right`}>
                           <span className="inline-flex items-center justify-end gap-1">
                             <QuickViewLink clubId={club.id} label={`View ${club.name}`} className={iconBtn}><Icon>{EYE}</Icon></QuickViewLink>
-                            {club.is_active ? (
-                              <Link href={`/super-admin/clubs/${club.id}/edit`} aria-label={`Edit ${club.name}`} className={iconBtn}><Icon>{PEN}</Icon></Link>
-                            ) : (
-                              <form action={reactivateClubFormAction}>
-                                <input type="hidden" name="club_id" value={club.id} />
-                                <button
-                                  type="submit"
-                                  aria-label={`Reactivate ${club.name}`}
-                                  className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg bg-hmm-subtle px-2.5 text-[12px] font-semibold text-hmm-link transition-colors hover:bg-hmm-amber-tint focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus"
-                                >
-                                  <Icon className="h-3.5 w-3.5">{REACTIVATE}</Icon>Reactivate
-                                </button>
-                              </form>
-                            )}
+                            {/* Same two actions on every row, paused or not (design). Reactivating is in the quick view and on the club page, which ask first. */}
+                            <Link href={`/super-admin/clubs/${club.id}/edit`} aria-label={`Edit ${club.name}`} className={iconBtn}><Icon>{PEN}</Icon></Link>
                           </span>
                         </td>
                       </QuickViewRow>
