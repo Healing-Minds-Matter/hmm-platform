@@ -10,9 +10,8 @@ import { useSubmitWithoutReset } from '@/hooks/use-submit-without-reset'
 import { ModalOverlay } from '@/components/modal-overlay'
 import { ScrollTable } from '@/components/scroll-table'
 import { downloadBlob, fetchPdf, printBlob } from '@/components/certifications/pdf-actions'
-import {
-  Badge, Code, FormCard, smallButtonClass, toneDot, CANCEL_BTN, DANGER_BTN, HINT, INPUT, LABEL, OPTION, PRIMARY_BTN, type CertTheme,
-} from '@/components/certifications/cert-ui'
+import { Badge, Code, FormCard, formKit, smallButtonClass, toneDot, PRIMARY_BTN, type CertTheme } from '@/components/certifications/cert-ui'
+import { CertThemeProvider, useFormKit } from '@/components/certifications/cert-theme'
 import { formatCertDate, lastAwardDate, programmeEnded, validityLabel, type CertificationTypeRow } from '@/lib/certification-types'
 import {
   ATTACHMENT_ACCEPT, FORMAT_LABEL, REMOVE_REASONS, STATUS_BADGE, canRenew, describeChanges, expiryFor,
@@ -45,7 +44,7 @@ type Props = {
   designVersions: Record<string, number>   // current design version per type
   today: string
   openRenew?: string
-  /** 'hmm' on redesigned pages (follows light/dark mode). Pop-ups keep the classic look for now. */
+  /** 'hmm' on redesigned pages (follows light/dark mode), pop-ups included. */
   theme?: CertTheme
 }
 
@@ -116,6 +115,7 @@ export function CertificatesPanel(props: Props) {
   )
 
   return (
+    <CertThemeProvider value={theme}>
     <section className={L.section} style={theme === 'hmm' ? ({ '--d': '220ms' } as React.CSSProperties) : undefined}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -219,6 +219,7 @@ export function CertificatesPanel(props: Props) {
         </ModalOverlay>
       )}
     </section>
+    </CertThemeProvider>
   )
 }
 
@@ -359,15 +360,17 @@ function useClosingAction(action: (s: CertActionState, f: FormData) => Promise<C
 }
 
 function ErrorBanner({ error }: { error?: string }) {
+  const K = useFormKit()
   if (!error) return null
-  return <div role="alert" className="rounded-lg bg-[#FEF2F2] px-4 py-2.5 text-[13px] font-medium text-[#DC2626]">{error}</div>
+  return <div role="alert" className={`rounded-lg px-4 py-2.5 text-[13px] font-medium ${K.error}`}>{error}</div>
 }
 
 function Footer({ onClose, pending, label, danger = false }: { onClose: () => void; pending: boolean; label: string; danger?: boolean }) {
+  const K = useFormKit()
   return (
-    <div className="flex justify-end gap-3 border-t border-[#E2E8F0] px-6 py-4">
-      <button type="button" onClick={onClose} className={CANCEL_BTN}>Cancel</button>
-      <button type="submit" disabled={pending} className={danger ? DANGER_BTN : PRIMARY_BTN}>{pending ? 'Saving…' : label}</button>
+    <div className={`flex justify-end gap-3 border-t px-6 py-4 ${K.line}`}>
+      <button type="button" onClick={onClose} className={K.CANCEL_BTN}>Cancel</button>
+      <button type="submit" disabled={pending} className={danger ? K.DANGER_BTN : K.PRIMARY_BTN}>{pending ? 'Saving…' : label}</button>
     </div>
   )
 }
@@ -376,20 +379,21 @@ function Footer({ onClose, pending, label, danger = false }: { onClose: () => vo
 function FormatChoice({ value, onChange, designVersion, typeChosen = true }: {
   value: CertificateFormat; onChange: (v: CertificateFormat) => void; designVersion: number | null; typeChosen?: boolean
 }) {
+  const K = useFormKit()
   return (
     <fieldset>
-      <legend className={LABEL}>Format</legend>
+      <legend className={K.LABEL}>Format</legend>
       <div className="grid grid-cols-3 gap-2">
         {(Object.keys(FORMAT_LABEL) as CertificateFormat[]).map(f => (
-          <label key={f} className={OPTION}>
+          <label key={f} className={K.OPTION}>
             <input type="radio" name="format" value={f} checked={value === f} onChange={() => onChange(f)} disabled={f !== 'physical' && !designVersion}
-              className="mt-0.5 accent-[#022C51]" />
+              className={`mt-0.5 ${K.accent}`} />
             {FORMAT_LABEL[f]}
           </label>
         ))}
       </div>
       {typeChosen && (
-        <p className={HINT}>
+        <p className={K.HINT}>
           {designVersion
             ? `Digital and Both create the certificate PDF from design version ${designVersion}, with a certificate number.`
             : 'This type has no digital certificate design yet, so it can only be recorded as physical.'}
@@ -413,13 +417,14 @@ function CertificateButton({ certId, theme }: { certId: string; theme: CertTheme
       }}>
         {{ idle: 'Certificate', busy: 'Opening…', failed: 'Couldn’t open, retry' }[state]}
       </SmallButton>
-      {url && <CertificateViewer url={url} onClose={() => setUrl(null)} />}
+      {url && <CertificateViewer url={url} theme={theme} onClose={() => setUrl(null)} />}
     </>
   )
 }
 
 // View a digital certificate (Story 10.6 Sc01), with Download PDF and Print.
-function CertificateViewer({ url, onClose }: { url: string; onClose: () => void }) {
+function CertificateViewer({ url, onClose, theme }: { url: string; onClose: () => void; theme: CertTheme }) {
+  const K = formKit(theme)
   const [busy, setBusy] = useState(false)
   const act = async (mode: 'download' | 'print') => {
     setBusy(true)
@@ -432,13 +437,13 @@ function CertificateViewer({ url, onClose }: { url: string; onClose: () => void 
   return (
     <ModalOverlay onClose={onClose} maxWidth={900}>
       <div className="[&>div]:max-w-none">
-        <FormCard title="Digital certificate" subtitle="As issued, with the design version it was made with." onClose={onClose}>
+        <FormCard theme={theme} title="Digital certificate" subtitle="As issued, with the design version it was made with." onClose={onClose}>
           <div className="flex flex-col gap-3 px-6 pb-6">
             <div className="flex justify-end gap-2">
-              <SmallButton onClick={() => { if (!busy) void act('download') }}>Download PDF</SmallButton>
-              <SmallButton onClick={() => { if (!busy) void act('print') }}>Print</SmallButton>
+              <SmallButton theme={theme} onClick={() => { if (!busy) void act('download') }}>Download PDF</SmallButton>
+              <SmallButton theme={theme} onClick={() => { if (!busy) void act('print') }}>Print</SmallButton>
             </div>
-            <iframe src={url} title="Digital certificate" className="h-[65vh] w-full rounded-lg border border-[#E2E8F0]" />
+            <iframe src={url} title="Digital certificate" className={`h-[65vh] w-full rounded-lg border ${K.line}`} />
           </div>
         </FormCard>
       </div>
@@ -447,11 +452,12 @@ function CertificateViewer({ url, onClose }: { url: string; onClose: () => void 
 }
 
 function AttachmentInput({ replacing }: { replacing?: boolean }) {
+  const K = useFormKit()
   return (
     <div>
-      <label className={LABEL} htmlFor="cert-attachment">{replacing ? 'Replace attachment (optional)' : 'Attachment (optional)'}</label>
-      <input id="cert-attachment" type="file" name="attachment" accept={ATTACHMENT_ACCEPT} className="block w-full text-[13px] text-[#475569] file:mr-3 file:rounded-md file:border-0 file:bg-[#F1F5F9] file:px-3 file:py-2 file:text-[13px] file:font-medium file:text-[#0F172A]" />
-      <p className={HINT}>PDF, JPG or PNG, up to 10 MB.</p>
+      <label className={K.LABEL} htmlFor="cert-attachment">{replacing ? 'Replace attachment (optional)' : 'Attachment (optional)'}</label>
+      <input id="cert-attachment" type="file" name="attachment" accept={ATTACHMENT_ACCEPT} className={K.file} />
+      <p className={K.HINT}>PDF, JPG or PNG, up to 10 MB.</p>
     </div>
   )
 }
@@ -462,6 +468,7 @@ function AwardForm({ holderId, holderName, certs, types, designVersions, today, 
   onClose: () => void
   onDone: (m?: string) => void
 }) {
+  const K = useFormKit()
   const { state, onSubmit, pending } = useClosingAction(addCertificateAction, onDone)
   const offered = types.filter(t => t.status !== 'retired' && !programmeEnded(t, today))
   const [typeId, setTypeId] = useState(renew?.type_id ?? '')
@@ -475,6 +482,7 @@ function AwardForm({ holderId, holderName, certs, types, designVersions, today, 
 
   return (
     <FormCard
+      theme={K.theme}
       title={renew ? `Renew ${type?.name ?? 'certificate'}` : 'Add certification'}
       subtitle={`For ${holderName}. The expiry is worked out from the type’s certificate validity period.`}
       onClose={onClose}
@@ -488,28 +496,28 @@ function AwardForm({ holderId, holderName, certs, types, designVersions, today, 
             <input type="hidden" name="type_id" value={typeId} />
           ) : (
             <div>
-              <label className={LABEL} htmlFor="cert-type">Certification type</label>
-              <select id="cert-type" name="type_id" value={typeId} onChange={e => setTypeId(e.target.value)} className={INPUT} required>
+              <label className={K.LABEL} htmlFor="cert-type">Certification type</label>
+              <select id="cert-type" name="type_id" value={typeId} onChange={e => setTypeId(e.target.value)} className={K.INPUT} required>
                 <option value="">Choose a type…</option>
                 {offered.map(t => <option key={t.id} value={t.id}>{t.name} ({t.code})</option>)}
               </select>
-              {offered.length === 0 && <p className={HINT}>No active certification types. Add one under Certifications first.</p>}
+              {offered.length === 0 && <p className={K.HINT}>No active certification types. Add one under Certifications first.</p>}
             </div>
           )}
           {held && (
-            <div className="rounded-lg bg-[#EFF6FF] px-4 py-3 text-[13px] text-[#265BA2]">
+            <div className={`rounded-lg px-4 py-3 text-[13px] ${K.info}`}>
               This renews the existing {type?.name} certificate from {formatCertDate(held.achieved_on)}. The older one stays in the journey as Renewed.
               The new date must be after {formatCertDate(held.achieved_on)}.
             </div>
           )}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className={LABEL} htmlFor="cert-date">Date achieved</label>
-              <input id="cert-date" type="date" name="achieved_on" value={date} max={lastAwardDate(type, today)} min={held ? undefined : type?.offered_from} onChange={e => setDate(e.target.value)} className={INPUT} required />
+              <label className={K.LABEL} htmlFor="cert-date">Date achieved</label>
+              <input id="cert-date" type="date" name="achieved_on" value={date} max={lastAwardDate(type, today)} min={held ? undefined : type?.offered_from} onChange={e => setDate(e.target.value)} className={K.INPUT} required />
             </div>
             <div>
-              <span className={LABEL}>Expires</span>
-              <div className={`${INPUT} flex items-center bg-[#F8FAFC] text-[#475569]`}>
+              <span className={K.LABEL}>Expires</span>
+              <div className={`${K.INPUT} flex items-center ${K.readonly}`}>
                 {type ? (type.validity_value == null ? 'Lifetime (no expiry)' : expiry ? formatCertDate(expiry) : `${validityLabel(type)} after the date achieved`) : '—'}
               </div>
             </div>
@@ -532,6 +540,7 @@ function EditForm({ cert, type, designVersion, today, onClose, onDone }: {
   onClose: () => void
   onDone: (m?: string) => void
 }) {
+  const K = useFormKit()
   const { state, onSubmit, pending } = useClosingAction(editCertificateAction, onDone)
   const [date, setDate] = useState(cert.achieved_on)
   const [format, setFormat] = useState<CertificateFormat>(cert.format)
@@ -543,43 +552,43 @@ function EditForm({ cert, type, designVersion, today, onClose, onDone }: {
   const stale = numbered && pdf === 'keep' && date !== cert.achieved_on
 
   return (
-    <FormCard title={`Edit ${type?.name ?? 'certificate'}`} subtitle="The type can’t be changed. The person will be told what changed and why." onClose={onClose}>
+    <FormCard theme={K.theme} title={`Edit ${type?.name ?? 'certificate'}`} subtitle="The type can’t be changed. The person will be told what changed and why." onClose={onClose}>
       <form onSubmit={onSubmit} className="flex min-h-0 flex-col">
         <div className="flex flex-col gap-4 overflow-y-auto px-6 pb-6">
           <ErrorBanner error={state?.error} />
           <input type="hidden" name="certificate_id" value={cert.id} />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className={LABEL} htmlFor="edit-date">Date achieved</label>
-              <input id="edit-date" type="date" name="achieved_on" value={date} max={today} min={type?.offered_from} onChange={e => setDate(e.target.value)} className={INPUT} required />
+              <label className={K.LABEL} htmlFor="edit-date">Date achieved</label>
+              <input id="edit-date" type="date" name="achieved_on" value={date} max={today} min={type?.offered_from} onChange={e => setDate(e.target.value)} className={K.INPUT} required />
             </div>
             <div>
-              <span className={LABEL}>Expires</span>
-              <div className={`${INPUT} flex items-center bg-[#F8FAFC] text-[#475569]`}>
+              <span className={K.LABEL}>Expires</span>
+              <div className={`${K.INPUT} flex items-center ${K.readonly}`}>
                 {cert.validity_value == null ? 'Lifetime (no expiry)' : expiry ? formatCertDate(expiry) : '—'}
               </div>
-              <p className={HINT}>Uses the certificate validity period it was awarded with.</p>
+              <p className={K.HINT}>Uses the certificate validity period it was awarded with.</p>
             </div>
           </div>
           {/* A numbered certificate keeps its number and PDF even if it becomes Physical. */}
           <FormatChoice value={format} onChange={setFormat} designVersion={numbered ? cert.design_version ?? designVersion : designVersion} />
           {numbered && (
             <fieldset>
-              <legend className={LABEL}>Certificate PDF ({cert.certificate_number})</legend>
+              <legend className={K.LABEL}>Certificate PDF ({cert.certificate_number})</legend>
               <div className="flex flex-col gap-2">
-                <label className={OPTION}><input type="radio" name="pdf" value="keep" checked={pdf === 'keep'} onChange={() => setPdf('keep')} className="mt-0.5 accent-[#022C51]" /> Keep the current PDF</label>
-                <label className={OPTION}><input type="radio" name="pdf" value="original" checked={pdf === 'original'} onChange={() => setPdf('original')} className="mt-0.5 accent-[#022C51]" /> Re-issue with the design it was made with (version {cert.design_version})</label>
+                <label className={K.OPTION}><input type="radio" name="pdf" value="keep" checked={pdf === 'keep'} onChange={() => setPdf('keep')} className={`mt-0.5 ${K.accent}`} /> Keep the current PDF</label>
+                <label className={K.OPTION}><input type="radio" name="pdf" value="original" checked={pdf === 'original'} onChange={() => setPdf('original')} className={`mt-0.5 ${K.accent}`} /> Re-issue with the design it was made with (version {cert.design_version})</label>
                 {designVersion && designVersion !== cert.design_version && (
-                  <label className={OPTION}><input type="radio" name="pdf" value="current" checked={pdf === 'current'} onChange={() => setPdf('current')} className="mt-0.5 accent-[#022C51]" /> Re-issue with the current design (version {designVersion})</label>
+                  <label className={K.OPTION}><input type="radio" name="pdf" value="current" checked={pdf === 'current'} onChange={() => setPdf('current')} className={`mt-0.5 ${K.accent}`} /> Re-issue with the current design (version {designVersion})</label>
                 )}
               </div>
-              <p className={HINT}>{stale ? 'The PDF still shows the old date unless you re-issue it.' : 'A re-issued PDF keeps the same certificate number.'}</p>
+              <p className={K.HINT}>{stale ? 'The PDF still shows the old date unless you re-issue it.' : 'A re-issued PDF keeps the same certificate number.'}</p>
             </fieldset>
           )}
           <AttachmentInput replacing={!!cert.attachment_path} />
           <div>
-            <label className={LABEL} htmlFor="edit-reason">Reason for the change</label>
-            <textarea id="edit-reason" name="reason" rows={3} value={reason} onChange={e => setReason(e.target.value)} className={INPUT} placeholder="For example: the date was entered wrongly" required />
+            <label className={K.LABEL} htmlFor="edit-reason">Reason for the change</label>
+            <textarea id="edit-reason" name="reason" rows={3} value={reason} onChange={e => setReason(e.target.value)} className={K.INPUT} placeholder="For example: the date was entered wrongly" required />
           </div>
         </div>
         <Footer onClose={onClose} pending={pending} label="Save changes" />
@@ -597,6 +606,7 @@ function RemoveForm({ cert, certs, type, holderName, onClose, onDone }: {
   onClose: () => void
   onDone: (m?: string) => void
 }) {
+  const K = useFormKit()
   const { state, onSubmit, pending } = useClosingAction(removeCertificateAction, onDone)
   const [category, setCategory] = useState('')
   const [reason, setReason] = useState('')
@@ -607,12 +617,12 @@ function RemoveForm({ cert, certs, type, holderName, onClose, onDone }: {
     : undefined
 
   return (
-    <FormCard title={`Remove ${type?.name ?? 'certificate'}`} subtitle={`From ${holderName}’s profile. It’s kept in the journey and audit history.`} onClose={onClose}>
+    <FormCard theme={K.theme} title={`Remove ${type?.name ?? 'certificate'}`} subtitle={`From ${holderName}’s profile. It’s kept in the journey and audit history.`} onClose={onClose}>
       <form onSubmit={onSubmit} className="flex min-h-0 flex-col">
         <div className="flex flex-col gap-4 overflow-y-auto px-6 pb-6">
           <ErrorBanner error={state?.error} />
           <input type="hidden" name="certificate_id" value={cert.id} />
-          <div className="rounded-lg bg-[#FEF2F2] px-4 py-3 text-[13px] text-[#B91C1C]">
+          <div className={`rounded-lg px-4 py-3 text-[13px] ${K.danger}`}>
             This certificate (achieved {formatCertDate(cert.achieved_on)}) stops counting straight away.{' '}
             {cert.is_current
               ? next
@@ -622,15 +632,15 @@ function RemoveForm({ cert, certs, type, holderName, onClose, onDone }: {
             {' '}{holderName} will be told, with your reason.
           </div>
           <div>
-            <label className={LABEL} htmlFor="remove-category">Reason</label>
-            <select id="remove-category" name="category" className={INPUT} required value={category} onChange={e => setCategory(e.target.value)}>
+            <label className={K.LABEL} htmlFor="remove-category">Reason</label>
+            <select id="remove-category" name="category" className={K.INPUT} required value={category} onChange={e => setCategory(e.target.value)}>
               <option value="" disabled>Choose a reason…</option>
               {REMOVE_REASONS.map(r => <option key={r} value={r}>{r}</option>)}
             </select>
           </div>
           <div>
-            <label className={LABEL} htmlFor="remove-reason">Explanation</label>
-            <textarea id="remove-reason" name="reason" rows={3} minLength={10} value={reason} onChange={e => setReason(e.target.value)} className={INPUT} placeholder="At least 10 characters. The person will see this." required />
+            <label className={K.LABEL} htmlFor="remove-reason">Explanation</label>
+            <textarea id="remove-reason" name="reason" rows={3} minLength={10} value={reason} onChange={e => setReason(e.target.value)} className={K.INPUT} placeholder="At least 10 characters. The person will see this." required />
           </div>
         </div>
         <Footer onClose={onClose} pending={pending} label="Remove certificate" danger />
@@ -646,15 +656,16 @@ function RestoreForm({ cert, type, onClose, onDone }: {
   onClose: () => void
   onDone: (m?: string) => void
 }) {
+  const K = useFormKit()
   const { state, onSubmit, pending } = useClosingAction(restoreCertificateAction, onDone)
   return (
-    <FormCard title={`Undo removal of ${type?.name ?? 'certificate'}`} subtitle="The certificate counts again from now. The holder and their Champion are told." onClose={onClose}>
+    <FormCard theme={K.theme} title={`Undo removal of ${type?.name ?? 'certificate'}`} subtitle="The certificate counts again from now. The holder and their Champion are told." onClose={onClose}>
       <form onSubmit={onSubmit} className="flex min-h-0 flex-col">
         <div className="flex flex-col gap-4 px-6 pb-6">
           <ErrorBanner error={state?.error} />
           <input type="hidden" name="certificate_id" value={cert.id} />
-          <p className="text-[13px] text-[#475569]">
-            Removed for: <span className="font-medium text-[#0F172A]">{cert.removed_reason_category}: {cert.removed_reason}</span>
+          <p className={`text-[13px] ${K.ink2}`}>
+            Removed for: <span className={`font-medium ${K.ink}`}>{cert.removed_reason_category}: {cert.removed_reason}</span>
           </p>
         </div>
         <Footer onClose={onClose} pending={pending} label="Undo removal" />

@@ -9,7 +9,8 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useSubmitWithoutReset } from '@/hooks/use-submit-without-reset'
 import { ModalOverlay } from '@/components/modal-overlay'
-import { Badge, FormCard, smallButtonClass, CANCEL_BTN, DANGER_BTN, HINT, INPUT, LABEL, PRIMARY_BTN, type CertTheme } from '@/components/certifications/cert-ui'
+import { Badge, FormCard, smallButtonClass, PRIMARY_BTN, type CertTheme } from '@/components/certifications/cert-ui'
+import { CertThemeProvider, useFormKit } from '@/components/certifications/cert-theme'
 import { formatCertDate } from '@/lib/certification-types'
 import { isoToOrgDateTime } from '@/lib/org-date'
 import { ATTACHMENT_ACCEPT } from '@/lib/certificates'
@@ -35,7 +36,7 @@ export function SelfReportedList({ rows, perms, names, today, holderName, holder
   holders?: Record<string, { name: string; label: string; href: string | null }>
   onNotice?: (message: string) => void
   emptyText: string
-  /** 'hmm' on redesigned pages (follows light/dark mode). Pop-ups keep the classic look for now. */
+  /** 'hmm' on redesigned pages (follows light/dark mode), pop-ups included. */
   theme?: CertTheme
 }) {
   const hmm = theme === 'hmm'
@@ -114,6 +115,7 @@ export function SelfReportedList({ rows, perms, names, today, holderName, holder
       )}
 
       {popup && (
+        <CertThemeProvider value={theme}>
         <ModalOverlay onClose={close}>
           {popup.kind === 'add' && <SelfForm today={today} onClose={close} onDone={done} />}
           {popup.kind === 'edit' && <SelfForm row={popup.row} today={today} onClose={close} onDone={done} />}
@@ -124,6 +126,7 @@ export function SelfReportedList({ rows, perms, names, today, holderName, holder
             label="Verify" onClose={close} onDone={done} />}
           {popup.kind === 'remove' && <RemoveForm row={popup.row} holderName={holderName ?? holders?.[popup.row.holder_id]?.name} onClose={close} onDone={done} />}
         </ModalOverlay>
+        </CertThemeProvider>
       )}
     </div>
   )
@@ -165,20 +168,23 @@ function useClosing(action: (s: CertActionState, f: FormData) => Promise<CertAct
 }
 
 function ErrorBanner({ error }: { error?: string }) {
-  return error ? <div role="alert" className="rounded-lg bg-[#FEF2F2] px-4 py-2.5 text-[13px] font-medium text-[#DC2626]">{error}</div> : null
+  const K = useFormKit()
+  return error ? <div role="alert" className={`rounded-lg px-4 py-2.5 text-[13px] font-medium ${K.error}`}>{error}</div> : null
 }
 
 function Footer({ onClose, pending, label, danger = false }: { onClose: () => void; pending: boolean; label: string; danger?: boolean }) {
+  const K = useFormKit()
   return (
-    <div className="flex justify-end gap-3 border-t border-[#E2E8F0] px-6 py-4">
-      <button type="button" onClick={onClose} className={CANCEL_BTN}>Cancel</button>
-      <button type="submit" disabled={pending} className={danger ? DANGER_BTN : PRIMARY_BTN}>{pending ? 'Saving…' : label}</button>
+    <div className={`flex justify-end gap-3 border-t px-6 py-4 ${K.line}`}>
+      <button type="button" onClick={onClose} className={K.CANCEL_BTN}>Cancel</button>
+      <button type="submit" disabled={pending} className={danger ? K.DANGER_BTN : K.PRIMARY_BTN}>{pending ? 'Saving…' : label}</button>
     </div>
   )
 }
 
 // Add or change a certification I hold. Controlled fields, so a refused save keeps what was typed.
 function SelfForm({ row, today, onClose, onDone }: { row?: SelfReportedRow; today: string; onClose: () => void; onDone: (m?: string) => void }) {
+  const K = useFormKit()
   const { state, onSubmit, pending } = useClosing(row ? editSelfReportedAction : addSelfReportedAction, onDone)
   const [name, setName] = useState(row?.name ?? '')
   const [org, setOrg] = useState(row?.organisation ?? '')
@@ -187,6 +193,7 @@ function SelfForm({ row, today, onClose, onDone }: { row?: SelfReportedRow; toda
   const [expires, setExpires] = useState(row?.expires_on ?? '')
   return (
     <FormCard
+      theme={K.theme}
       title={row ? `Change ${row.name}` : 'Add a certification I hold'}
       subtitle="From another organisation. It shows as self-reported until a reviewer checks it, and never counts as an official certificate."
       onClose={onClose}
@@ -197,31 +204,31 @@ function SelfForm({ row, today, onClose, onDone }: { row?: SelfReportedRow; toda
           {row && <input type="hidden" name="self_id" value={row.id} />}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className={LABEL} htmlFor="sr-name">Certification name</label>
-              <input id="sr-name" name="name" value={name} onChange={e => setName(e.target.value)} maxLength={160} className={INPUT} placeholder="For example: Mental Health First Aid" required />
+              <label className={K.LABEL} htmlFor="sr-name">Certification name</label>
+              <input id="sr-name" name="name" value={name} onChange={e => setName(e.target.value)} maxLength={160} className={K.INPUT} placeholder="For example: Mental Health First Aid" required />
             </div>
             <div>
-              <label className={LABEL} htmlFor="sr-org">Issuing organisation</label>
-              <input id="sr-org" name="organisation" value={org} onChange={e => setOrg(e.target.value)} maxLength={160} className={INPUT} required />
+              <label className={K.LABEL} htmlFor="sr-org">Issuing organisation</label>
+              <input id="sr-org" name="organisation" value={org} onChange={e => setOrg(e.target.value)} maxLength={160} className={K.INPUT} required />
             </div>
             <div>
-              <label className={LABEL} htmlFor="sr-achieved">Date achieved</label>
-              <input id="sr-achieved" type="date" name="achieved_on" value={achieved} max={today} onChange={e => setAchieved(e.target.value)} className={INPUT} required />
+              <label className={K.LABEL} htmlFor="sr-achieved">Date achieved</label>
+              <input id="sr-achieved" type="date" name="achieved_on" value={achieved} max={today} onChange={e => setAchieved(e.target.value)} className={K.INPUT} required />
             </div>
             <div>
-              <label className={LABEL} htmlFor="sr-expires">Expiry date</label>
+              <label className={K.LABEL} htmlFor="sr-expires">Expiry date</label>
               <input id="sr-expires" type="date" name="expires_on" value={noExpiry ? '' : expires} min={achieved || undefined} disabled={noExpiry}
-                onChange={e => setExpires(e.target.value)} className={`${INPUT} disabled:bg-[#F1F5F9] disabled:text-[#94A3B8]`} required={!noExpiry} />
-              <label className="mt-2 flex items-center gap-2 text-[13px] text-[#0F172A]">
-                <input type="checkbox" name="no_expiry" checked={noExpiry} onChange={e => setNoExpiry(e.target.checked)} className="h-4 w-4 accent-[#022C51]" />
+                onChange={e => setExpires(e.target.value)} className={`${K.INPUT} ${K.disabledInput}`} required={!noExpiry} />
+              <label className={`mt-2 flex items-center gap-2 text-[13px] ${K.ink}`}>
+                <input type="checkbox" name="no_expiry" checked={noExpiry} onChange={e => setNoExpiry(e.target.checked)} className={`h-4 w-4 ${K.accent}`} />
                 No expiry
               </label>
             </div>
           </div>
           <div>
-            <label className={LABEL} htmlFor="sr-attachment">{row?.attachment_path ? 'Replace attachment (optional)' : 'Attachment (optional)'}</label>
-            <input id="sr-attachment" type="file" name="attachment" accept={ATTACHMENT_ACCEPT} className="block w-full text-[13px] text-[#475569] file:mr-3 file:rounded-md file:border-0 file:bg-[#F1F5F9] file:px-3 file:py-2 file:text-[13px] file:font-medium file:text-[#0F172A]" />
-            <p className={HINT}>PDF, JPG or PNG, up to 10 MB. A clear copy helps the reviewer verify it.</p>
+            <label className={K.LABEL} htmlFor="sr-attachment">{row?.attachment_path ? 'Replace attachment (optional)' : 'Attachment (optional)'}</label>
+            <input id="sr-attachment" type="file" name="attachment" accept={ATTACHMENT_ACCEPT} className={K.file} />
+            <p className={K.HINT}>PDF, JPG or PNG, up to 10 MB. A clear copy helps the reviewer verify it.</p>
           </div>
         </div>
         <Footer onClose={onClose} pending={pending} label={row ? 'Save changes' : 'Add certification'} />
@@ -236,14 +243,15 @@ function ConfirmForm({ row, action, title, text, label, onClose, onDone }: {
   title: string; text: string; label: string
   onClose: () => void; onDone: (m?: string) => void
 }) {
+  const K = useFormKit()
   const { state, onSubmit, pending } = useClosing(action, onDone)
   return (
-    <FormCard title={title} subtitle={`${row.organisation} · achieved ${formatCertDate(row.achieved_on)}`} onClose={onClose}>
+    <FormCard theme={K.theme} title={title} subtitle={`${row.organisation} · achieved ${formatCertDate(row.achieved_on)}`} onClose={onClose}>
       <form onSubmit={onSubmit} className="flex min-h-0 flex-col">
         <div className="flex flex-col gap-4 px-6 pb-6">
           <ErrorBanner error={state?.error} />
           <input type="hidden" name="self_id" value={row.id} />
-          <p className="text-[13px] text-[#475569]">{text}</p>
+          <p className={`text-[13px] ${K.ink2}`}>{text}</p>
         </div>
         <Footer onClose={onClose} pending={pending} label={label} />
       </form>
@@ -252,28 +260,29 @@ function ConfirmForm({ row, action, title, text, label, onClose, onDone }: {
 }
 
 function RemoveForm({ row, holderName, onClose, onDone }: { row: SelfReportedRow; holderName?: string; onClose: () => void; onDone: (m?: string) => void }) {
+  const K = useFormKit()
   const { state, onSubmit, pending } = useClosing(removeSelfReportedAction, onDone)
   const [category, setCategory] = useState('')
   const [reason, setReason] = useState('')
   return (
-    <FormCard title={`Remove ${row.name}`} subtitle={`${row.organisation} · achieved ${formatCertDate(row.achieved_on)}`} onClose={onClose}>
+    <FormCard theme={K.theme} title={`Remove ${row.name}`} subtitle={`${row.organisation} · achieved ${formatCertDate(row.achieved_on)}`} onClose={onClose}>
       <form onSubmit={onSubmit} className="flex min-h-0 flex-col">
         <div className="flex flex-col gap-4 overflow-y-auto px-6 pb-6">
           <ErrorBanner error={state?.error} />
           <input type="hidden" name="self_id" value={row.id} />
-          <div className="rounded-lg bg-[#FEF2F2] px-4 py-3 text-[13px] text-[#B91C1C]">
+          <div className={`rounded-lg px-4 py-3 text-[13px] ${K.danger}`}>
             {holderName ?? 'The holder'} will be told, with your reason, and that they can add it again (for example with a clearer attachment).
           </div>
           <div>
-            <label className={LABEL} htmlFor="sr-remove-category">Reason</label>
-            <select id="sr-remove-category" name="category" value={category} onChange={e => setCategory(e.target.value)} className={INPUT} required>
+            <label className={K.LABEL} htmlFor="sr-remove-category">Reason</label>
+            <select id="sr-remove-category" name="category" value={category} onChange={e => setCategory(e.target.value)} className={K.INPUT} required>
               <option value="" disabled>Choose a reason…</option>
               {SELF_REMOVE_REASONS.map(r => <option key={r} value={r}>{r}</option>)}
             </select>
           </div>
           <div>
-            <label className={LABEL} htmlFor="sr-remove-reason">Explanation</label>
-            <textarea id="sr-remove-reason" name="reason" rows={3} minLength={10} value={reason} onChange={e => setReason(e.target.value)} className={INPUT} placeholder="At least 10 characters. The person will see this." required />
+            <label className={K.LABEL} htmlFor="sr-remove-reason">Explanation</label>
+            <textarea id="sr-remove-reason" name="reason" rows={3} minLength={10} value={reason} onChange={e => setReason(e.target.value)} className={K.INPUT} placeholder="At least 10 characters. The person will see this." required />
           </div>
         </div>
         <Footer onClose={onClose} pending={pending} label="Remove" danger />
