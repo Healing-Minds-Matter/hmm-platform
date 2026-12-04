@@ -150,12 +150,14 @@ function ChampionDrawer({ champion, types, today, onClose }: {
     return () => cancelAnimationFrame(raf)
   }, [])
 
+  // Esc closes the panel wherever focus is (e.g. after a button inside it goes away).
+  useEffect(() => {
+    const onEsc = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('keydown', onEsc)
+    return () => document.removeEventListener('keydown', onEsc)
+  }, [onClose])
+
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
-    if (e.key === 'Escape') {
-      e.stopPropagation()
-      onClose()
-      return
-    }
     if (e.key !== 'Tab' || !panel.current) return
     const items = [...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(el => el.offsetParent !== null)
     if (!items.length) return
@@ -278,6 +280,15 @@ function ChampionDrawer({ champion, types, today, onClose }: {
 
 function ChampionDrawerFooter({ champion }: { champion: ChampionListRow }) {
   const [confirm, setConfirm] = useState(false)
+  const deactivateBtn = useRef<HTMLButtonElement>(null)
+  const refocus = useRef(false)
+  // Back from the question: focus Deactivate again so the keyboard stays in the panel.
+  useEffect(() => {
+    if (!confirm && refocus.current) {
+      refocus.current = false
+      deactivateBtn.current?.focus()
+    }
+  }, [confirm])
   const [error, setError] = useState<string | null>(null)
   const [soleWarning, setSoleWarning] = useState(false)
   const [pending, setPending] = useState(false)
@@ -309,7 +320,7 @@ function ChampionDrawerFooter({ champion }: { champion: ChampionListRow }) {
           }}
         >
           <input type="hidden" name="champion_id" value={champion.id} />
-          <button type="button" autoFocus onClick={() => { setConfirm(false); setError(null) }} className={SECONDARY_BTN}>Cancel</button>
+          <button type="button" autoFocus onClick={() => { refocus.current = true; setConfirm(false); setError(null) }} className={SECONDARY_BTN}>Cancel</button>
           <button type="submit" disabled={pending} className={`${STATUS_BTN} border border-hmm-err/40 bg-hmm-err-soft text-hmm-err hover:border-hmm-err`}>
             {pending ? 'Saving…' : 'Yes, deactivate'}
           </button>
@@ -327,7 +338,7 @@ function ChampionDrawerFooter({ champion }: { champion: ChampionListRow }) {
       )}
       <div className="flex flex-wrap items-center gap-2">
         {champion.is_active && (
-          <button type="button" onClick={() => setConfirm(true)} className={`${STATUS_BTN} text-hmm-err hover:bg-hmm-err-soft`}>
+          <button ref={deactivateBtn} type="button" onClick={() => setConfirm(true)} className={`${STATUS_BTN} text-hmm-err hover:bg-hmm-err-soft`}>
             Deactivate
           </button>
         )}
