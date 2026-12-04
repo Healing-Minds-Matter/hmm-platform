@@ -143,3 +143,26 @@ describe('ModalOverlay accessible name', () => {
     expect(screen.getByRole('alertdialog', { name: 'Log out?' })).toBeTruthy()
   })
 })
+
+describe('ModalOverlay backdropClassName (HMM-456)', () => {
+  it('uses the grey blur at z-50 by default', () => {
+    render(h(Overlay, { onClose: () => {} }))
+    const backdrop = screen.getByRole('dialog').parentElement!
+    expect(backdrop.className).toContain('z-50')
+    expect(backdrop.className).toContain('backdrop-blur-sm')
+  })
+
+  it('swaps in the given backdrop, and Esc / focus trap still work', () => {
+    const onClose = vi.fn()
+    render(h(ModalOverlay, { onClose, backdropClassName: 'z-[60] bg-black/40', children: [h('h2', { key: 'h' }, 'Confirm'), h('button', { key: 'a' }, 'Cancel'), h('button', { key: 'b' }, 'Yes')] }))
+    const backdrop = screen.getByRole('dialog').parentElement!
+    expect(backdrop.className).toContain('z-[60]')
+    expect(backdrop.className).toContain('bg-black/40')
+    expect(backdrop.className).not.toContain('backdrop-blur-sm')
+    screen.getByText('Yes').focus()
+    tab()
+    expect(document.activeElement).toBe(screen.getByText('Cancel'))
+    esc()
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+})
