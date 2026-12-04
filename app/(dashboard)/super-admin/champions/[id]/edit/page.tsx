@@ -23,8 +23,11 @@ export default async function EditChampionPage({ params }: { params: Promise<{ i
   if (!champion) notFound()
 
   return (
-    <div className="flex justify-center p-8 max-sm:p-4">
-      <ChampionEditForm champion={champion} clubs={clubs ?? []} />
+    // Opened directly (not from the champion page): the same panel, as a card.
+    <div data-hmm-page className="p-6 max-sm:p-4">
+      <div className="mx-auto h-[min(900px,calc(100dvh-120px))] max-w-[500px] overflow-hidden rounded-2xl">
+        <ChampionEditForm champion={champion} clubs={clubs ?? []} />
+      </div>
     </div>
   )
 }

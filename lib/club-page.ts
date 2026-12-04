@@ -28,7 +28,8 @@ export function parseClubPageParams(raw: RawParams): ClubPageParams {
 }
 
 /** Link to the club page with some params changed. Defaults are left out. Changing anything but the page goes back to page 1. */
-export function clubPageHref(clubId: string, p: ClubPageParams, change: Partial<ClubPageParams> = {}): string {
+/** A page with the club tabs (club page, champion page): its URL with some params changed. Any change but `page` goes back to page 1. */
+export function listPageHref(basePath: string, p: ClubPageParams, change: Partial<ClubPageParams> = {}): string {
   const next: ClubPageParams = { ...p, ...change }
   if (!('page' in change)) next.page = 1
   const usp = new URLSearchParams()
@@ -38,7 +39,11 @@ export function clubPageHref(clubId: string, p: ClubPageParams, change: Partial<
   if (next.evType) usp.set('evType', next.evType)
   if (next.page > 1) usp.set('page', String(next.page))
   const qs = usp.toString()
-  return `/super-admin/clubs/${clubId}${qs ? `?${qs}` : ''}`
+  return `${basePath}${qs ? `?${qs}` : ''}`
+}
+
+export function clubPageHref(clubId: string, p: ClubPageParams, change: Partial<ClubPageParams> = {}): string {
+  return listPageHref(`/super-admin/clubs/${clubId}`, p, change)
 }
 
 // ── Figures ─────────────────────────────────────────────────────────────────

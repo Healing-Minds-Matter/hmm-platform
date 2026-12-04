@@ -63,10 +63,10 @@ describe('ScrollTable (wide tables on phones)', () => {
 // Shared tables that Champion pages also use are checked in the Q3 block below.
 const SUPER_ADMIN_TABLE_FILES = [
   'app/(dashboard)/super-admin/certifications/audit/page.tsx',
-  'app/(dashboard)/super-admin/champions/page.tsx',
-  'app/(dashboard)/super-admin/champions/[id]/page.tsx',
+  'app/(dashboard)/super-admin/champions/champions-list.tsx',
   'app/(dashboard)/super-admin/clubs/clubs-list.tsx',
-  'app/(dashboard)/super-admin/clubs/[id]/page.tsx',
+  // The club and champion pages' tables live in one shared file.
+  'components/hmm/club-page-parts.tsx',
   'app/(dashboard)/super-admin/events/event-detail-panel.tsx',
   'app/(dashboard)/super-admin/gatekeepers/page.tsx',
   'app/(dashboard)/super-admin/permissions/audit/page.tsx',
@@ -119,7 +119,16 @@ describe('Super Admin tables on phones (Fix Q2)', () => {
 
   it('shared certification tables still scroll sideways in their own box', () => {
     for (const file of SHARED_WITH_CHAMPION) {
-      expect(readFileSync(file, 'utf8'), file).toMatch(/overflow-x-auto[^"]*">\s*<table className="w-full min-w-\[\d+px\]/)
+      const src = readFileSync(file, 'utf8')
+      if (file.endsWith('certificates-panel.tsx')) {
+        // The panel picks its table box classes per theme (LOOK.classic / LOOK.hmm); both must scroll sideways.
+        expect(src, file).toMatch(/className=\{L\.table\}>\s*<table className="w-full min-w-\[\d+px\]/)
+        const tables = [...src.matchAll(/^\s*table: '([^']*)'/gm)].map(m => m[1])
+        expect(tables, file).toHaveLength(2)
+        for (const t of tables) expect(t, file).toContain('overflow-x-auto')
+      } else {
+        expect(src, file).toMatch(/overflow-x-auto[^"]*">\s*<table className="w-full min-w-\[\d+px\]/)
+      }
     }
   })
 
