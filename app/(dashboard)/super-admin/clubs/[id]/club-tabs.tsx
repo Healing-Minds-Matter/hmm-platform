@@ -1,6 +1,6 @@
 'use client'
 
-// Club page "Gatekeepers" / "Events" tabs (portal redesign, Dec 2026): the tab
+// Club page (and champion page) "Gatekeepers" / "Events" tabs (portal redesign, Dec 2026): the tab
 // list, the search box and the event type filter. Every choice lives in the
 // URL (tab, gkQ, evQ, evType, page: the params this page has always used), so
 // the server page filters; pending-nav dims the table while it updates.
@@ -8,12 +8,13 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { ListDropdown, type DropdownOption } from '@/components/hmm/list-dropdown'
 import { PendingArea, PendingNavProvider, usePendingNav } from '@/components/hmm/pending-nav'
-import { clubPageHref, type ClubPageParams, type ClubTab } from '@/lib/club-page'
+import { listPageHref, type ClubPageParams, type ClubTab } from '@/lib/club-page'
 
 const CAL = <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></>
 
 export function ClubTabs(props: {
-  clubId: string
+  /** The page the tabs sit on (club page or champion page). */
+  basePath: string
   params: ClubPageParams
   rosterCount: number
   eventCount: number
@@ -27,7 +28,7 @@ export function ClubTabs(props: {
   )
 }
 
-function TabsInner({ clubId, params, rosterCount, eventCount, typeOptions, children }: Parameters<typeof ClubTabs>[0]) {
+function TabsInner({ basePath, params, rosterCount, eventCount, typeOptions, children }: Parameters<typeof ClubTabs>[0]) {
   const { navigate } = usePendingNav()
   const tabs: { id: ClubTab; label: string; count: number }[] = [
     { id: 'roster', label: 'Gatekeepers', count: rosterCount },
@@ -46,7 +47,7 @@ function TabsInner({ clubId, params, rosterCount, eventCount, typeOptions, child
   useEffect(() => () => clearTimeout(timer.current), [])
 
   // Switching tab starts that tab fresh, as before the redesign.
-  const goTab = (tab: ClubTab) => tab !== params.tab && navigate(clubPageHref(clubId, params, { tab, gkQ: '', evQ: '', evType: '' }))
+  const goTab = (tab: ClubTab) => tab !== params.tab && navigate(listPageHref(basePath, params, { tab, gkQ: '', evQ: '', evType: '' }))
 
   function onKey(e: KeyboardEvent<HTMLButtonElement>, i: number) {
     let next = -1
@@ -63,7 +64,7 @@ function TabsInner({ clubId, params, rosterCount, eventCount, typeOptions, child
   function onSearch(value: string) {
     clearTimeout(timer.current)
     const change = params.tab === 'roster' ? { gkQ: value.trim() } : { evQ: value.trim() }
-    timer.current = setTimeout(() => navigate(clubPageHref(clubId, params, change), { replace: true }), 300)
+    timer.current = setTimeout(() => navigate(listPageHref(basePath, params, change), { replace: true }), 300)
   }
 
   return (
@@ -115,7 +116,7 @@ function TabsInner({ clubId, params, rosterCount, eventCount, typeOptions, child
             highlight={!!params.evType}
             value={params.evType}
             options={typeOptions}
-            onChange={v => navigate(clubPageHref(clubId, params, { evType: v }))}
+            onChange={v => navigate(listPageHref(basePath, params, { evType: v }))}
             className="max-sm:flex-1"
           />
         )}
