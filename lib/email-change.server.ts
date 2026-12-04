@@ -99,27 +99,66 @@ export async function confirmAccountEmailChange(token: string): Promise<ConfirmE
     .maybeSingle()
   if (!req || req.confirmed_at || req.cancelled_at || new Date(req.expires_at).getTime() <= Date.now()) return 'invalid'
 
-  // Claim it first so the link can only ever be used once. The database checks
-  // again that the requester may still make this change (Review Finding 2: a
-  // Champion's request stops working once the Gatekeeper has signed in).
+  // 1. Every check first. Nothing is marked used yet, so a failed check leaves
+  // the link working (Release Readiness M2). Review Finding 2: the requester
+  // must still be allowed. Release Readiness row G: only a Super Admin may
+  // change someone's email; the database refuses anyone else when the link is
+  // claimed below (42501 → not_allowed).
+  if (!req.requested_by) return 'not_allowed'
+  const { data: allowed, error: allowedError } = await admin.rpc('can_manage_account_sign_in', { p_actor: req.requested_by, p_target: req.user_id })
+  if (allowedError) {
+    console.error('[confirmAccountEmailChange] permission check failed:', allowedError.code ?? 'unknown')
+    return 'error'
+  }
+  if (allowed !== true) return 'not_allowed'
+  if (await emailTaken(admin, req.new_email, req.user_id)) return 'taken'
+
+  const { data: profile } = await admin.from('profiles').select('email').eq('id', req.user_id).maybeSingle()
+  const { data: authUser } = await admin.auth.admin.getUserById(req.user_id)
+  const previousEmail = authUser?.user?.email ?? profile?.email ?? null
+
+  // 2. Claim the link so it can only ever be used once (two clicks at the same
+  // moment can't both get through). The database checks permission again.
   const { data: claimed, error: claimError } = await admin
     .from('email_change_requests')
     .update({ confirmed_at: new Date().toISOString() })
     .eq('id', req.id).is('confirmed_at', null).is('cancelled_at', null)
     .select('id')
   if (claimError?.code === '42501') return 'not_allowed'
+  if (claimError) {
+    console.error('[confirmAccountEmailChange] claim failed:', claimError.code ?? 'unknown')
+    return 'error'
+  }
   if (!claimed?.length) return 'invalid'
 
-  if (await emailTaken(admin, req.new_email, req.user_id)) return 'taken'
+  // If a write below fails, hand the link back so it can be used again.
+  const releaseLink = async () => {
+    const { error } = await admin.from('email_change_requests').update({ confirmed_at: null }).eq('id', req.id)
+    if (error) console.error('[confirmAccountEmailChange] could not release the link:', error.code ?? 'unknown')
+  }
 
-  const { data: profile } = await admin.from('profiles').select('email').eq('id', req.user_id).maybeSingle()
+  // 3. The sign-in email and the profile email change together, or not at all.
   const { error: authError } = await admin.auth.admin.updateUserById(req.user_id, { email: req.new_email, email_confirm: true })
   if (authError) {
     console.error('[confirmAccountEmailChange] auth update failed:', authError.code ?? authError.status ?? 'unknown')
+    await releaseLink()
     return authError.message.toLowerCase().includes('already') ? 'taken' : 'error'
   }
   const { error: profileError } = await admin.from('profiles').update({ email: req.new_email }).eq('id', req.user_id)
-  if (profileError) console.error('[confirmAccountEmailChange] profile update failed:', profileError.code ?? 'unknown')
+  if (profileError) {
+    console.error('[confirmAccountEmailChange] profile update failed:', profileError.code ?? 'unknown')
+    // Put the sign-in email back so it matches the profile again.
+    const { error: undoError } = previousEmail
+      ? await admin.auth.admin.updateUserById(req.user_id, { email: previousEmail, email_confirm: true })
+      : { error: { code: 'no_previous_email' } as { code?: string } }
+    if (undoError) {
+      // Can't put it back: keep the link used (the sign-in email did change) and flag it loudly.
+      console.error('[confirmAccountEmailChange] SIGN-IN AND PROFILE EMAIL DIFFER, fix by hand. user:', req.user_id, 'undo:', undoError.code ?? 'unknown')
+      return 'error'
+    }
+    await releaseLink()
+    return 'error'
+  }
 
   // Review Finding 2: a new sign-in email ends every existing session, and
   // set-password links sent to the old address stop working.

@@ -5,6 +5,7 @@ import 'server-only'
 
 import { createClient } from '@/lib/supabase/server'
 import { CURRENT_CERT_COLUMNS, byHolder, type CurrentCert } from '@/lib/cert-summary'
+import { fetchAllRows, inBatches } from '@/lib/fetch-all-rows'
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>
 
@@ -13,13 +14,35 @@ export type CertSummary = {
   types: { id: string; name: string; code: string; status: string }[]   // types that appear, plus all active ones, by name
 }
 
-export async function loadCertSummary(supabase: ServerClient): Promise<CertSummary> {
-  const [{ data: rows }, { data: types }] = await Promise.all([
-    supabase.from('certificate_statuses').select(CURRENT_CERT_COLUMNS).eq('is_current', true).is('removed_at', null),
+// Every current certificate, read in batches so none are cut off past 1,000
+// rows (HMM-442). With `holderIds`, only those people's certificates (e.g. the
+// 10 on a list page).
+export async function loadCertificates(supabase: ServerClient, holderIds?: string[]): Promise<CurrentCert[]> {
+  const read = (ids?: string[]) => fetchAllRows<CurrentCert>((from, to) => {
+    let q = supabase.from('certificate_statuses').select(CURRENT_CERT_COLUMNS).eq('is_current', true).is('removed_at', null)
+    if (ids) q = q.in('holder_id', ids)
+    return q.order('id').range(from, to) as unknown as PromiseLike<{ data: CurrentCert[] | null; error: { message: string } | null }>
+  })
+  if (!holderIds) return read()
+  if (!holderIds.length) return []
+  return (await Promise.all(inBatches(holderIds).map(read))).flat()
+}
+
+export async function loadCertSummary(supabase: ServerClient, holderIds?: string[]): Promise<CertSummary> {
+  const [certs, { data: types }] = await Promise.all([
+    loadCertificates(supabase, holderIds),
     supabase.from('certification_type_statuses').select('id, name, code, status').order('name'),
   ])
-  const certs = (rows as CurrentCert[] | null) ?? []
   const held = new Set(certs.map(c => c.type_id))
+  if (holderIds) {
+    // Only some people's certificates were read, so ask the database whether
+    // anyone else still holds each retired type (there are only a few).
+    const unseenRetired = (types ?? []).filter(t => t.status === 'retired' && !held.has(t.id))
+    const counts = await Promise.all(unseenRetired.map(t =>
+      supabase.from('certificate_statuses').select('id', { count: 'exact', head: true })
+        .eq('is_current', true).is('removed_at', null).eq('type_id', t.id)))
+    unseenRetired.forEach((t, i) => { if (counts[i].count) held.add(t.id) })
+  }
   return {
     byHolder: byHolder(certs),
     types: (types ?? []).filter(t => t.status !== 'retired' || held.has(t.id)).map(({ id, name, code, status }) => ({ id, name, code, status })),

@@ -4,9 +4,10 @@ import { createFakeDb, fakeClient, type FakeDb } from '@/lib/testing/fake-supaba
 // Review Finding 2: a Champion could take over a Gatekeeper account by
 // changing its email to their own and then pressing "Resend invite", which
 // set and emailed a new password. Now:
-//   * a Champion may change a Gatekeeper's email only while that account has
-//     never been signed into (correcting a typo in a pending invite); after
-//     that only a Super Admin can, through the verified email-change flow;
+//   * only a Super Admin can change a Gatekeeper's email, through the verified
+//     email-change flow. Release Readiness row G (HMM-451): this holds before
+//     the Gatekeeper's first sign-in too, so a Champion can't point a new
+//     account (and its set-password link) at an address they control;
 //   * "Resend invite" works only for accounts that have never been signed
 //     into, sends a set-password link to the account's own email, and never
 //     creates, returns or emails a password.
@@ -51,6 +52,7 @@ vi.mock('next/navigation', () => ({ redirect: vi.fn(() => { throw new Error('NEX
 
 import { resendGatekeeperInviteAction, updateGatekeeperAction } from '@/actions/gatekeepers'
 import { writeAuditLog } from '@/lib/audit'
+import { CHAMPION_EMAIL_LOCKED } from '@/lib/account-sign-in'
 import { sendGatekeeperWelcomeEmail } from '@/lib/send-email'
 
 const form = (f: Record<string, string>) => { const d = new FormData(); for (const [k, v] of Object.entries(f)) d.set(k, v); return d }
@@ -88,11 +90,28 @@ describe('changing a Gatekeeper’s email', () => {
     expect(h.emailRequests).toEqual([])
     expect(h.db.writes.filter(w => w.table === 'profiles')).toEqual([])
   })
-  it('Champion, own club, Gatekeeper has never signed in → typo correction goes to the new address to confirm', async () => {
+  it('Champion, own club, Gatekeeper has never signed in → refused too (row G), nothing saved', async () => {
     h.me = CH_A
-    const r = await updateGatekeeperAction(null, edit(GK_NEW, 'fixed@example.com'))
-    expect(r).toMatchObject({ success: true, emailPending: 'fixed@example.com' })
-    expect(h.emailRequests).toEqual([expect.objectContaining({ userId: GK_NEW, newEmail: 'fixed@example.com', requestedBy: CH_A })])
+    const r = await updateGatekeeperAction(null, edit(GK_NEW, 'champion.own@example.com'))
+    expect(Object.keys(r?.fieldErrors ?? {})).toEqual(['email'])
+    expect(r?.fieldErrors?.email).toBe(CHAMPION_EMAIL_LOCKED)
+    expect(r?.success).toBeFalsy()
+    expect(h.emailRequests).toEqual([])
+    expect(h.db.writes.filter(w => w.table === 'profiles')).toEqual([])
+  })
+  it('Champion, own club, same email in another case → not an email change, other details saved', async () => {
+    h.me = CH_A
+    const r = await updateGatekeeperAction(null, edit(GK_NEW, `${GK_NEW.toUpperCase()}@EXAMPLE.COM`))
+    expect(r).toMatchObject({ success: true })
+    expect(r?.emailPending).toBeUndefined()
+    expect(h.emailRequests).toEqual([])
+  })
+  it.each([['never signed in', GK_NEW], ['has signed in', GK_USED]])('Champion, own club, Gatekeeper %s, email unchanged → name and phone edit works as before', async (_label, gk) => {
+    h.me = CH_A
+    const r = await updateGatekeeperAction(null, edit(gk, `${gk}@example.com`))
+    expect(r).toMatchObject({ success: true })
+    expect(h.emailRequests).toEqual([])
+    expect(h.db.writes.filter(w => w.table === 'profiles')).toHaveLength(1)
   })
   it('Champion, other club → refused', async () => {
     h.me = CH_B
@@ -104,12 +123,18 @@ describe('changing a Gatekeeper’s email', () => {
     expect(await updateGatekeeperAction(null, edit(GK_USED, 'new@example.com'))).toMatchObject({ success: true, emailPending: 'new@example.com' })
     expect(h.emailRequests).toEqual([expect.objectContaining({ userId: GK_USED, requestedBy: SA })])
   })
-  it('if the sign-in check can’t be made, a Champion is refused (fails closed)', async () => {
+  it('Super Admin, Gatekeeper has never signed in → verified email change started', async () => {
+    h.me = SA
+    expect(await updateGatekeeperAction(null, edit(GK_NEW, 'fixed@example.com'))).toMatchObject({ success: true, emailPending: 'fixed@example.com' })
+    expect(h.emailRequests).toEqual([expect.objectContaining({ userId: GK_NEW, newEmail: 'fixed@example.com', requestedBy: SA })])
+  })
+  it('the Champion refusal doesn’t depend on the sign-in check (works even if it is down)', async () => {
     h.me = CH_A
     const { hasSignedIn } = await import('@/lib/account-setup.server')
-    vi.mocked(hasSignedIn).mockRejectedValueOnce(new Error('db down'))
+    vi.mocked(hasSignedIn).mockClear()
     const r = await updateGatekeeperAction(null, edit(GK_NEW, 'fixed@example.com'))
-    expect(r?.success).toBeFalsy()
+    expect(r?.fieldErrors?.email).toBe(CHAMPION_EMAIL_LOCKED)
+    expect(hasSignedIn).not.toHaveBeenCalled()
     expect(h.emailRequests).toEqual([])
   })
 })

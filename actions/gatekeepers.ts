@@ -487,13 +487,11 @@ export async function updateGatekeeperAction(
   }
 
   const emailChanged = email !== current.email.toLowerCase()
-  // Review Finding 2: once the Gatekeeper has signed in, only a Super Admin
-  // may change their sign-in email (a Champion may only fix a typo before
-  // first sign-in). If the check can't be made, a Champion is refused.
-  if (emailChanged && caller.role !== 'super_admin') {
-    const signedIn = await hasSignedIn(gatekeeperId).catch(() => true)
-    if (signedIn) return invalid('email', CHAMPION_EMAIL_LOCKED)
-  }
+  // Review Finding 2 / Release Readiness row G: only a Super Admin may change
+  // a Gatekeeper's sign-in email, signed in or not. Otherwise a Champion could
+  // point a new Gatekeeper's account (and its set-password link) at an
+  // address they control. The database refuses it too.
+  if (emailChanged && caller.role !== 'super_admin') return invalid('email', CHAMPION_EMAIL_LOCKED)
   if (emailChanged && !(await isEmailAvailable(email, gatekeeperId))) {
     return invalid('email', 'That email is already used by another account.')
   }

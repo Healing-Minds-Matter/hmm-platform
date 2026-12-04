@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({
   mails: [] as { kind: string; to: string; url?: string }[],
   signedIn: false,
   calls: [] as string[],
+  allowed: true,
 }))
 
 vi.mock('server-only', () => ({}))
@@ -39,9 +40,13 @@ beforeEach(() => {
   h.mails = []
   h.signedIn = false
   h.calls = []
+  h.allowed = true
   h.db = createFakeDb({
     profiles: [{ id: 'gk', email: 'old@example.com' }, { id: 'other', email: 'taken@example.com' }],
     email_change_requests: [],
+    'auth.users': [{ id: 'gk', email: 'old@example.com' }],
+  }, {
+    can_manage_account_sign_in: () => ({ data: h.allowed, error: null }),
   })
 })
 
@@ -134,5 +139,61 @@ describe('confirmAccountEmailChange — Review Finding 2', () => {
     expect(authWrites()).toEqual([])
     expect(h.db.tables.profiles[0].email).toBe('old@example.com')
     expect(h.calls).toEqual([])
+  })
+})
+
+// Release Readiness M2: the link is only used up once every check has passed,
+// and the sign-in email and profile email never end up different.
+describe('confirmAccountEmailChange — a failure does not use up the link', () => {
+  const linkUsed = () => h.db.tables.email_change_requests[0].confirmed_at ?? null
+
+  it('address taken → link still unused, and works once the address is free again', async () => {
+    await request(); const token = tokenFromMail()
+    h.db.tables.profiles.push({ id: 'late', email: 'new@example.com' })
+    expect(await confirmAccountEmailChange(token)).toBe('taken')
+    expect(linkUsed()).toBeNull()
+    h.db.tables.profiles.pop()
+    expect(await confirmAccountEmailChange(token)).toBe('done')
+  })
+
+  it('requester no longer allowed → refused before anything is written', async () => {
+    await request()
+    h.allowed = false
+    expect(await confirmAccountEmailChange(tokenFromMail())).toBe('not_allowed')
+    expect(linkUsed()).toBeNull()
+    expect(authWrites()).toEqual([])
+    expect(h.db.writes.some(w => w.table === 'email_change_requests' && w.op === 'update' && 'confirmed_at' in w.values)).toBe(false)
+  })
+
+  it('sign-in email update fails → link handed back, profile unchanged, retry works', async () => {
+    await request(); const token = tokenFromMail()
+    h.db.writeErrors['auth.users'] = { message: 'boom', code: 'unexpected_failure' }
+    expect(await confirmAccountEmailChange(token)).toBe('error')
+    expect(linkUsed()).toBeNull()
+    expect(h.db.tables.profiles[0].email).toBe('old@example.com')
+    delete h.db.writeErrors['auth.users']
+    expect(await confirmAccountEmailChange(token)).toBe('done')
+    expect(h.db.tables.profiles[0].email).toBe('new@example.com')
+  })
+
+  it('profile update fails → sign-in email put back to the old one, link handed back, retry works', async () => {
+    await request(); const token = tokenFromMail()
+    h.db.writeErrors.profiles = { message: 'boom', code: 'XX000' }
+    expect(await confirmAccountEmailChange(token)).toBe('error')
+    expect(authWrites().map(w => w.values.email)).toEqual(['new@example.com', 'old@example.com'])
+    expect(h.db.tables.profiles[0].email).toBe('old@example.com')
+    expect(linkUsed()).toBeNull()
+    expect(h.calls).toEqual([])
+    delete h.db.writeErrors.profiles
+    expect(await confirmAccountEmailChange(token)).toBe('done')
+    expect(authWrites().at(-1)!.values.email).toBe('new@example.com')
+    expect(h.db.tables.profiles[0].email).toBe('new@example.com')
+  })
+
+  it('a used link stays used after success', async () => {
+    await request(); const token = tokenFromMail()
+    expect(await confirmAccountEmailChange(token)).toBe('done')
+    expect(linkUsed()).not.toBeNull()
+    expect(await confirmAccountEmailChange(token)).toBe('invalid')
   })
 })

@@ -16,6 +16,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { loadCertSummary } from '@/lib/cert-summary.server'
 import { byHolder, certificationFigures, certifiedFigures, certifiedThisMonth, CURRENT_CERT_COLUMNS, type CurrentCert } from '@/lib/cert-summary'
 import { todayDateString } from '@/lib/org-date'
+import { fetchAllRows, inBatches } from '@/lib/fetch-all-rows'
 import { ScrollTable } from '@/components/scroll-table'
 
 export type CertFiguresScope = { kind: 'all' } | { kind: 'club'; clubId: string }
@@ -32,19 +33,22 @@ export async function loadCertificationFigures(scope: CertFiguresScope) {
     const { data: me } = user ? await supabase.from('profiles').select('role, club_id').eq('id', user.id).single() : { data: null }
     if (!me || (me.role !== 'super_admin' && me.club_id !== scope.clubId)) return null
     const admin = createAdminClient()
-    const { data } = await admin.from('profiles').select('id').in('role', ['champion', 'gatekeeper']).eq('club_id', scope.clubId).eq('is_active', true)
-    people = (data ?? []).map(p => p.id)
-    const { data: certRows } = people.length
-      ? await admin.from('certificate_statuses').select(CURRENT_CERT_COLUMNS).eq('is_current', true).is('removed_at', null).in('holder_id', people)
-      : { data: [] }
-    clubCerts = byHolder((certRows as CurrentCert[] | null) ?? [])
+    // Read in batches so nobody past 1,000 is left out (HMM-442).
+    people = (await fetchAllRows<{ id: string }>((from, to) =>
+      admin.from('profiles').select('id').in('role', ['champion', 'gatekeeper']).eq('club_id', scope.clubId).eq('is_active', true)
+        .order('id').range(from, to))).map(p => p.id)
+    const certRows = await Promise.all(inBatches(people).map(ids => fetchAllRows<CurrentCert>((from, to) =>
+      admin.from('certificate_statuses').select(CURRENT_CERT_COLUMNS).eq('is_current', true).is('removed_at', null).in('holder_id', ids)
+        .order('id').range(from, to) as unknown as PromiseLike<{ data: CurrentCert[] | null; error: { message: string } | null }>)))
+    clubCerts = byHolder(certRows.flat())
   } else {
     const { data: clubs } = await supabase.from('clubs').select('id').eq('is_active', true)
     const clubIds = (clubs ?? []).map(c => c.id)
-    const { data } = clubIds.length
-      ? await supabase.from('profiles').select('id').in('role', ['champion', 'gatekeeper']).eq('is_active', true).in('club_id', clubIds)
-      : { data: [] }
-    people = (data ?? []).map(p => p.id)
+    people = clubIds.length
+      ? (await fetchAllRows<{ id: string }>((from, to) =>
+        supabase.from('profiles').select('id').in('role', ['champion', 'gatekeeper']).eq('is_active', true).in('club_id', clubIds)
+          .order('id').range(from, to))).map(p => p.id)
+      : []
   }
   const loaded = await loadCertSummary(supabase)
   const summary = clubCerts ? { ...loaded, byHolder: clubCerts } : loaded
