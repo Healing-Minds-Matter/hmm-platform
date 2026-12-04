@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { EVENT_CLUBS_EMBED, eventClubsLabel, isEventForClub } from '@/lib/event-clubs'
 import { DEFAULT_EVENTS_FILTER, EVENTS_SHOWN, EVENT_WINDOW_DAYS, type EventsFilter } from '@/lib/dashboard-events'
+import { countOf } from '@/lib/fetch-all-rows'
 
 export type BarItem = { club_id: string; club_name: string; count: number }
 export type UpcomingEvent = { id: string; title: string; club_name: string; starts_at: string; type: string; type_description?: string | null }
@@ -80,21 +81,32 @@ export async function getDashboardData(): Promise<DashboardData> {
   let eventsQuery = supabase.from('events').select(`id, title, starts_at, type, type_description, ${EVENT_CLUBS_EMBED}`).gt('starts_at', now.toISOString()).eq('is_cancelled', false).order('starts_at', { ascending: true })
   if (eventsUntil) eventsQuery = eventsQuery.lte('starts_at', eventsUntil)
 
+  // Gatekeepers per club, counted by the database: loading the rows would stop
+  // at 1,000 (HMM-442).
+  const gatekeepers = (clubId: string) =>
+    supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'gatekeeper').eq('club_id', clubId)
   const [
+    perClub,
     { count: champCount },
-    { data: newGk },
     { count: lastMonthGkCount },
     { data: events },
   ] = await Promise.all([
+    // Only "new this month" is needed: the per-club active/inactive charts were
+    // removed in the redesign.
+    Promise.all(clubIds.map(async clubId => ({
+      clubId,
+      newThisMonth: countOf(await gatekeepers(clubId).gte('created_at', thisMonthStart)),
+    }))),
     supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'champion').eq('is_active', true).in('club_id', clubIds),
-    supabase.from('profiles').select('club_id').eq('role', 'gatekeeper').in('club_id', clubIds).gte('created_at', thisMonthStart),
     supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'gatekeeper').in('club_id', clubIds).gte('created_at', lastMonthStart).lt('created_at', thisMonthStart),
     eventsQuery,
   ])
 
   const newGkByClub: Record<string, number> = {}
-  for (const gk of newGk ?? []) {
-    if (gk.club_id) newGkByClub[gk.club_id] = (newGkByClub[gk.club_id] ?? 0) + 1
+  let newGkTotal = 0
+  for (const c of perClub) {
+    newGkByClub[c.clubId] = c.newThisMonth
+    newGkTotal += c.newThisMonth
   }
 
   // Events for an active club, or open to all clubs.
@@ -107,7 +119,7 @@ export async function getDashboardData(): Promise<DashboardData> {
       .map(c => ({ club_id: c.id, club_name: c.name, count: newGkByClub[c.id] ?? 0 }))
       .sort((a, b) => b.count - a.count),
 
-    onboardingMomChangePct: momChange((newGk ?? []).length, lastMonthGkCount ?? 0),
+    onboardingMomChangePct: momChange(newGkTotal, lastMonthGkCount ?? 0),
 
     upcomingEvents: {
       total: eventList.length,
@@ -135,16 +147,18 @@ export async function getOnboardingProgress(filter: OnboardingFilter): Promise<O
   const now = new Date()
   const { currentStart, currentEnd, prevStart, prevEnd } = getPeriodBounds(filter, now)
 
-  let currentQuery = supabase
-    .from('profiles')
-    .select('club_id')
-    .eq('role', 'gatekeeper')
-    .in('club_id', clubIds)
-    .gte('created_at', currentStart.toISOString())
-  if (currentEnd) currentQuery = currentQuery.lt('created_at', currentEnd.toISOString())
-
-  const [{ data: newGk }, { count: prevCount }] = await Promise.all([
-    currentQuery,
+  // Counted per club by the database: loading the rows would stop at 1,000 (HMM-442).
+  const [perClub, { count: prevCount }] = await Promise.all([
+    Promise.all(clubIds.map(async clubId => {
+      let query = supabase
+        .from('profiles')
+        .select('id', { count: 'exact', head: true })
+        .eq('role', 'gatekeeper')
+        .eq('club_id', clubId)
+        .gte('created_at', currentStart.toISOString())
+      if (currentEnd) query = query.lt('created_at', currentEnd.toISOString())
+      return { clubId, count: countOf(await query) }
+    })),
     supabase
       .from('profiles')
       .select('id', { count: 'exact', head: true })
@@ -155,15 +169,17 @@ export async function getOnboardingProgress(filter: OnboardingFilter): Promise<O
   ])
 
   const countByClub: Record<string, number> = {}
-  for (const gk of newGk ?? []) {
-    if (gk.club_id) countByClub[gk.club_id] = (countByClub[gk.club_id] ?? 0) + 1
+  let currentTotal = 0
+  for (const c of perClub) {
+    countByClub[c.clubId] = c.count
+    currentTotal += c.count
   }
 
   return {
     items: activeClubs
       .map(c => ({ club_id: c.id, club_name: c.name, count: countByClub[c.id] ?? 0 }))
       .sort((a, b) => b.count - a.count),
-    momChangePct: momChange((newGk ?? []).length, prevCount ?? 0),
+    momChangePct: momChange(currentTotal, prevCount ?? 0),
   }
 }
 

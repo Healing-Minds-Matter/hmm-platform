@@ -9,7 +9,7 @@
 import { createRequire } from 'module'
 import fs from 'fs'
 import crypto from 'crypto'
-import { retireClubs, retireUsers } from './_rls-helpers.mjs'
+import { retireClubs, retireUsers, verifyAuthenticator } from './_rls-helpers.mjs'
 const require = createRequire(`${process.cwd()}/package.json`)
 const { createClient } = require('@supabase/supabase-js')
 const env = Object.fromEntries(fs.readFileSync(`${process.cwd()}/.env.local`, 'utf8').split(/\r?\n/).filter(l => /^[A-Z_]+=/.test(l)).map(l => { const i = l.indexOf('='); return [l.slice(0, i), l.slice(i + 1).trim()] }))
@@ -43,6 +43,7 @@ async function mkUser(tag, role, clubId) {
   const client = createClient(URL_, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, { auth: { persistSession: false } })
   const { error: sErr } = await client.auth.signInWithPassword({ email, password })
   if (sErr) throw sErr
+  if (role === 'super_admin') await verifyAuthenticator(client)   // Super Admins need an authenticator code (aal2)
   return { id: data.user.id, db: client }
 }
 

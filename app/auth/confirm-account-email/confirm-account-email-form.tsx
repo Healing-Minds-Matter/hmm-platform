@@ -31,7 +31,7 @@ export function ConfirmAccountEmailForm({ token }: { token: string | null }) {
     return <Result ok={false} title="This change can’t be made" body="This account has been signed into since the change was requested, so only a Super Admin can change its sign-in email now. Your sign-in email has not been changed." />
   }
   if (state?.status === 'error') {
-    return <Result ok={false} title="Something went wrong" body="The email couldn't be changed. Please ask your administrator to send a new link." />
+    return <Result ok={false} title="Something went wrong" body="The email couldn't be changed, and nothing was changed. This link still works, so please try again in a few minutes. If it keeps happening, ask your administrator to send a new link." />
   }
   if (!token || state?.status === 'invalid') {
     return <Result ok={false} title="Link invalid or expired" body="This link is invalid, has expired, has been replaced by a newer one, or has already been used. Your sign-in email has not been changed by it." />

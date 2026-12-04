@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import { ScrollTable } from '@/components/scroll-table'
 import { PendingLink } from '@/components/hmm/pending-nav'
 import { createClient } from '@/lib/supabase/server'
+import { fetchAllRows } from '@/lib/fetch-all-rows'
 import { loadCertSummary } from '@/lib/cert-summary.server'
 import type { CurrentCert } from '@/lib/cert-summary'
 import { clubPlace, pageNumbers } from '@/lib/club-list'
@@ -88,9 +89,12 @@ export default async function ClubDetailPage({
 
   if (!club) notFound()
 
-  const [{ data: champions }, { data: gatekeepers }, { data: events }, certs] = await Promise.all([
+  const [{ data: champions }, gatekeepers, { data: events }, certs] = await Promise.all([
     supabase.from('profiles').select('id, full_name, email, is_active').eq('club_id', id).eq('role', 'champion').order('full_name'),
-    supabase.from('profiles').select('id, full_name, email, is_active').eq('club_id', id).eq('role', 'gatekeeper').order('full_name'),
+    // Read in batches so nobody past 1,000 is left out (HMM-442).
+    fetchAllRows<{ id: string; full_name: string; email: string; is_active: boolean }>((from, to) => supabase
+      .from('profiles').select('id, full_name, email, is_active').eq('club_id', id).eq('role', 'gatekeeper')
+      .order('full_name').order('id').range(from, to)),
     supabase
       .from('events')
       .select(`id, title, type, type_description, starts_at, ends_at, venue, max_participants, is_cancelled, ${EVENT_CLUBS_EMBED}`)
@@ -100,7 +104,7 @@ export default async function ClubDetailPage({
   ])
 
   const championList = champions ?? []
-  const gatekeeperList = gatekeepers ?? []
+  const gatekeeperList = gatekeepers
   // Events linked to this club, plus events open to all clubs.
   const eventList = (events ?? []).filter(e => isEventForClub(e, id))
   const f = clubFigures({ champions: championList, gatekeepers: gatekeeperList, byHolder: certs.byHolder, events: eventList })

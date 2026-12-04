@@ -8,7 +8,8 @@
 //
 // LOCAL SUPABASE ONLY: refuses to run unless .env.local points at 127.0.0.1 or
 // localhost (there is only one hosted project and it is live).
-// Needs migration 20261113000000.
+// Needs migrations 20261113000000 and 20261204000000 (Release Readiness row G:
+// only a Super Admin can change a Gatekeeper's email, even before first sign-in).
 import './_local-only.mjs'
 
 const { admin, newAnonClient, rlsSuite } = await import('./_rls-helpers.mjs')
@@ -43,10 +44,21 @@ await run(async () => {
   }
 
   check('server: Champion starts email change for a Gatekeeper who has signed in → refused', !!(await request(gkUsed.id, chA.id)).error)
-  check('server: Champion, own club, Gatekeeper never signed in → allowed', !(await request(gkNew, chA.id)).error)
+  check('server: Champion, own club, Gatekeeper never signed in → refused (row G)', !!(await request(gkNew, chA.id)).error)
+  check('server: Super Admin, Gatekeeper never signed in → allowed', !(await request(gkNew, sa.id)).error)
   check('server: Champion of another club → refused', !!(await request(gkNew, chB.id)).error)
   check('server: Super Admin, Gatekeeper has signed in → allowed', !(await request(gkUsed.id, sa.id)).error)
   check('server: deactivated Super Admin → refused', !!(await request(gkUsed.id, saOff.id)).error)
+
+  // Row G: a request that names a Champion as requester can't be confirmed
+  // (e.g. one started before the rule changed).
+  const pending = await request(gkNew, sa.id)
+  await admin.from('email_change_requests').update({ requested_by: chA.id }).eq('id', pending.data.id)
+  const { error: confirmErr } = await admin.from('email_change_requests').update({ confirmed_at: new Date().toISOString() }).eq('id', pending.data.id)
+  check('server: confirming a Champion’s email change → refused (row G)', confirmErr?.code === '42501')
+  const { data: champOk } = await admin.rpc('can_change_account_email', { p_actor: chA.id, p_target: gkNew })
+  const { data: saOk } = await admin.rpc('can_change_account_email', { p_actor: sa.id, p_target: gkNew })
+  check('can_change_account_email: Champion false, Super Admin true', champOk === false && saOk === true)
 
   const invite = (user, by) => admin.from('account_setup_invites').insert({
     user_id: user, token_hash: `rf2-inv-${Date.now()}-${Math.random()}`, requested_by: by, expires_at: new Date(Date.now() + 72 * 3600_000).toISOString(),
@@ -62,6 +74,8 @@ await run(async () => {
     check(`${label}: can’t create an email change request`, !!insErr)
     const { error: rpc1 } = await client.rpc('account_has_signed_in', { p_user_id: gkNew })
     check(`${label}: can’t call account_has_signed_in()`, !!rpc1)
+    const { error: rpc3 } = await client.rpc('can_change_account_email', { p_actor: chA.id, p_target: gkNew })
+    check(`${label}: can’t call can_change_account_email()`, !!rpc3)
     const { error: rpc2 } = await client.rpc('revoke_user_sessions', { p_user_id: gkUsed.id })
     check(`${label}: can’t call revoke_user_sessions()`, !!rpc2)
   }

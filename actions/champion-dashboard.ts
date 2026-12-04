@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { EVENT_CLUBS_EMBED, isEventForClub, type WithEventClubs } from '@/lib/event-clubs'
+import { countOf, fetchAllRows } from '@/lib/fetch-all-rows'
 
 export type EventSummary = {
   id: string
@@ -74,14 +75,18 @@ export async function getChampionDashboardData(): Promise<ChampionDashboardData>
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString()
   const twoWeeksOut = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000).toISOString()
   const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString()
-  const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1).toISOString()
+  // The last 6 calendar months, oldest first.
+  const trendMonths = Array.from({ length: 6 }, (_, k) => {
+    const i = 5 - k
+    return { start: new Date(now.getFullYear(), now.getMonth() - i, 1), end: new Date(now.getFullYear(), now.getMonth() - i + 1, 1) }
+  })
 
   const [
     { count: activeGatekeepers },
     { count: inactiveGatekeepers },
     { count: newThisMonth },
-    { data: trendRows },
-    { data: gatekeeperRows },
+    trendCounts,
+    gatekeeperRows,
     { data: upcomingRows },
     { data: completedRows },
   ] = await Promise.all([
@@ -91,11 +96,19 @@ export async function getChampionDashboardData(): Promise<ChampionDashboardData>
       .eq('club_id', club.id).eq('role', 'gatekeeper').eq('is_active', false),
     supabase.from('profiles').select('id', { count: 'exact', head: true })
       .eq('club_id', club.id).eq('role', 'gatekeeper').gte('created_at', monthStart),
-    supabase.from('profiles').select('created_at')
-      .eq('club_id', club.id).eq('role', 'gatekeeper').gte('created_at', sixMonthsAgo),
-    supabase.from('profiles').select('id, full_name, email, created_at')
-      .eq('club_id', club.id).eq('role', 'gatekeeper').eq('is_active', true)
-      .order('created_at', { ascending: false }),
+    // New Gatekeepers in each of the last 6 months, counted by the database:
+    // loading the rows would stop at 1,000 (HMM-442).
+    Promise.all(trendMonths.map(m =>
+      supabase.from('profiles').select('id', { count: 'exact', head: true })
+        .eq('club_id', club.id).eq('role', 'gatekeeper')
+        .gte('created_at', m.start.toISOString()).lt('created_at', m.end.toISOString())
+        .then(countOf))),
+    // Every active Gatekeeper, read in batches so nobody past 1,000 is left out.
+    fetchAllRows<NotLoggedInGatekeeper>((from, to) =>
+      supabase.from('profiles').select('id, full_name, email, created_at')
+        .eq('club_id', club.id).eq('role', 'gatekeeper').eq('is_active', true)
+        .order('created_at', { ascending: false }).order('id')
+        .range(from, to)),
     supabase.from('events').select(`id, title, type, type_description, starts_at, ends_at, venue, description, max_participants, ${EVENT_CLUBS_EMBED}`)
       .eq('is_cancelled', false)
       .gte('starts_at', now.toISOString()).lte('starts_at', twoWeeksOut)
@@ -110,23 +123,17 @@ export async function getChampionDashboardData(): Promise<ChampionDashboardData>
   const forClub = (rows: (EventSummary & WithEventClubs)[] | null): EventSummary[] =>
     (rows ?? []).filter(e => isEventForClub(e, club.id)).map(({ event_clubs: _clubs, is_all_clubs: _all, ...e }) => e)
 
-  const monthBuckets: MonthlyCount[] = []
-  for (let i = 5; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
-    const label = d.toLocaleDateString('en-US', { month: 'short' })
-    const count = (trendRows ?? []).filter(r => {
-      const rd = new Date(r.created_at)
-      return rd.getFullYear() === d.getFullYear() && rd.getMonth() === d.getMonth()
-    }).length
-    monthBuckets.push({ month: label, count })
-  }
+  const monthBuckets: MonthlyCount[] = trendMonths.map((m, i) => ({
+    month: m.start.toLocaleDateString('en-US', { month: 'short' }),
+    count: trendCounts[i],
+  }))
 
   // "Added but not yet logged in" (Champion dashboard requirement) — real,
   // not fabricated: Supabase Auth natively tracks last_sign_in_at on every
   // invited user, so this reads true never-logged-in status even though no
   // Gatekeeper mobile app exists yet to log in from.
   let notYetLoggedIn: NotLoggedInGatekeeper[] = []
-  if (gatekeeperRows && gatekeeperRows.length > 0) {
+  if (gatekeeperRows.length > 0) {
     const admin = createAdminClient()
     const results = await Promise.all(
       gatekeeperRows.map(async g => {

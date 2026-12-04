@@ -448,8 +448,11 @@ export function DashboardClientLayout({
 
       {/* ── Main area ── */}
       <div className="relative z-10 flex min-w-0 flex-1 flex-col overflow-hidden">
-        {/* Top bar */}
-        <header className="hmm-chrome hmm-glass relative z-20 flex flex-shrink-0 items-center gap-3 border-b border-hmm-glass-line px-4 py-3 font-[family-name:var(--font-inter)] text-hmm-ink sm:px-7">
+        {/* Top bar. `z-30` (HMM-445): the glass blur gives the bar its own layer, so
+            it needs a z-index above the page below (sticky table column, filters) or
+            those paint over the bell list and account menu. 30 keeps it under the
+            slide-out menu (z-40/50) and pop-ups (z-50). */}
+        <header className="hmm-chrome hmm-glass relative z-30 flex flex-shrink-0 items-center gap-3 border-b border-hmm-glass-line px-4 py-3 font-[family-name:var(--font-inter)] text-hmm-ink sm:px-7">
           {/* Phones/tablets: opens the slide-out menu (Fix Q1). */}
           <button
             ref={menuButtonRef}

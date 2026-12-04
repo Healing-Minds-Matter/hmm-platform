@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { ScrollTable } from '@/components/scroll-table'
 import { createClient } from '@/lib/supabase/server'
+import { fetchAllRows } from '@/lib/fetch-all-rows'
 import { ChampionFilters } from './champion-filters'
 import { ExportChampionsButton, type ExportRow } from './export-champions-button'
 import { CertChips } from '@/components/certifications/cert-chips'
@@ -89,14 +90,17 @@ export default async function ChampionsPage({
   const championList = champions ?? []
   const clubIds = [...new Set(championList.map(c => c.club_id).filter((id): id is string => !!id))]
 
-  const { data: gkRows } = clubIds.length
-    ? await supabase
+  // Read in batches so nobody past 1,000 is left out of the counts (HMM-442).
+  const gkRows = clubIds.length
+    ? await fetchAllRows<{ club_id: string | null }>((from, to) => supabase
         .from('profiles')
         .select('club_id')
         .eq('role', 'gatekeeper')
         .eq('is_active', true)
         .in('club_id', clubIds)
-    : { data: [] }
+        .order('id')
+        .range(from, to))
+    : []
 
   const gatekeeperCountByClub: Record<string, number> = {}
   for (const row of gkRows ?? []) {

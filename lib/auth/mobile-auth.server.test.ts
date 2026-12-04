@@ -324,6 +324,25 @@ describe('POST /api/mobile/forgot-password', () => {
     expect(isAllowedResetRedirect('http://hmm.example.org/mobile/reset-password')).toBe(false)
   })
 
+  it('Expo Go links (exp://, exps://) are accepted outside production only', () => {
+    const site = 'https://hmm.example.org'
+    for (const env of [undefined, 'preview', 'development']) {
+      expect(isAllowedResetRedirect('exp://192.168.1.5:8081/--/reset-password', site, env)).toBe(true)
+      expect(isAllowedResetRedirect('exps://u.expo.dev/--/reset-password', site, env)).toBe(true)
+    }
+    expect(isAllowedResetRedirect('exp://192.168.1.5:8081/--/reset-password', site, 'production')).toBe(false)
+    expect(isAllowedResetRedirect('exps://u.expo.dev/--/reset-password', site, 'production')).toBe(false)
+    // The real app and the site's own page still work in production.
+    expect(isAllowedResetRedirect('hmm://reset-password', site, 'production')).toBe(true)
+    expect(isAllowedResetRedirect(`${site}/mobile/reset-password`, site, 'production')).toBe(true)
+  })
+
+  it('on the live site, a forgot-password request with an Expo Go link → 400', async () => {
+    vi.stubEnv('VERCEL_ENV', 'production')
+    expect((await forgot(GK, 'exp://192.168.1.5:8081/--/reset-password')).status).toBe(400)
+    expect((await forgot(GK, 'hmm://reset-password')).status).toBe(200)
+  })
+
   it('a bad email or challenge → 400', async () => {
     expect((await forgot('not-an-email')).body).toEqual({ error: 'Enter a valid email address.' })
     expect((await call(mobileForgotPassword, { email: GK, code_challenge: 'short', redirect_to: 'hmm://x' })).status).toBe(400)
