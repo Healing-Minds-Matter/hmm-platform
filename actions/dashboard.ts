@@ -1,6 +1,6 @@
 'use server'
 
-import { createClient } from '@/lib/supabase/server'
+import { requireRole } from '@/lib/auth/guards.server'
 import { EVENT_CLUBS_EMBED, eventClubsLabel, isEventForClub } from '@/lib/event-clubs'
 import { countOf } from '@/lib/fetch-all-rows'
 
@@ -27,6 +27,13 @@ const EMPTY: DashboardData = {
   onboardingMomChangePct: null,
   gatekeeperStatusPerClub: [],
   upcomingEvents: { total: 0, events: [] },
+}
+
+// Release step 20: these figures cover every club, so only an active Super
+// Admin may ask for them (shared guard). RLS still limits what each read sees.
+async function superAdminClient() {
+  const guard = await requireRole(['super_admin'])
+  return guard.ok ? guard.caller.supabase : null
 }
 
 // Period boundaries for an onboarding filter, plus the immediately-preceding
@@ -63,7 +70,8 @@ function momChange(current: number, previous: number): number | null {
 }
 
 export async function getDashboardData(): Promise<DashboardData> {
-  const supabase = await createClient()
+  const supabase = await superAdminClient()
+  if (!supabase) return EMPTY
 
   const { data: clubs } = await supabase
     .from('clubs')
@@ -157,7 +165,8 @@ export async function getDashboardData(): Promise<DashboardData> {
 export type OnboardingProgressResult = { items: BarItem[]; momChangePct: number | null }
 
 export async function getOnboardingProgress(filter: OnboardingFilter): Promise<OnboardingProgressResult> {
-  const supabase = await createClient()
+  const supabase = await superAdminClient()
+  if (!supabase) return { items: [], momChangePct: null }
   const { data: clubs } = await supabase.from('clubs').select('id, name').eq('is_active', true)
   const activeClubs = clubs ?? []
   if (!activeClubs.length) return { items: [], momChangePct: null }
@@ -203,7 +212,8 @@ export async function getOnboardingProgress(filter: OnboardingFilter): Promise<O
 }
 
 export async function getUpcomingEvents(filter: EventsFilter): Promise<EventsData> {
-  const supabase = await createClient()
+  const supabase = await superAdminClient()
+  if (!supabase) return { total: 0, events: [] }
   const { data: clubs } = await supabase.from('clubs').select('id, name').eq('is_active', true)
   const activeClubs = clubs ?? []
   if (!activeClubs.length) return { total: 0, events: [] }
