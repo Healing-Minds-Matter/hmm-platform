@@ -81,13 +81,20 @@ await run(async () => {
 
   // ── Realtime: the same rules for live updates ──
   const events = []
+  // Realtime sends a system message once it is listening for database
+  // changes. A brand-new local Realtime (CI) can take several seconds to get
+  // there, so wait for it before inserting.
+  let listening
+  const ready = new Promise(resolve => { listening = resolve })
   const channel = gk.db.channel(`zz-f7-${Date.now()}`)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'announcements' }, p => events.push(p.new?.title))
+    .on('system', {}, p => { if (p?.extension === 'postgres_changes' && p?.status === 'ok') listening() })
   const status = await new Promise(resolve => {
     channel.subscribe(s => { if (s === 'SUBSCRIBED' || s === 'CHANNEL_ERROR' || s === 'TIMED_OUT') resolve(s) })
     setTimeout(() => resolve('TIMEOUT'), 15000)
   })
   check('realtime: Gatekeeper subscribed', status === 'SUBSCRIBED', status)
+  await Promise.race([ready, sleep(20000)])
   await sleep(1500)
   await mk('rt draft', { status: 'draft' })
   await mk('rt champions only', { audience: 'champions' })

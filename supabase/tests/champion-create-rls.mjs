@@ -21,7 +21,7 @@ onCleanup(async () => {
 // A fresh auth user with no profile yet: what createInvitedUser() leaves behind.
 async function newAuthUser() {
   const email = `zz-rls-f1-target-${crypto.randomBytes(4).toString('hex')}@example.com`
-  const { data, error } = await admin.auth.admin.createUser({ email, password: 'Zz!' + crypto.randomBytes(12).toString('base64url'), email_confirm: true })
+  const { data, error } = await admin.auth.admin.createUser({ email, password: 'Zz!' + crypto.randomBytes(12).toString('base64url') + '9a', email_confirm: true })
   if (error) throw error
   targets.push(data.user.id)
   return { id: data.user.id, email }
