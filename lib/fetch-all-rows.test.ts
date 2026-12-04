@@ -129,7 +129,8 @@ describe('HMM-442: lists and dashboards no longer load every row in one go', () 
     // The clubs list page loads its rows through lib/club-list.server.ts.
     'lib/club-list.server.ts',
     'app/(dashboard)/super-admin/clubs/[id]/page.tsx',
-    'app/(dashboard)/super-admin/champions/page.tsx',
+    // The Champions list page loads its rows through lib/champion-list.server.ts.
+    'lib/champion-list.server.ts',
   ])('%s reads rows in batches', p => {
     expect(read(p)).toContain('fetchAllRows')
   })
