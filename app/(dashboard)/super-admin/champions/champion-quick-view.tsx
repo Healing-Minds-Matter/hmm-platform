@@ -13,11 +13,11 @@ import {
   createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState,
   type KeyboardEvent, type MouseEvent, type ReactNode,
 } from 'react'
-import { deactivateChampionAction } from '@/actions/champions'
 import { certChipText, listStatusOf, LIST_STATUSES, type ListStatus } from '@/lib/cert-summary'
 import { clubCertifiedPct, withChampionQuickView, type ChampionListRow } from '@/lib/champion-list'
 import { SECONDARY_BTN, STATUS_BTN } from '../clubs/club-status-confirm'
 import { StatusPill } from '../clubs/club-quick-view'
+import { ChampionDeactivateConfirm, SOLE_CHAMPION_WARNING } from './champion-deactivate-confirm'
 
 type QuickView = { open: (championId: string, opener?: HTMLElement | null) => void }
 const Ctx = createContext<QuickView | null>(null)
@@ -280,8 +280,10 @@ function ChampionDrawer({ champion, types, today, onClose }: {
 
 function ChampionDrawerFooter({ champion }: { champion: ChampionListRow }) {
   const [confirm, setConfirm] = useState(false)
+  const [soleWarning, setSoleWarning] = useState(false)
   const deactivateBtn = useRef<HTMLButtonElement>(null)
   const refocus = useRef(false)
+  const href = `/super-admin/champions/${champion.id}`
   // Back from the question: focus Deactivate again so the keyboard stays in the panel.
   useEffect(() => {
     if (!confirm && refocus.current) {
@@ -289,42 +291,15 @@ function ChampionDrawerFooter({ champion }: { champion: ChampionListRow }) {
       deactivateBtn.current?.focus()
     }
   }, [confirm])
-  const [error, setError] = useState<string | null>(null)
-  const [soleWarning, setSoleWarning] = useState(false)
-  const [pending, setPending] = useState(false)
-  const href = `/super-admin/champions/${champion.id}`
 
-  // Asks first, then calls the existing deactivateChampionAction unchanged
-  // (same checks, audit log and delegation ending). Focus starts on Cancel,
-  // so Enter never deactivates by accident.
   if (confirm) {
     return (
-      <div className="flex flex-col gap-3 border-t border-hmm-line px-5 py-4">
-        <div>
-          <p className="m-0 text-[13.5px] font-semibold text-hmm-ink">Deactivate {champion.full_name}?</p>
-          <p className="m-0 mt-1 text-[12.5px] text-hmm-ink-2">They won&apos;t be able to sign in until reactivated. Their club and records are kept.</p>
-          {error && <p role="alert" className="m-0 mt-1.5 text-[12.5px] font-semibold text-hmm-err">{error}</p>}
-        </div>
-        <form
-          className="flex flex-wrap justify-end gap-2"
-          action={async fd => {
-            setPending(true)
-            setError(null)
-            const result = await deactivateChampionAction(null, fd)
-            setPending(false)
-            if (result?.error) setError(result.error)
-            else {
-              setConfirm(false)
-              setSoleWarning(!!result?.soleChampion)
-            }
-          }}
-        >
-          <input type="hidden" name="champion_id" value={champion.id} />
-          <button type="button" autoFocus onClick={() => { refocus.current = true; setConfirm(false); setError(null) }} className={SECONDARY_BTN}>Cancel</button>
-          <button type="submit" disabled={pending} className={`${STATUS_BTN} border border-hmm-err/40 bg-hmm-err-soft text-hmm-err hover:border-hmm-err`}>
-            {pending ? 'Saving…' : 'Yes, deactivate'}
-          </button>
-        </form>
+      <div className="border-t border-hmm-line px-5 py-4">
+        <ChampionDeactivateConfirm
+          champion={champion}
+          onCancel={() => { refocus.current = true; setConfirm(false) }}
+          onDone={sole => { setConfirm(false); setSoleWarning(sole) }}
+        />
       </div>
     )
   }
@@ -333,7 +308,7 @@ function ChampionDrawerFooter({ champion }: { champion: ChampionListRow }) {
     <div className="flex flex-col gap-3 border-t border-hmm-line px-5 py-4">
       {soleWarning && (
         <p role="status" className="m-0 rounded-xl border border-hmm-warn/40 bg-hmm-warn-soft px-3.5 py-2.5 text-[12.5px] font-semibold text-hmm-warn">
-          This champion was the sole active champion in their club. The club now has no active champions.
+          {SOLE_CHAMPION_WARNING}
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">

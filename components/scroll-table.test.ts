@@ -64,7 +64,6 @@ describe('ScrollTable (wide tables on phones)', () => {
 const SUPER_ADMIN_TABLE_FILES = [
   'app/(dashboard)/super-admin/certifications/audit/page.tsx',
   'app/(dashboard)/super-admin/champions/champions-list.tsx',
-  'app/(dashboard)/super-admin/champions/[id]/page.tsx',
   'app/(dashboard)/super-admin/clubs/clubs-list.tsx',
   // The club and champion pages' tables live in one shared file.
   'components/hmm/club-page-parts.tsx',
