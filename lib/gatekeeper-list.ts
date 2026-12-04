@@ -3,8 +3,27 @@
 // rules are tested. Unlike Champions, the page still asks the database for one
 // page of Gatekeepers at a time (HMM-442), so filtering stays in page.tsx.
 
-import { LIST_STATUSES } from '@/lib/cert-summary'
+import { LIST_STATUSES, type CurrentCert } from '@/lib/cert-summary'
 import { PERSON_CERT_STATUS_LABEL, type PersonCertStatus } from '@/app/(dashboard)/super-admin/gatekeepers/gatekeeper-status'
+
+/** One Gatekeeper as the list and its quick-view panel show them. */
+export type GatekeeperListRow = {
+  id: string
+  full_name: string
+  email: string
+  phone: string | null
+  gatekeeper_code: string | null
+  preferred_language: string | null
+  is_active: boolean
+  /** Why an inactive Gatekeeper was deactivated: 'manual' or 'club_deactivated'. */
+  deactivation_reason: string | null
+  status: PersonCertStatus
+  /** Current certificates. */
+  certs: CurrentCert[]
+  club: { name: string; code: string | null; is_active: boolean } | null
+  /** The club's active Champion, if any. */
+  championName: string | null
+}
 
 export type GatekeeperListParams = {
   q: string
@@ -91,4 +110,18 @@ export function gatekeeperFilterChips(
     chips.push({ key: 'cstatus', label, href: gatekeeperListHref(p, { cstatus: '' }) })
   }
   return chips
+}
+
+/** Preferred language names (the codes in lib/validation/gatekeeper.ts). */
+export const LANGUAGE_LABEL: Record<string, string> = { en: 'English', si: 'Sinhala', ta: 'Tamil' }
+export const languageLabel = (code: string | null | undefined): string => (code ? LANGUAGE_LABEL[code] ?? code : 'Not on file')
+
+/** The list's URL with the quick-view panel open on a Gatekeeper (`gatekeeper=<id>`), or closed with null. */
+export function withGatekeeperQuickView(href: string, gatekeeperId: string | null): string {
+  const [path, qs = ''] = href.split('?')
+  const usp = new URLSearchParams(qs)
+  if (gatekeeperId) usp.set('gatekeeper', gatekeeperId)
+  else usp.delete('gatekeeper')
+  const out = usp.toString()
+  return out ? `${path}?${out}` : path
 }

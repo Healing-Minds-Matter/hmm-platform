@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  GATEKEEPER_STATUSES, gatekeeperFilterChips, gatekeeperListHref, hasGatekeeperFilters, parseGatekeeperListParams,
+  GATEKEEPER_STATUSES, gatekeeperFilterChips, gatekeeperListHref, hasGatekeeperFilters, languageLabel, parseGatekeeperListParams,
+  withGatekeeperQuickView,
 } from './gatekeeper-list'
 
 const base = parseGatekeeperListParams({})
@@ -37,5 +38,16 @@ describe('gatekeeperListHref and chips', () => {
     expect(chips.map(c => c.label)).toEqual(['“kas”', 'Certified', 'Alpha', 'Anne Silva', 'Mental Health First Aid', 'Valid'])
     expect(chips.find(c => c.key === 'champion')!.href).toBe('/super-admin/gatekeepers?q=kas&club=c1&status=certified&cert=t1&cstatus=valid')
     expect(hasGatekeeperFilters(p)).toBe(true)
+  })
+})
+
+describe('quick view helpers', () => {
+  it('adds and removes gatekeeper=<id>, keeping the filters', () => {
+    expect(withGatekeeperQuickView('/super-admin/gatekeepers?club=c1&page=2', 'g')).toBe('/super-admin/gatekeepers?club=c1&page=2&gatekeeper=g')
+    expect(withGatekeeperQuickView('/super-admin/gatekeepers?gatekeeper=g&club=c1', null)).toBe('/super-admin/gatekeepers?club=c1')
+    expect(withGatekeeperQuickView('/super-admin/gatekeepers?gatekeeper=g', null)).toBe('/super-admin/gatekeepers')
+  })
+  it('language names', () => {
+    expect(['en', 'si', 'ta', 'xx', null].map(languageLabel)).toEqual(['English', 'Sinhala', 'Tamil', 'xx', 'Not on file'])
   })
 })
