@@ -1,6 +1,6 @@
 'use server'
 
-import { createClient } from '@/lib/supabase/server'
+import { requireRole } from '@/lib/auth/guards.server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { EVENT_CLUBS_EMBED, isEventForClub, type WithEventClubs } from '@/lib/event-clubs'
 import { countOf, fetchAllRows } from '@/lib/fetch-all-rows'
@@ -51,22 +51,17 @@ const EMPTY: ChampionDashboardData = {
 }
 
 export async function getChampionDashboardData(): Promise<ChampionDashboardData> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return EMPTY
-
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('club_id')
-    .eq('id', user.id)
-    .single()
-
-  if (!profile?.club_id) return EMPTY
+  // Release step 20: shared guard first (signed in, active, Champion). This
+  // action reads sign-in dates with the service-role key below, so it must
+  // not run for anyone else. The club comes from the database, never the request.
+  const guard = await requireRole(['champion'])
+  if (!guard.ok || !guard.caller.clubId) return EMPTY
+  const { supabase, clubId } = guard.caller
 
   const { data: club } = await supabase
     .from('clubs')
     .select('id, name')
-    .eq('id', profile.club_id)
+    .eq('id', clubId)
     .single()
 
   if (!club) return EMPTY

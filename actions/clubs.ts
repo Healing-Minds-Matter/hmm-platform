@@ -5,7 +5,7 @@ import { loginPath } from '@/lib/login-redirect.server'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { writeAuditLog } from '@/lib/audit'
-import { requireRole } from '@/lib/auth/guards.server'
+import { requireRole, type Caller } from '@/lib/auth/guards.server'
 import { invalid, type FieldErrors } from '@/lib/form-errors'
 import { readCsvUpload } from '@/lib/csv'
 import { batchLines, bulkIntent, type BulkUploadState } from '@/lib/bulk-upload'
@@ -71,17 +71,19 @@ export async function createClubAction(
   if ('error' in checked) return fail(checked.error, checked.field)
   const fields = checked.club
 
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect(await loginPath())
+  // Release step 20: the shared guard first (signed in, active, Super Admin).
+  // RLS also limits club inserts to Super Admins.
+  const caller = await superAdminOrError('Only Super Admins can add clubs.')
+  if ('error' in caller) return fail(caller.error)
+  const { supabase } = caller
 
   const conflict = findClubConflict(fields, await listExistingClubs(supabase))
   if (conflict) return fail(conflict, clubConflictField(conflict))
 
-  const inserted = await insertClub(supabase, fields, user.id)
+  const inserted = await insertClub(supabase, fields, caller.id)
   if ('error' in inserted) return fail(inserted.error, clubConflictField(inserted.error))
 
-  await logClubCreated(user.id, inserted.id, fields)
+  await logClubCreated(caller.id, inserted.id, fields)
 
   // Without this the list kept its cached render, so the new club only
   // appeared after a manual refresh (every other create action does this).
@@ -165,23 +167,28 @@ export async function updateClubAction(
   if (!name)     return invalid('name', 'Club name is required.')
   if (!location) return invalid('location', 'Location is required.')
 
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect(await loginPath())
+  // Release step 20: the shared guard first (signed in, active, Super Admin).
+  const caller = await superAdminOrError('Only Super Admins can edit clubs.')
+  if ('error' in caller) return { error: caller.error }
 
-  const { error } = await supabase
+  const { data: updated, error } = await caller.supabase
     .from('clubs')
     .update({ name, location, description, contact_email: contactEmail, contact_phone: contactPhone })
     .eq('id', clubId)
+    .select('id')
 
   if (error) {
     if (error.code === '23505') return invalid('name', 'A club with that name already exists.')
     logDbError('updateClubAction', error)
     return dbErrorState(error, { fallback: 'The club could not be saved. Please try again.' })
   }
+  // The database saves nothing (and says nothing) when the club doesn't exist
+  // or the caller may not change it: don't report success or write an audit
+  // entry for a change that didn't happen.
+  if (!updated || updated.length === 0) return { error: 'Club not found.' }
 
   await writeAuditLog({
-    actorId: user.id,
+    actorId: caller.id,
     action: 'club.updated',
     entityType: 'club',
     entityId: clubId,
@@ -232,6 +239,14 @@ export async function reactivateClubFormAction(formData: FormData): Promise<void
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** For actions that return a message: the caller, or the guard's message. */
+async function superAdminOrError(message: string): Promise<Caller | { error: string }> {
+  const guard = await requireRole(['super_admin'], message)
+  if (guard.ok) return guard.caller
+  if (guard.reason === 'unauthenticated') redirect(await loginPath())
+  return { error: guard.message }
+}
 
 async function requireSuperAdminForClubs() {
   const guard = await requireRole(['super_admin'])

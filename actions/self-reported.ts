@@ -10,6 +10,7 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { requireUser } from '@/lib/auth/guards.server'
 import { todayDateString } from '@/lib/org-date'
 import { ATTACHMENT_CONTENT_TYPES, attachmentContentError, checkAttachment, describeCertError } from '@/lib/certificates'
 import { validateSelfRemoval, validateSelfReported } from '@/lib/self-reported'
@@ -39,6 +40,14 @@ function readForm(formData: FormData) {
 }
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>
+
+// Release step 20: the shared guard (signed in, active, not waiting to replace
+// a temporary password) runs before the database is asked. The database still
+// decides permission and scope for the row itself (RLS).
+async function signedInClient(): Promise<ServerClient | { error: string }> {
+  const guard = await requireUser()
+  return guard.ok ? guard.caller.supabase : { error: guard.message }
+}
 
 async function uploadOwn(supabase: ServerClient, userId: string, formData: FormData): Promise<{ path: string | null } | { error: string }> {
   const file = formData.get('attachment') as File | null
@@ -109,7 +118,8 @@ export async function editSelfReportedAction(_prev: CertActionState, formData: F
 
 export async function withdrawSelfReportedAction(_prev: CertActionState, formData: FormData): Promise<CertActionState> {
   const id = str(formData, 'self_id')
-  const supabase = await createClient()
+  const supabase = await signedInClient()
+  if ('error' in supabase) return { error: supabase.error }
   const { data, error } = await supabase.from('self_reported_certificates').update({ state: 'withdrawn' }).eq('id', id).eq('state', 'unverified').select('id')
   if (error) return { error: describeCertError(error) }
   if (!data?.length) return { error: 'Only certifications waiting for review can be withdrawn.' }
@@ -119,7 +129,8 @@ export async function withdrawSelfReportedAction(_prev: CertActionState, formDat
 
 // ── Reviewer: verify, remove (Story 10.10) ───────────────────────────────────
 export async function verifySelfReportedAction(_prev: CertActionState, formData: FormData): Promise<CertActionState> {
-  const supabase = await createClient()
+  const supabase = await signedInClient()
+  if ('error' in supabase) return { error: supabase.error }
   const { error } = await supabase.rpc('review_self_reported', { p_id: str(formData, 'self_id'), p_verify: true, p_category: null, p_reason: null })
   if (error) return { error: describeCertError(error) }
   revalidateAll()
@@ -131,7 +142,8 @@ export async function removeSelfReportedAction(_prev: CertActionState, formData:
   const reason = str(formData, 'reason')
   const invalid = validateSelfRemoval(category, reason)
   if (invalid) return { error: invalid }
-  const supabase = await createClient()
+  const supabase = await signedInClient()
+  if ('error' in supabase) return { error: supabase.error }
   const { error } = await supabase.rpc('review_self_reported', { p_id: str(formData, 'self_id'), p_verify: false, p_category: category, p_reason: reason })
   if (error) return { error: describeCertError(error) }
   revalidateAll()
