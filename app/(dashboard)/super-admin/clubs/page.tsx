@@ -1,8 +1,6 @@
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
-import { fetchAllRows } from '@/lib/fetch-all-rows'
-import { loadCertSummary } from '@/lib/cert-summary.server'
-import { certifiedFigures } from '@/lib/cert-summary'
+import { loadClubFigures, type ClubFigures } from '@/lib/club-figures'
 import { reactivateClubFormAction } from '@/actions/clubs'
 import { ClubFilters } from './club-filters'
 import { ExportClubsButton, type ExportRow } from './export-clubs-button'
@@ -102,9 +100,9 @@ export default async function ClubsPage({
   const clubList = clubs ?? []
   const clubIds = clubList.map(c => c.id)
 
-  // Gatekeeper and people rows are read in batches so nobody past 1,000 is
-  // left out of the counts (HMM-442).
-  const [{ data: champRows }, gkRows, peopleRows] = clubIds.length
+  // The database counts each club's members and certified people in one
+  // grouped query (club_list_figures, HMM-457), so no rows are loaded to count.
+  const [{ data: champRows }, figures] = clubIds.length
     ? await Promise.all([
         supabase
           .from('profiles')
@@ -113,24 +111,9 @@ export default async function ClubsPage({
           .eq('is_active', true)
           .in('club_id', clubIds)
           .order('full_name'),
-        fetchAllRows<{ club_id: string | null }>((from, to) => supabase
-          .from('profiles')
-          .select('club_id')
-          .eq('role', 'gatekeeper')
-          .eq('is_active', true)
-          .in('club_id', clubIds)
-          .order('id')
-          .range(from, to)),
-        fetchAllRows<{ id: string; club_id: string | null }>((from, to) => supabase
-          .from('profiles')
-          .select('id, club_id')
-          .in('role', ['champion', 'gatekeeper'])
-          .eq('is_active', true)
-          .in('club_id', clubIds)
-          .order('id')
-          .range(from, to)),
+        loadClubFigures(supabase, clubIds),
       ])
-    : [{ data: [] }, [], []]
+    : [{ data: [] }, new Map<string, ClubFigures>()]
 
   const championsByClub: Record<string, { id: string; full_name: string }[]> = {}
   for (const row of champRows ?? []) {
@@ -140,20 +123,14 @@ export default async function ClubsPage({
     }
   }
 
-  const gatekeeperCountByClub: Record<string, number> = {}
-  for (const row of gkRows ?? []) {
-    if (row.club_id) gatekeeperCountByClub[row.club_id] = (gatekeeperCountByClub[row.club_id] ?? 0) + 1
-  }
+  const gatekeeperCountByClub: Record<string, number> = Object.fromEntries(
+    [...figures].map(([clubId, f]) => [clubId, f.gatekeepers]),
+  )
 
   // Certification readiness: of each club's active Champions and Gatekeepers, how many hold
   // at least one current certificate, of any type, that is valid or expiring soon.
-  const { byHolder } = await loadCertSummary(supabase)
-  const peopleByClub: Record<string, string[]> = {}
-  for (const row of peopleRows ?? []) {
-    if (row.club_id) (peopleByClub[row.club_id] ??= []).push(row.id)
-  }
   const readinessByClub: Record<string, { certified: number; total: number }> = Object.fromEntries(
-    Object.entries(peopleByClub).map(([clubId, people]) => [clubId, certifiedFigures(byHolder, people)]),
+    [...figures].map(([clubId, f]) => [clubId, { certified: f.certified, total: f.people }]),
   )
 
   const showingFrom = totalClubs === 0 ? 0 : from + 1

@@ -126,9 +126,8 @@ describe('HMM-442: lists and dashboards no longer load every row in one go', () 
   it.each([
     'lib/cert-summary.server.ts',
     'components/certifications/certification-figures-card.tsx',
-    'app/(dashboard)/super-admin/clubs/page.tsx',
     'app/(dashboard)/super-admin/clubs/[id]/page.tsx',
-    'app/(dashboard)/super-admin/champions/page.tsx',
+    // Clubs and Champions now count in the database (HMM-457, club-figures.test.ts).
   ])('%s reads rows in batches', p => {
     expect(read(p)).toContain('fetchAllRows')
   })

@@ -1,12 +1,12 @@
 import Link from 'next/link'
 import { ScrollTable } from '@/components/scroll-table'
 import { createClient } from '@/lib/supabase/server'
-import { fetchAllRows } from '@/lib/fetch-all-rows'
+import { loadClubFigures } from '@/lib/club-figures'
 import { ChampionFilters } from './champion-filters'
 import { ExportChampionsButton, type ExportRow } from './export-champions-button'
 import { CertChips } from '@/components/certifications/cert-chips'
 import { CertListFilters } from '@/components/certifications/cert-list-filters'
-import { loadCertSummary } from '@/lib/cert-summary.server'
+import { loadCertSummary, type CertSummary } from '@/lib/cert-summary.server'
 import { matchesCertFilter } from '@/lib/cert-summary'
 import { todayDateString } from '@/lib/org-date'
 
@@ -41,13 +41,17 @@ export default async function ChampionsPage({
   const requestedPage = Math.max(1, parseInt(pageParam ?? '1', 10) || 1)
   const supabase = await createClient()
 
-  // Certification filters (Story 10.12 Sc01) narrow the list to matching ids before paging.
-  const summary = await loadCertSummary(supabase)
-  const typeMap = new Map(summary.types.map(t => [t.id, t]))
+  // Certification filters (Story 10.12 Sc01) narrow the list to matching ids
+  // before paging. Only Champions' certificates are read for that, never
+  // everyone's (HMM-457).
+  let filterSummary: CertSummary | null = null
   let certIds: string[] | null = null
   if (cert || cstatus) {
-    const { data: all } = await supabase.from('profiles').select('id').eq('role', 'champion')
-    certIds = (all ?? []).map(r => r.id).filter(id => matchesCertFilter(summary.byHolder.get(id) ?? [], cert, cstatus))
+    const { data: all, error } = await supabase.from('profiles').select('id').eq('role', 'champion')
+    if (error) throw new Error(`Could not read Champions: ${error.message}`)
+    const championIds = (all ?? []).map(r => r.id)
+    filterSummary = await loadCertSummary(supabase, championIds)
+    certIds = championIds.filter(id => matchesCertFilter(filterSummary!.byHolder.get(id) ?? [], cert, cstatus))
   }
   const NO_MATCH = '00000000-0000-0000-0000-000000000000'
 
@@ -90,22 +94,16 @@ export default async function ChampionsPage({
   const championList = champions ?? []
   const clubIds = [...new Set(championList.map(c => c.club_id).filter((id): id is string => !!id))]
 
-  // Read in batches so nobody past 1,000 is left out of the counts (HMM-442).
-  const gkRows = clubIds.length
-    ? await fetchAllRows<{ club_id: string | null }>((from, to) => supabase
-        .from('profiles')
-        .select('club_id')
-        .eq('role', 'gatekeeper')
-        .eq('is_active', true)
-        .in('club_id', clubIds)
-        .order('id')
-        .range(from, to))
-    : []
-
-  const gatekeeperCountByClub: Record<string, number> = {}
-  for (const row of gkRows ?? []) {
-    if (row.club_id) gatekeeperCountByClub[row.club_id] = (gatekeeperCountByClub[row.club_id] ?? 0) + 1
-  }
+  // The database counts each club's active Gatekeepers (club_list_figures,
+  // HMM-457), and certificates are read for this page's Champions only.
+  const [figures, summary] = await Promise.all([
+    loadClubFigures(supabase, clubIds),
+    filterSummary ?? loadCertSummary(supabase, championList.map(c => c.id)),
+  ])
+  const typeMap = new Map(summary.types.map(t => [t.id, t]))
+  const gatekeeperCountByClub: Record<string, number> = Object.fromEntries(
+    [...figures].map(([clubId, f]) => [clubId, f.gatekeepers]),
+  )
 
   const { data: clubs } = await supabase
     .from('clubs')
