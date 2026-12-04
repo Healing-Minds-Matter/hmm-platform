@@ -73,7 +73,7 @@ jobs:
       # Builds a fresh local database from supabase/migrations. Services the
       # tests don't use are left out to save time.
       - name: Start local Supabase
-        run: supabase start -x studio,postgres-meta,imgproxy,realtime,edge-runtime,logflare,vector,supavisor
+        run: supabase start -x studio,postgres-meta,imgproxy,edge-runtime,logflare,vector,supavisor
 
       # The test scripts read .env.local. Point it at the local Supabase only
       # (supabase/tests/_local-only.mjs also refuses anything that isn't local).
