@@ -47,7 +47,7 @@ export function GatekeeperToolbar({ params, clubs, champions, types }: {
 
   return (
     <div className="flex flex-wrap items-center gap-2.5 border-b border-hmm-line px-[18px] py-4 max-sm:px-4">
-      <label className="flex h-[38px] min-w-0 flex-[1_1_260px] items-center gap-2 rounded-[10px] border border-hmm-line-strong bg-hmm-glass-strong px-3 text-hmm-muted focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-hmm-focus">
+      <label className="flex h-[38px] min-w-0 flex-[1_1_300px] items-center gap-2 rounded-[10px] border border-hmm-line-strong bg-hmm-glass-strong px-3 text-hmm-muted focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-hmm-focus">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="h-4 w-4 flex-none"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
         <span className="sr-only">Search gatekeepers</span>
         <input
