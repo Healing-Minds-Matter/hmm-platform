@@ -82,7 +82,27 @@ const TONE = {
 } as const
 export type Tone = keyof typeof TONE
 
-export function Badge({ tone, children }: { tone: Tone; children: React.ReactNode }) {
+// 'hmm': the redesigned portal's theme tokens, which follow light/dark mode.
+// Pages not yet redesigned keep 'classic', so they look the same.
+export type CertTheme = 'classic' | 'hmm'
+
+const HMM_TONE: Record<Tone, string> = {
+  ok: 'bg-hmm-ok-soft text-hmm-ok',
+  warn: 'bg-hmm-warn-soft text-hmm-warn',
+  bad: 'bg-hmm-err-soft text-hmm-err',
+  info: 'bg-hmm-navy-soft text-hmm-link',
+  grey: 'bg-hmm-subtle text-hmm-muted',
+}
+
+export function Badge({ tone, children, theme = 'classic' }: { tone: Tone; children: React.ReactNode; theme?: CertTheme }) {
+  if (theme === 'hmm') {
+    return (
+      <span className={`inline-flex items-center gap-[5px] whitespace-nowrap rounded-full px-[9px] py-[3px] text-[11.5px] font-semibold ${HMM_TONE[tone]}`}>
+        <i aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
+        {children}
+      </span>
+    )
+  }
   return (
     <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${TONE[tone].badge}`}>
       <span className={`h-1.5 w-1.5 rounded-full ${TONE[tone].dot}`} />
@@ -91,13 +111,35 @@ export function Badge({ tone, children }: { tone: Tone; children: React.ReactNod
   )
 }
 
+/** Timeline dot colour for a tone. */
+export function toneDot(tone: Tone, theme: CertTheme = 'classic'): string {
+  if (theme === 'classic') return TONE[tone].dot
+  return { ok: 'bg-hmm-ok', warn: 'bg-hmm-warn', bad: 'bg-hmm-err', info: 'bg-hmm-link', grey: 'bg-hmm-muted' }[tone]
+}
+
+/** The small row-action buttons (Edit, Remove, Renew…) on the certificates panels. */
+export function smallButtonClass(tone: 'plain' | 'primary' | 'danger', theme: CertTheme = 'classic'): string {
+  const cls = theme === 'hmm'
+    ? {
+        plain: 'border-hmm-line-strong text-hmm-ink-2 hover:bg-hmm-subtle hover:text-hmm-ink',
+        primary: 'border-hmm-amber bg-hmm-amber text-hmm-on-amber hover:bg-hmm-amber-hover',
+        danger: 'border-hmm-err/40 text-hmm-err hover:bg-hmm-err-soft',
+      }[tone]
+    : {
+        plain: 'border-[#E2E8F0] text-[#475569] hover:bg-[#F1F5F9]',
+        primary: 'border-[#F4AC1E] bg-[#F4AC1E] text-on-amber hover:bg-[#E09B0F]',
+        danger: 'border-[#FCA5A5] text-[#DC2626] hover:bg-[#FEF2F2]',
+      }[tone]
+  return `rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors ${cls}`
+}
+
 export function TypeStatusBadge({ type }: { type: Pick<CertificationTypeRow, 'status' | 'retire_on' | 'returns_on'> }) {
   const b = typeStatusBadge(type)
   return <Badge tone={b.tone}>{b.label}</Badge>
 }
 
-export function Code({ children }: { children: React.ReactNode }) {
-  return <span className="font-mono text-[11px] font-bold text-[#003495]">{children}</span>
+export function Code({ children, theme = 'classic' }: { children: React.ReactNode; theme?: CertTheme }) {
+  return <span className={`font-mono text-[11px] font-bold ${theme === 'hmm' ? 'text-hmm-link' : 'text-[#003495]'}`}>{children}</span>
 }
 
 export function Card({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {

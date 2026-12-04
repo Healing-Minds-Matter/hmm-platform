@@ -59,7 +59,8 @@ describe('amber buttons use navy text', () => {
   })
 
   it('finds the amber buttons to check', () => {
-    expect(amberLines().filter(l => l.text.includes('text-on-amber')).length).toBeGreaterThanOrEqual(50)
+    // 49 since the certificates panels' two copies of the small-button styles became one (cert-ui smallButtonClass).
+    expect(amberLines().filter(l => l.text.includes('text-on-amber')).length).toBeGreaterThanOrEqual(49)
   })
 
   it('no amber element sets white text or a white icon', () => {

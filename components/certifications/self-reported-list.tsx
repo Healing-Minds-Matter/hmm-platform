@@ -9,7 +9,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useSubmitWithoutReset } from '@/hooks/use-submit-without-reset'
 import { ModalOverlay } from '@/components/modal-overlay'
-import { Badge, FormCard, CANCEL_BTN, DANGER_BTN, HINT, INPUT, LABEL, PRIMARY_BTN } from '@/components/certifications/cert-ui'
+import { Badge, FormCard, smallButtonClass, CANCEL_BTN, DANGER_BTN, HINT, INPUT, LABEL, PRIMARY_BTN, type CertTheme } from '@/components/certifications/cert-ui'
 import { formatCertDate } from '@/lib/certification-types'
 import { isoToOrgDateTime } from '@/lib/org-date'
 import { ATTACHMENT_ACCEPT } from '@/lib/certificates'
@@ -25,7 +25,7 @@ type Popup =
 
 export type SelfPerms = { self: boolean; verify: boolean; reviewRemove: boolean }
 
-export function SelfReportedList({ rows, perms, names, today, holderName, holders, onNotice, emptyText }: {
+export function SelfReportedList({ rows, perms, names, today, holderName, holders, onNotice, emptyText, theme = 'classic' }: {
   rows: SelfReportedRow[]
   perms: SelfPerms
   names: Record<string, string>
@@ -35,7 +35,10 @@ export function SelfReportedList({ rows, perms, names, today, holderName, holder
   holders?: Record<string, { name: string; label: string; href: string | null }>
   onNotice?: (message: string) => void
   emptyText: string
+  /** 'hmm' on redesigned pages (follows light/dark mode). Pop-ups keep the classic look for now. */
+  theme?: CertTheme
 }) {
+  const hmm = theme === 'hmm'
   const [popup, setPopup] = useState<Popup | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const canAdd = perms.self
@@ -56,15 +59,15 @@ export function SelfReportedList({ rows, perms, names, today, holderName, holder
         </div>
       )}
       {notice && (
-        <div role="status" className="flex items-center justify-between rounded-lg bg-[#E6FFE7] px-4 py-2.5 text-[13px] font-medium text-[#0D8275]">
+        <div role="status" className={`flex items-center justify-between rounded-lg px-4 py-2.5 text-[13px] font-medium ${hmm ? 'bg-hmm-ok-soft text-hmm-ok' : 'bg-[#E6FFE7] text-[#0D8275]'}`}>
           {notice}
           <button type="button" onClick={() => setNotice(null)} className="text-xs underline">Dismiss</button>
         </div>
       )}
       {sorted.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-[#E2E8F0] px-4 py-6 text-center text-sm text-[#64748B]">{emptyText}</p>
+        <p className={`rounded-xl border border-dashed px-4 py-6 text-center text-sm ${hmm ? 'border-hmm-line-strong text-hmm-muted' : 'border-[#E2E8F0] text-[#64748B]'}`}>{emptyText}</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-[#F1F5F9] rounded-xl border border-[#E2E8F0]">
+        <ul className={`flex flex-col divide-y rounded-xl border ${hmm ? 'divide-hmm-line border-hmm-line' : 'divide-[#F1F5F9] border-[#E2E8F0]'}`}>
           {sorted.map(r => {
             const p = perms
             const holder = holders?.[r.holder_id]
@@ -74,35 +77,35 @@ export function SelfReportedList({ rows, perms, names, today, holderName, holder
               <li key={r.id} className={`flex flex-wrap items-start justify-between gap-3 px-4 py-3 ${faded ? 'opacity-70' : ''}`}>
                 <div className="min-w-0">
                   {holder && (
-                    <div className="mb-1 text-xs font-semibold text-[#022C51]">
+                    <div className={`mb-1 text-xs font-semibold ${hmm ? 'text-hmm-navy' : 'text-[#022C51]'}`}>
                       {holder.href ? <Link href={holder.href} className="hover:underline">{holder.label}</Link> : holder.label}
                     </div>
                   )}
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[13px] font-semibold text-[#0F172A]">{r.name}</span>
-                    <Badge tone={b.tone}>{b.label}</Badge>
+                    <span className={`text-[13px] font-semibold ${hmm ? 'text-hmm-ink' : 'text-[#0F172A]'}`}>{r.name}</span>
+                    <Badge theme={theme} tone={b.tone}>{b.label}</Badge>
                   </div>
-                  <p className="mt-0.5 text-xs text-[#475569]">
+                  <p className={`mt-0.5 text-xs ${hmm ? 'text-hmm-ink-2' : 'text-[#475569]'}`}>
                     {r.organisation} · Achieved {formatCertDate(r.achieved_on)} · {selfExpiryLabel(r.expires_on, today)}
                   </p>
                   {r.state === 'verified' && r.reviewed_at && (
-                    <p className="mt-0.5 text-xs text-[#0D8275]">Verified by {r.reviewed_by ? names[r.reviewed_by] ?? 'a reviewer' : 'a reviewer'} on {formatCertDate(orgDay(r.reviewed_at))}</p>
+                    <p className={`mt-0.5 text-xs ${hmm ? 'text-hmm-ok' : 'text-[#0D8275]'}`}>Verified by {r.reviewed_by ? names[r.reviewed_by] ?? 'a reviewer' : 'a reviewer'} on {formatCertDate(orgDay(r.reviewed_at))}</p>
                   )}
                   {r.state === 'removed' && (
-                    <p className="mt-0.5 text-xs text-[#64748B]">
+                    <p className={`mt-0.5 text-xs ${hmm ? 'text-hmm-muted' : 'text-[#64748B]'}`}>
                       Removed by {r.reviewed_by ? names[r.reviewed_by] ?? 'a reviewer' : 'a reviewer'}{r.reviewed_at ? ` on ${formatCertDate(orgDay(r.reviewed_at))}` : ''}: {r.removed_reason_category}: {r.removed_reason}
                     </p>
                   )}
-                  {r.state === 'withdrawn' && r.withdrawn_at && <p className="mt-0.5 text-xs text-[#64748B]">Withdrawn on {formatCertDate(orgDay(r.withdrawn_at))}. Only you can see this.</p>}
+                  {r.state === 'withdrawn' && r.withdrawn_at && <p className={`mt-0.5 text-xs ${hmm ? 'text-hmm-muted' : 'text-[#64748B]'}`}>Withdrawn on {formatCertDate(orgDay(r.withdrawn_at))}. Only you can see this.</p>}
                 </div>
                 <div className="flex flex-wrap justify-end gap-1.5">
-                  {r.attachment_path && <AttachmentButton certificateId={r.id} />}
+                  {r.attachment_path && <AttachmentButton certificateId={r.id} theme={theme} />}
                   {p.self && r.state === 'unverified' && <>
-                    <Small onClick={() => setPopup({ kind: 'edit', row: r })}>Edit</Small>
-                    <Small onClick={() => setPopup({ kind: 'withdraw', row: r })}>Withdraw</Small>
+                    <Small theme={theme} onClick={() => setPopup({ kind: 'edit', row: r })}>Edit</Small>
+                    <Small theme={theme} onClick={() => setPopup({ kind: 'withdraw', row: r })}>Withdraw</Small>
                   </>}
-                  {p.verify && r.state === 'unverified' && <Small tone="primary" onClick={() => setPopup({ kind: 'verify', row: r })}>Verify</Small>}
-                  {p.reviewRemove && (r.state === 'unverified' || r.state === 'verified') && <Small tone="danger" onClick={() => setPopup({ kind: 'remove', row: r })}>Remove</Small>}
+                  {p.verify && r.state === 'unverified' && <Small theme={theme} tone="primary" onClick={() => setPopup({ kind: 'verify', row: r })}>Verify</Small>}
+                  {p.reviewRemove && (r.state === 'unverified' || r.state === 'verified') && <Small theme={theme} tone="danger" onClick={() => setPopup({ kind: 'remove', row: r })}>Remove</Small>}
                 </div>
               </li>
             )
@@ -129,19 +132,16 @@ export function SelfReportedList({ rows, perms, names, today, holderName, holder
 // A stored moment as its Sri Lanka calendar date.
 const orgDay = (iso: string) => isoToOrgDateTime(iso).date
 
-function Small({ children, onClick, tone = 'plain' }: { children: React.ReactNode; onClick: () => void; tone?: 'plain' | 'primary' | 'danger' }) {
-  const cls = {
-    plain: 'border-[#E2E8F0] text-[#475569] hover:bg-[#F1F5F9]',
-    primary: 'border-[#F4AC1E] bg-[#F4AC1E] text-on-amber hover:bg-[#E09B0F]',
-    danger: 'border-[#FCA5A5] text-[#DC2626] hover:bg-[#FEF2F2]',
-  }[tone]
-  return <button type="button" onClick={onClick} className={`rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors ${cls}`}>{children}</button>
+function Small({ children, onClick, tone = 'plain', theme = 'classic' }: {
+  children: React.ReactNode; onClick: () => void; tone?: 'plain' | 'primary' | 'danger'; theme?: CertTheme
+}) {
+  return <button type="button" onClick={onClick} className={smallButtonClass(tone, theme)}>{children}</button>
 }
 
-function AttachmentButton({ certificateId }: { certificateId: string }) {
+function AttachmentButton({ certificateId, theme }: { certificateId: string; theme: CertTheme }) {
   const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle')
   return (
-    <Small onClick={async () => {
+    <Small theme={theme} onClick={async () => {
       if (state === 'busy') return
       setState('busy')
       const url = await attachmentLinkAction('self', certificateId)

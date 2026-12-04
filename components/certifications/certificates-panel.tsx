@@ -10,7 +10,9 @@ import { useSubmitWithoutReset } from '@/hooks/use-submit-without-reset'
 import { ModalOverlay } from '@/components/modal-overlay'
 import { ScrollTable } from '@/components/scroll-table'
 import { downloadBlob, fetchPdf, printBlob } from '@/components/certifications/pdf-actions'
-import { Badge, Code, FormCard, CANCEL_BTN, DANGER_BTN, HINT, INPUT, LABEL, OPTION, PRIMARY_BTN } from '@/components/certifications/cert-ui'
+import {
+  Badge, Code, FormCard, smallButtonClass, toneDot, CANCEL_BTN, DANGER_BTN, HINT, INPUT, LABEL, OPTION, PRIMARY_BTN, type CertTheme,
+} from '@/components/certifications/cert-ui'
 import { formatCertDate, lastAwardDate, programmeEnded, validityLabel, type CertificationTypeRow } from '@/lib/certification-types'
 import {
   ATTACHMENT_ACCEPT, FORMAT_LABEL, REMOVE_REASONS, STATUS_BADGE, canRenew, describeChanges, expiryFor,
@@ -43,13 +45,51 @@ type Props = {
   designVersions: Record<string, number>   // current design version per type
   today: string
   openRenew?: string
+  /** 'hmm' on redesigned pages (follows light/dark mode). Pop-ups keep the classic look for now. */
+  theme?: CertTheme
 }
+
+// The panel's own colours per theme. Classic is the original look, unchanged.
+const LOOK = {
+  classic: {
+    section: 'flex flex-col gap-6 rounded-2xl bg-white p-6 max-sm:p-4',
+    title: 'text-[16px] font-bold text-[#0F172A]',
+    muted: 'text-[#64748B]',
+    ink: 'text-[#0F172A]',
+    ink2: 'text-[#475569]',
+    faint: 'text-[#94A3B8]',
+    rule: 'border-[#E2E8F0]',
+    row: 'border-[#F1F5F9]',
+    notice: 'bg-[#E6FFE7] text-[#0D8275]',
+    head: 'text-[11px] font-bold uppercase tracking-[0.55px] text-[#64748B]',
+    table: 'overflow-x-auto',
+    add: PRIMARY_BTN,
+  },
+  hmm: {
+    section: 'hmm-card hmm-rise hover:transform-none! flex min-w-0 flex-col gap-6 p-6 max-sm:p-4',
+    title: 'text-[16px] font-bold text-hmm-ink',
+    muted: 'text-hmm-muted',
+    ink: 'text-hmm-ink',
+    ink2: 'text-hmm-ink-2',
+    faint: 'text-hmm-placeholder',
+    rule: 'border-hmm-line',
+    row: 'border-hmm-line',
+    notice: 'bg-hmm-ok-soft text-hmm-ok',
+    head: 'text-[11px] font-semibold uppercase tracking-[0.08em] text-hmm-muted',
+    // Phones/tablets: the pinned first column takes the theme's solid background (as on the club page).
+    table: 'relative overflow-x-auto max-lg:[&_thead_tr>*:first-child]:bg-hmm-surface! max-lg:[&_tbody_tr>*:first-child]:bg-hmm-surface! max-lg:[&_tr>*:first-child]:shadow-[1px_0_0_var(--hmm-line)]!',
+    add: 'inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] bg-hmm-amber px-4 text-[13px] font-semibold text-hmm-on-amber shadow-[0_6px_18px_-8px_rgba(244,172,30,.8)] transition-colors hover:bg-hmm-amber-hover focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus',
+  },
+} as const
+type Look = (typeof LOOK)[CertTheme]
 
 const renewable = (c: CertificateRow, t: CertificationTypeRow | undefined, today: string) =>
   canRenew(c, t?.status, { programmeEnded: !!t && programmeEnded(t, today) })
 
 export function CertificatesPanel(props: Props) {
   const { certs, selfReported, types, journey, names, perms } = props
+  const theme = props.theme ?? 'classic'
+  const L: Look = LOOK[theme]
   const [popup, setPopup] = useState<Popup | null>(() => {
     const c = props.openRenew ? certs.find(x => x.id === props.openRenew) : undefined
     return c && perms.award && renewable(c, types.find(t => t.id === c.type_id), props.today) ? { kind: 'renew', cert: c } : null
@@ -62,46 +102,46 @@ export function CertificatesPanel(props: Props) {
 
   const actionsFor = (c: CertificateRow) => (
     <div className="flex flex-wrap justify-end gap-1.5">
-      {c.pdf_path && <CertificateButton certId={c.id} />}
-      {c.attachment_path && <AttachmentButton certificateId={c.id} />}
+      {c.pdf_path && <CertificateButton certId={c.id} theme={theme} />}
+      {c.attachment_path && <AttachmentButton certificateId={c.id} theme={theme} />}
       {perms.award && renewable(c, typeById.get(c.type_id), props.today) && (
-        <SmallButton tone="primary" onClick={() => setPopup({ kind: 'renew', cert: c })}>Renew</SmallButton>
+        <SmallButton theme={theme} tone="primary" onClick={() => setPopup({ kind: 'renew', cert: c })}>Renew</SmallButton>
       )}
-      {perms.edit && !c.removed_at && <SmallButton onClick={() => setPopup({ kind: 'edit', cert: c })}>Edit</SmallButton>}
-      {perms.remove && !c.removed_at && <SmallButton tone="danger" onClick={() => setPopup({ kind: 'remove', cert: c })}>Remove</SmallButton>}
-      {perms.restore && c.removed_at && <SmallButton onClick={() => setPopup({ kind: 'restore', cert: c })}>Undo removal</SmallButton>}
+      {perms.edit && !c.removed_at && <SmallButton theme={theme} onClick={() => setPopup({ kind: 'edit', cert: c })}>Edit</SmallButton>}
+      {perms.remove && !c.removed_at && <SmallButton theme={theme} tone="danger" onClick={() => setPopup({ kind: 'remove', cert: c })}>Remove</SmallButton>}
+      {perms.restore && c.removed_at && <SmallButton theme={theme} onClick={() => setPopup({ kind: 'restore', cert: c })}>Undo removal</SmallButton>}
     </div>
   )
 
   return (
-    <section className="flex flex-col gap-6 rounded-2xl bg-white p-6 max-sm:p-4">
+    <section className={L.section} style={theme === 'hmm' ? ({ '--d': '220ms' } as React.CSSProperties) : undefined}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-[16px] font-bold text-[#0F172A]">Certifications</h2>
-          <p className="mt-0.5 text-xs text-[#64748B]">
+          <h2 className={L.title}>Certifications</h2>
+          <p className={`mt-0.5 text-xs ${L.muted}`}>
             Current official certificates{perms.self ? ', added by a Super Admin' : ''}. Older and removed ones are in the journey below.
           </p>
         </div>
         {perms.award && (
-          <button type="button" onClick={() => setPopup({ kind: 'add' })} className={PRIMARY_BTN}>+ Add certification</button>
+          <button type="button" onClick={() => setPopup({ kind: 'add' })} className={L.add}>+ Add certification</button>
         )}
       </div>
 
       {notice && (
-        <div role="status" className="flex items-center justify-between rounded-lg bg-[#E6FFE7] px-4 py-2.5 text-[13px] font-medium text-[#0D8275]">
+        <div role="status" className={`flex items-center justify-between rounded-lg px-4 py-2.5 text-[13px] font-medium ${L.notice}`}>
           {notice}
           <button type="button" onClick={() => setNotice(null)} className="text-xs underline">Dismiss</button>
         </div>
       )}
 
       {current.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-[#E2E8F0] px-4 py-6 text-center text-sm text-[#64748B]">No certifications</p>
+        <p className={`rounded-xl border border-dashed px-4 py-6 text-center text-sm ${L.rule} ${L.muted}`}>No certifications</p>
       ) : (
         // Phones/tablets: first column (certification) stays visible (Fix Q3).
-        <ScrollTable label="Certifications" minWidth={720} className="overflow-x-auto">
+        <ScrollTable label="Certifications" minWidth={720} className={L.table}>
           <table className="w-full min-w-[720px] text-left text-[13px]">
             <thead>
-              <tr className="border-b border-[#E2E8F0] text-[11px] font-bold uppercase tracking-[0.55px] text-[#64748B]">
+              <tr className={`border-b ${L.rule} ${L.head}`}>
                 <th className="py-2 pr-4">Certification</th>
                 <th className="py-2 pr-4">Status</th>
                 <th className="py-2 pr-4">Achieved</th>
@@ -116,18 +156,18 @@ export function CertificatesPanel(props: Props) {
                 const t = typeById.get(c.type_id)
                 const s = STATUS_BADGE[c.status]
                 return (
-                  <tr key={c.id} className="border-b border-[#F1F5F9] last:border-0">
+                  <tr key={c.id} className={`border-b ${L.row} last:border-0`}>
                     <td className="py-3 pr-4">
-                      <div className="font-semibold text-[#0F172A]">{t?.name ?? 'Unknown type'}</div>
-                      {t && <Code>{t.code}</Code>}
+                      <div className={`font-semibold ${L.ink}`}>{t?.name ?? 'Unknown type'}</div>
+                      {t && <Code theme={theme}>{t.code}</Code>}
                     </td>
                     <td className="py-3 pr-4">
-                      <Badge tone={s.tone}>{c.status === 'stopped' && c.stopped_on ? `Stopped ${formatCertDate(c.stopped_on)}` : s.label}</Badge>
+                      <Badge theme={theme} tone={s.tone}>{c.status === 'stopped' && c.stopped_on ? `Stopped ${formatCertDate(c.stopped_on)}` : s.label}</Badge>
                     </td>
-                    <td className="py-3 pr-4 text-[#0F172A]">{formatCertDate(c.achieved_on)}</td>
-                    <td className="py-3 pr-4 text-[#0F172A]">{c.expires_on ? formatCertDate(c.expires_on) : 'Lifetime'}</td>
-                    <td className="py-3 pr-4 text-[#475569]">{FORMAT_LABEL[c.format]}</td>
-                    <td className="py-3 pr-4">{c.certificate_number ? <Code>{c.certificate_number}</Code> : <span className="text-[#94A3B8]">—</span>}</td>
+                    <td className={`py-3 pr-4 ${L.ink}`}>{formatCertDate(c.achieved_on)}</td>
+                    <td className={`py-3 pr-4 ${L.ink}`}>{c.expires_on ? formatCertDate(c.expires_on) : 'Lifetime'}</td>
+                    <td className={`py-3 pr-4 ${L.ink2}`}>{FORMAT_LABEL[c.format]}</td>
+                    <td className="py-3 pr-4">{c.certificate_number ? <Code theme={theme}>{c.certificate_number}</Code> : <span className={L.faint}>—</span>}</td>
                     <td className="py-3">{actionsFor(c)}</td>
                   </tr>
                 )
@@ -138,9 +178,9 @@ export function CertificatesPanel(props: Props) {
       )}
 
       <div className="flex flex-col gap-3">
-        <div className="border-b border-[#E2E8F0] pb-2">
-          <h3 className="text-[11px] font-bold uppercase tracking-[0.05em] text-[#64748B]">{perms.self ? 'Added by you' : `Added by ${props.holderName}`}</h3>
-          <p className="mt-0.5 text-xs text-[#64748B]">Certifications from other organisations. These never count as official certificates, even when verified.</p>
+        <div className={`border-b pb-2 ${L.rule}`}>
+          <h3 className={`text-[11px] font-bold uppercase tracking-[0.05em] ${L.muted}`}>{perms.self ? 'Added by you' : `Added by ${props.holderName}`}</h3>
+          <p className={`mt-0.5 text-xs ${L.muted}`}>Certifications from other organisations. These never count as official certificates, even when verified.</p>
         </div>
         <SelfReportedList
           rows={selfReported}
@@ -150,17 +190,18 @@ export function CertificatesPanel(props: Props) {
           holderName={props.holderName}
           onNotice={setNotice}
           emptyText={perms.self ? 'You haven’t added any certifications from other organisations.' : 'None added.'}
+          theme={theme}
         />
       </div>
 
       <div>
-        <h3 className="border-b border-[#E2E8F0] pb-2 text-[11px] font-bold uppercase tracking-[0.05em] text-[#64748B]">Certification journey</h3>
+        <h3 className={`border-b pb-2 text-[11px] font-bold uppercase tracking-[0.05em] ${L.rule} ${L.muted}`}>Certification journey</h3>
         {journey.length === 0 ? (
-          <p className="mt-3 text-sm text-[#64748B]">Nothing yet.</p>
+          <p className={`mt-3 text-sm ${L.muted}`}>Nothing yet.</p>
         ) : (
           <ol className="mt-3 flex flex-col">
             {journey.map(e => (
-              <JourneyItem key={e.key} entry={e} typeById={typeById} names={names} today={props.today} actions={e.kind === 'certificate' ? actionsFor(e.cert) : null} />
+              <JourneyItem key={e.key} entry={e} typeById={typeById} names={names} today={props.today} theme={theme} actions={e.kind === 'certificate' ? actionsFor(e.cert) : null} />
             ))}
           </ol>
         )}
@@ -180,13 +221,15 @@ export function CertificatesPanel(props: Props) {
 }
 
 // ── Journey ──────────────────────────────────────────────────────────────────
-function JourneyItem({ entry, typeById, names, today, actions }: {
+function JourneyItem({ entry, typeById, names, today, theme, actions }: {
   entry: JourneyEntry
   typeById: Map<string, CertificationTypeRow>
   names: Record<string, string>
   today: string
+  theme: CertTheme
   actions: React.ReactNode
 }) {
+  const L: Look = LOOK[theme]
   const typeName = (id: string) => typeById.get(id)?.name ?? 'Unknown type'
   let title: React.ReactNode
   let detail: React.ReactNode = null
@@ -197,7 +240,7 @@ function JourneyItem({ entry, typeById, names, today, actions }: {
       const c = entry.cert
       const s = STATUS_BADGE[c.status]
       tone = s.tone
-      title = <>{typeName(c.type_id)} achieved <Badge tone={s.tone}>{s.label}</Badge>{c.migrated && <Badge tone="grey">Migrated</Badge>}</>
+      title = <>{typeName(c.type_id)} achieved <Badge theme={theme} tone={s.tone}>{s.label}</Badge>{c.migrated && <Badge theme={theme} tone="grey">Migrated</Badge>}</>
       detail = [
         c.expires_on ? `Expires ${formatCertDate(c.expires_on)}` : 'Lifetime',
         FORMAT_LABEL[c.format],
@@ -238,7 +281,7 @@ function JourneyItem({ entry, typeById, names, today, actions }: {
       const sr = entry.self
       const b = SELF_STATE_BADGE[sr.state]
       tone = b.tone
-      title = <>{sr.name} achieved (self-reported) <Badge tone={b.tone}>{b.label}</Badge></>
+      title = <>{sr.name} achieved (self-reported) <Badge theme={theme} tone={b.tone}>{b.label}</Badge></>
       detail = `${sr.organisation} · ${selfExpiryLabel(sr.expires_on, today)}`
       break
     }
@@ -256,16 +299,16 @@ function JourneyItem({ entry, typeById, names, today, actions }: {
       detail = entry.stoppedCerts ? 'Certificates stopped at retirement stay stopped and can be renewed.' : null
       break
   }
-  const dot = { ok: 'bg-[#10B981]', warn: 'bg-[#D97706]', bad: 'bg-[#DC2626]', info: 'bg-[#265BA2]', grey: 'bg-[#94A3B8]' }[tone]
+  const dot = toneDot(tone, theme)
 
   return (
-    <li className="relative flex gap-4 border-l border-[#E2E8F0] pb-5 pl-5 last:pb-0">
+    <li className={`relative flex gap-4 border-l pb-5 pl-5 last:pb-0 ${L.rule}`}>
       <span className={`absolute -left-[5px] top-1.5 h-2.5 w-2.5 rounded-full ${dot}`} />
-      <div className="w-24 flex-shrink-0 pt-0.5 text-xs font-medium text-[#64748B]">{formatCertDate(entry.date)}</div>
+      <div className={`w-24 flex-shrink-0 pt-0.5 text-xs font-medium ${L.muted}`}>{formatCertDate(entry.date)}</div>
       <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2 text-[13px] font-semibold text-[#0F172A]">{title}</div>
-          {detail && <p className="mt-0.5 text-xs text-[#475569]">{detail}</p>}
+          <div className={`flex flex-wrap items-center gap-2 text-[13px] font-semibold ${L.ink}`}>{title}</div>
+          {detail && <p className={`mt-0.5 text-xs ${L.ink2}`}>{detail}</p>}
         </div>
         {actions}
       </div>
@@ -274,23 +317,21 @@ function JourneyItem({ entry, typeById, names, today, actions }: {
 }
 
 // ── Small pieces ─────────────────────────────────────────────────────────────
-function SmallButton({ children, onClick, tone = 'plain' }: { children: React.ReactNode; onClick: () => void; tone?: 'plain' | 'primary' | 'danger' }) {
-  const cls = {
-    plain: 'border-[#E2E8F0] text-[#475569] hover:bg-[#F1F5F9]',
-    primary: 'border-[#F4AC1E] bg-[#F4AC1E] text-on-amber hover:bg-[#E09B0F]',
-    danger: 'border-[#FCA5A5] text-[#DC2626] hover:bg-[#FEF2F2]',
-  }[tone]
+function SmallButton({ children, onClick, tone = 'plain', theme = 'classic' }: {
+  children: React.ReactNode; onClick: () => void; tone?: 'plain' | 'primary' | 'danger'; theme?: CertTheme
+}) {
   return (
-    <button type="button" onClick={onClick} className={`rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors ${cls}`}>
+    <button type="button" onClick={onClick} className={smallButtonClass(tone, theme)}>
       {children}
     </button>
   )
 }
 
-function AttachmentButton({ certificateId }: { certificateId: string }) {
+function AttachmentButton({ certificateId, theme }: { certificateId: string; theme: CertTheme }) {
   const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle')
   return (
     <SmallButton
+      theme={theme}
       onClick={async () => {
         if (state === 'busy') return
         setState('busy')
@@ -356,12 +397,12 @@ function FormatChoice({ value, onChange, designVersion, typeChosen = true }: {
   )
 }
 
-function CertificateButton({ certId }: { certId: string }) {
+function CertificateButton({ certId, theme }: { certId: string; theme: CertTheme }) {
   const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle')
   const [url, setUrl] = useState<string | null>(null)
   return (
     <>
-      <SmallButton onClick={async () => {
+      <SmallButton theme={theme} onClick={async () => {
         if (state === 'busy') return
         setState('busy')
         const link = await certificatePdfLinkAction(certId)

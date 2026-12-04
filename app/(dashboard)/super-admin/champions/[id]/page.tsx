@@ -217,7 +217,7 @@ export default async function ChampionDetailPage({
           </section>
 
           {/* Story 10.12 Sc02: certificates with status, dates, number and actions (View, Renew, Edit, Remove), then the journey. */}
-          <CertificatesSection holderId={id} holderName={champion.full_name} openRenew={raw.renew} />
+          <CertificatesSection holderId={id} holderName={champion.full_name} openRenew={raw.renew} theme="hmm" />
 
           <section className="hmm-card hmm-rise min-w-0 hover:transform-none!" style={{ '--d': '250ms' } as CSSProperties} aria-label="Gatekeepers and events">
             {club ? (
