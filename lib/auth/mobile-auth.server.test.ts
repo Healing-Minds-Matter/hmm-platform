@@ -67,6 +67,13 @@ function issueToken(userId: string, amr: { method: string; timestamp: number }[]
 const byEmail = (email: string) => s.accounts.find(a => a.email === email)
 
 vi.mock('server-only', () => ({}))
+// Release review L5: Forgot password waits a minimum time. Off here (fake
+// timers), except in the timing tests, which switch it on.
+const timing = vi.hoisted(() => ({ real: false }))
+vi.mock('@/lib/auth/even-timing.server', async orig => {
+  const m = await orig<typeof import('@/lib/auth/even-timing.server')>()
+  return { ...m, withMinimumDuration: <T,>(work: () => Promise<T>, ms?: number) => (timing.real ? m.withMinimumDuration(work, ms) : work()) }
+})
 vi.mock('next/headers', () => ({
   headers: async () => ({ get: (name: string) => (name === 'x-real-ip' || name === 'x-forwarded-for' ? s.ip : null) }),
 }))
@@ -144,6 +151,7 @@ vi.mock('@supabase/supabase-js', () => ({
 }))
 
 import { isAllowedResetRedirect, isRecentRecoverySession, mobileForgotPassword, mobilePassword, mobileSignIn } from '@/lib/auth/mobile-auth.server'
+import { FORGOT_PASSWORD_MIN_MS } from '@/lib/auth/even-timing.server'
 
 const GK = 'gk@example.com'
 const RIGHT = 'Kandy-Lake-River-42!'
@@ -190,6 +198,7 @@ beforeEach(() => {
   }))
   vi.useFakeTimers()
   vi.setSystemTime(new Date('2026-11-18T04:00:00Z'))
+  timing.real = false
 })
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.unstubAllGlobals() })
 
@@ -346,6 +355,33 @@ describe('POST /api/mobile/forgot-password', () => {
   it('a bad email or challenge → 400', async () => {
     expect((await forgot('not-an-email')).body).toEqual({ error: 'Enter a valid email address.' })
     expect((await call(mobileForgotPassword, { email: GK, code_challenge: 'short', redirect_to: 'hmm://x' })).status).toBe(400)
+  })
+})
+
+/** The answer, and how long (in fake milliseconds) it took. */
+async function timed<T>(run: () => Promise<T>) {
+  const start = Date.now()
+  let ms = 0
+  const p = run().finally(() => { ms = Date.now() - start })
+  await vi.advanceTimersByTimeAsync(10_000)
+  return { result: await p, ms }
+}
+
+describe('Release review L5: app Forgot password takes the same time for real and unknown emails', () => {
+  it('a real Gatekeeper and an unknown email get the same reply after the same wait', async () => {
+    timing.real = true
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      await new Promise(r => setTimeout(r, 800)) // sending the email is the slow part
+      s.recoverCalls.push({ url: String(url), body: JSON.parse(String(init?.body)) })
+      return new Response('{}', { status: 200 })
+    })
+    const real = await timed(() => forgot(GK))
+    const unknown = await timed(() => forgot('nobody@example.com'))
+    expect(s.recoverCalls).toHaveLength(1) // only the real account gets the email
+    expect(unknown.result).toEqual(real.result)
+    expect(real.result).toEqual({ status: 200, body: { sent: true } })
+    expect(real.ms).toBe(FORGOT_PASSWORD_MIN_MS)
+    expect(unknown.ms).toBe(FORGOT_PASSWORD_MIN_MS)
   })
 })
 

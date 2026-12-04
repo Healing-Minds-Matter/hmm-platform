@@ -2,6 +2,7 @@ import 'server-only'
 import crypto from 'crypto'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { unguessablePassword } from '@/lib/unguessable-password.server'
+import { siteUrl as configuredSiteUrl } from '@/lib/site-url.server'
 import { writeAuditLog } from '@/lib/audit'
 import { sendAccountSetupEmail, sendGatekeeperWelcomeEmail } from '@/lib/send-email'
 import { validatePassword } from '@/lib/password-validation'
@@ -85,6 +86,8 @@ export async function issueAccountSetupInvite(params: {
   requestedBy: string
   siteUrl?: string
 }): Promise<{ ok: true } | { error: string }> {
+  // Checked first, so a missing site address stops before anything changes.
+  const siteUrl = params.siteUrl ?? configuredSiteUrl()
   const admin = createAdminClient()
   const { data: profile } = await admin.from('profiles').select('full_name, role, club_id').eq('id', params.userId).maybeSingle()
   const { data: authUser } = await admin.auth.admin.getUserById(params.userId)
@@ -116,7 +119,6 @@ export async function issueAccountSetupInvite(params: {
     return { error: 'Could not prepare the invite. Please try again.' }
   }
 
-  const siteUrl = params.siteUrl ?? process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'
   const setupUrl = `${siteUrl}${ACCOUNT_SETUP_PATH}?token=${encodeURIComponent(token)}`
   const sent = profile.role === 'gatekeeper'
     ? await sendGatekeeperWelcomeEmail({

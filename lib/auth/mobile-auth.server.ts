@@ -3,6 +3,7 @@ import { createClient as createSupabaseClient, type SupabaseClient } from '@supa
 import { z } from 'zod'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { writeAuditLog } from '@/lib/audit'
+import { withMinimumDuration } from '@/lib/auth/even-timing.server'
 import { hasSignedIn } from '@/lib/account-setup.server'
 import { validatePassword } from '@/lib/password-validation'
 import { isPasswordReused, recordPasswordHash } from '@/lib/password-history.server'
@@ -202,8 +203,14 @@ export async function mobileForgotPassword(request: Request): Promise<Response> 
   if (!isAllowedResetRedirect(redirect_to)) return fail(400, MOBILE_MESSAGES.badRequest)
 
   // From here on the answer is always the same, so it never shows whether
-  // (or as what) an account exists.
-  if (!(await allowResetRequest({ email, ip: await trustedClientIp() }))) return json(200, SENT)
+  // (or as what) an account exists. Release review L5: it also takes the same
+  // time, as the account checks and sending the email take longer.
+  await withMinimumDuration(() => sendMobileResetLinkIfAllowed(email, code_challenge, redirect_to))
+  return json(200, SENT)
+}
+
+async function sendMobileResetLinkIfAllowed(email: string, code_challenge: string, redirect_to: string): Promise<void> {
+  if (!(await allowResetRequest({ email, ip: await trustedClientIp() }))) return
 
   try {
     const { data: matches } = await createAdminClient()
@@ -212,12 +219,12 @@ export async function mobileForgotPassword(request: Request): Promise<Response> 
       .ilike('email', email.replace(/[\\%_]/g, c => `\\${c}`))
       .limit(2)
     const match = matches?.length === 1 ? matches[0] : null
-    if (match?.role !== 'gatekeeper') return json(200, SENT)
+    if (match?.role !== 'gatekeeper') return
     // "Send later": the creator hasn't sent the welcome email yet, so no reset email either.
-    if (!(await welcomeEmailSent(match.id))) return json(200, SENT)
+    if (!(await welcomeEmailSent(match.id))) return
   } catch {
     console.error('[mobile forgot-password] account lookup failed')
-    return json(200, SENT)
+    return
   }
 
   // Supabase's own reset request, with the phone's PKCE challenge.
@@ -233,7 +240,6 @@ export async function mobileForgotPassword(request: Request): Promise<Response> 
   } catch {
     console.error('[mobile forgot-password] reset email not sent (Supabase unreachable)')
   }
-  return json(200, SENT)
 }
 
 // ---------------------------------------------------------------------------

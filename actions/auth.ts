@@ -21,6 +21,8 @@ import { isPasswordReused, recordPasswordHash } from '@/lib/password-history.ser
 import { writeAuditLog } from '@/lib/audit'
 import { PWNED_PASSWORD_MESSAGE, isPwnedPassword } from '@/lib/pwned-password.server'
 import { invalid, type FieldErrors } from '@/lib/form-errors'
+import { siteUrl as configuredSiteUrl } from '@/lib/site-url.server'
+import { withMinimumDuration } from '@/lib/auth/even-timing.server'
 import { fetchAccountStatus, isAllowedIn } from '@/lib/auth/account-status'
 import { z } from 'zod'
 import {
@@ -155,6 +157,8 @@ export async function forgotPasswordAction(
       : { sent: false, error: 'Enter a valid email address.' }
   }
   const email = parsedEmail.data
+  // Release review L2: a missing site address stops here, the same for every email.
+  const siteUrl = configuredSiteUrl()
 
   // Each portal's Forgot Password page only serves its own accounts: the
   // Super Admin page only emails Super Admins, the Champion page only
@@ -172,13 +176,19 @@ export async function forgotPasswordAction(
     maxAge: RESET_GRANT_MAX_AGE_SECONDS,
   })
 
-  // Review Finding 10: at most 3 requests per account (and a per-IP limit)
-  // an hour. Over the limit, nothing is sent, but the answer is the same.
-  if (!(await allowResetRequest({ email, ip: await trustedClientIp() }))) return { sent: true }
-
   // Scenario 02: the response is identical whether the email is unregistered,
   // belongs to a different portal's role, or really gets a link — so this
-  // page never reveals whether (or as what) an account exists.
+  // page never reveals whether (or as what) an account exists. Release review
+  // L5: it also takes the same time, as sending the email takes longer.
+  await withMinimumDuration(() => sendResetLinkIfAllowed(email, portal, siteUrl))
+  return { sent: true }
+}
+
+async function sendResetLinkIfAllowed(email: string, portal: Portal, siteUrl: string): Promise<void> {
+  // Review Finding 10: at most 3 requests per account (and a per-IP limit)
+  // an hour. Over the limit, nothing is sent, but the answer is the same.
+  if (!(await allowResetRequest({ email, ip: await trustedClientIp() }))) return
+
   const admin = createAdminClient()
   const { data: matches } = await admin
     .from('profiles')
@@ -187,10 +197,9 @@ export async function forgotPasswordAction(
     .limit(2)
 
   const role = matches?.length === 1 ? matches[0].role : null
-  if (portalForRole(role) !== portal) return { sent: true }
+  if (portalForRole(role) !== portal) return
 
   const supabase = await createClient()
-  const siteUrl  = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'
 
   // redirectTo must stay exactly as registered in Supabase's Redirect URLs
   // allow-list — adding a query param here (e.g. &portal=…) made Supabase
@@ -202,8 +211,6 @@ export async function forgotPasswordAction(
   // Still shown as "sent" to the user (see above), but logged so real
   // delivery failures (SMTP errors, rate limits) aren't invisible.
   if (error) console.error('[forgotPasswordAction] reset email not sent', { status: error.status ?? null, code: error.code ?? null })
-
-  return { sent: true }
 }
 
 // Review Finding 13f: the history is read by trusted server code only; if it
@@ -472,7 +479,7 @@ export async function requestEmailChangeAction(
   // ({{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email_change), so it
   // opens our confirmation page rather than confirming on click — email
   // security scanners open links automatically, but don't press buttons.
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'
+  const siteUrl = configuredSiteUrl()
   const { error: updateError } = await supabase.auth.updateUser(
     { email: newEmail },
     { emailRedirectTo: `${siteUrl}/auth/confirm-email-change` }
