@@ -1,9 +1,10 @@
 // Client-safe — no server-only imports.
 
-// Review Finding 2: shown on a Champion's Edit Gatekeeper form (and returned
-// by the server) once the Gatekeeper has signed in.
+// Review Finding 2 / Release Readiness row G: shown on a Champion's Edit
+// Gatekeeper form (and returned by the server). Only a Super Admin can change
+// a Gatekeeper's sign-in email, whether or not they have signed in yet.
 export const CHAMPION_EMAIL_LOCKED =
-  'Only a Super Admin can change this email, because this Gatekeeper has already signed in.'
+  'Only a Super Admin can change a Gatekeeper’s email. Ask a Super Admin if it needs correcting.'
 
 // Review Finding 3: Gatekeepers registered with "send later" (no welcome email yet).
 export const SEND_LATER_DONE =

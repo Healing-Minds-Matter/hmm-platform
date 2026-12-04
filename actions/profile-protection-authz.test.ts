@@ -115,13 +115,14 @@ describe('updateGatekeeperAction', () => {
     expect(Object.keys((await updateGatekeeperAction(null, gkEdit({ club_id: CLUB_OFF })))?.fieldErrors ?? {})).toEqual(['club_id'])
   })
   it('email change: never written directly, sent for confirmation instead', async () => {
-    h.me = CH_A
+    // Only a Super Admin can change a Gatekeeper's email (Release Readiness row G).
+    h.me = SA
     const r = await updateGatekeeperAction(null, gkEdit({ email: 'Takeover@Example.com' }))
     expect(r).toMatchObject({ success: true, emailPending: 'takeover@example.com' })
     expect(profile(GK_A).email).toBe(`${GK_A}@example.com`)
     expect(h.db.writes.some(w => w.table === 'auth.users')).toBe(false)
     expect(h.db.writes.filter(w => w.table === 'profiles').every(w => !('email' in w.values))).toBe(true)
-    expect(h.emailRequests).toEqual([expect.objectContaining({ userId: GK_A, newEmail: 'takeover@example.com', requestedBy: CH_A })])
+    expect(h.emailRequests).toEqual([expect.objectContaining({ userId: GK_A, newEmail: 'takeover@example.com', requestedBy: SA })])
   })
   it('target that is not a Gatekeeper → refused', async () => {
     h.me = SA
