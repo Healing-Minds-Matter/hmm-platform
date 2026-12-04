@@ -60,6 +60,16 @@ jobs:
         with:
           version: latest
 
+      # Locally, [auth.email] enable_signup = false turns off email sign-in
+      # completely, so test users couldn't sign in. In this job only, email
+      # sign-in is turned back on; [auth] enable_signup stays false (no
+      # self sign-up), as on the live project.
+      - name: Allow email sign-in on the local Supabase
+        run: |
+          awk '/^\[/{s=($0=="[auth.email]")} s && /^enable_signup *=/{$0="enable_signup = true"} {print}' supabase/config.toml > /tmp/config.toml
+          mv /tmp/config.toml supabase/config.toml
+          grep -A3 '^\[auth.email\]' supabase/config.toml
+
       # Builds a fresh local database from supabase/migrations. Services the
       # tests don't use are left out to save time.
       - name: Start local Supabase
