@@ -1,0 +1,97 @@
+# Runs the tests on every pull request into develop or main (HMM-461).
+# Not on preview: UI work happens there.
+#
+# Never touches the live Supabase project and uses no secrets: the
+# database-rule tests run against a throwaway local Supabase started inside
+# the job, using its built-in local keys.
+name: Tests
+
+on:
+  pull_request:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Lint, type check, unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      # In GitHub Actions Vitest also reports each failing test by name on the PR.
+      - name: Unit tests
+        run: npm test
+
+  database-rules:
+    name: Database-rule tests (local Supabase)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      # Builds a fresh local database from supabase/migrations. Services the
+      # tests don't use are left out to save time.
+      - name: Start local Supabase
+        run: supabase start -x studio,postgres-meta,imgproxy,realtime,edge-runtime,logflare,vector,supavisor
+
+      # The test scripts read .env.local. Point it at the local Supabase only
+      # (supabase/tests/_local-only.mjs also refuses anything that isn't local).
+      - name: Point the tests at the local Supabase
+        run: |
+          eval "$(supabase status -o env)"
+          case "$API_URL" in http://127.0.0.1:*|http://localhost:*) ;; *) echo "::error::Not a local Supabase: $API_URL"; exit 1 ;; esac
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
+            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+          } > .env.local
+
+      # Runs every script in supabase/tests, then lists each failing check by name.
+      - name: Database-rule tests
+        run: |
+          failed=0
+          for f in supabase/tests/[!_]*.mjs; do
+            echo "::group::$f"
+            node "$f" 2>&1 | tee /tmp/out.txt
+            code=${PIPESTATUS[0]}
+            echo "::endgroup::"
+            if [ "$code" -ne 0 ]; then
+              failed=$((failed + 1))
+              grep -E '^(FAIL|ERROR)' /tmp/out.txt | while IFS= read -r line; do
+                echo "::error file=$f,title=$(basename "$f")::$line"
+              done
+              echo "::error file=$f::$(basename "$f") failed (exit $code)"
+            fi
+          done
+          [ "$failed" -eq 0 ] || { echo "$failed database-rule test file(s) failed"; exit 1; }
