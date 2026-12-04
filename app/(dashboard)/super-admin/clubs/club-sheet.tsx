@@ -25,6 +25,8 @@ export const SI = {
   warn: <><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /><path d="M12 9v4M12 17h.01" /></>,
   download: <path d="M12 4v12M7 11l5 5 5-5M4 20h16" />,
   userPlus: <><circle cx="9" cy="8" r="4" /><path d="M2 21a7 7 0 0 1 14 0M19 8v6M16 11h6" /></>,
+  refresh: <><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16" /><path d="M3 21v-5h5" /></>,
+  key: <><circle cx="8" cy="15" r="4" /><path d="m10.8 12.2 8.7-8.7M18 5l2 2M15 8l2 2" /></>,
   badge: <><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5a3 3 0 0 1 6 0v2" /></>,
 }
 

@@ -24,7 +24,7 @@ export function ChampionPermissionsModal({
   const close = () => router.back()
 
   return (
-    <ModalOverlay onClose={close}>
+    <ModalOverlay onClose={close} variant="sheet" maxWidth={760}>
       <ChampionPermissionsCard champion={champion} rows={rows} error={error} onClose={close} />
     </ModalOverlay>
   )

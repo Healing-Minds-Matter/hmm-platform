@@ -23,6 +23,45 @@ const SOURCE_PILL: Record<PermissionSource, string> = {
   delegated: 'bg-amber-100 text-amber-700',
 }
 
+// 'hmm': the redesign's colours (light/dark), used by the redesigned champion
+// Permissions panel. The Permissions section keeps 'classic' until it's redesigned.
+const HMM_SOURCE_PILL: Record<PermissionSource, string> = {
+  individual: 'bg-hmm-navy-soft text-hmm-link',
+  group: 'bg-hmm-teal-soft text-hmm-teal',
+  role: 'bg-hmm-subtle text-hmm-muted',
+  delegated: 'bg-hmm-amber-tint text-hmm-amber-ink',
+}
+
+const LOOK = {
+  classic: {
+    box: 'overflow-hidden rounded-xl bg-white shadow-[0px_1px_1px_rgba(0,0,0,0.05)]',
+    empty: 'text-[#94A3B8]',
+    scroll: undefined as string | undefined,
+    head: 'border-b border-[#F1F5F9] bg-[#F8FAFC] text-left text-[11px] font-bold uppercase tracking-[0.55px] text-[#64748B]',
+    body: 'divide-y divide-[#F1F5F9]',
+    row: 'hover:bg-slate-50',
+    name: 'text-[#0F172A]',
+    why: 'text-[#475569]',
+    allow: 'bg-green-100 text-green-700',
+    deny: 'bg-red-100 text-red-700',
+    pill: SOURCE_PILL,
+  },
+  hmm: {
+    box: 'overflow-hidden rounded-2xl border border-hmm-line bg-hmm-surface',
+    empty: 'text-hmm-muted',
+    // Phones/tablets: the pinned first column takes the theme's solid background.
+    scroll: 'relative max-lg:[&_thead_tr>*:first-child]:bg-hmm-surface! max-lg:[&_tbody_tr>*:first-child]:bg-hmm-surface! max-lg:[&_tr>*:first-child]:shadow-[1px_0_0_var(--hmm-line)]!',
+    head: 'border-b border-hmm-line text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-hmm-muted',
+    body: 'divide-y divide-hmm-line',
+    row: 'hover:bg-hmm-subtle',
+    name: 'text-hmm-ink',
+    why: 'text-hmm-ink-2',
+    allow: 'bg-hmm-ok-soft text-hmm-ok',
+    deny: 'bg-hmm-err-soft text-hmm-err',
+    pill: HMM_SOURCE_PILL,
+  },
+}
+
 export function roleLabel(role: string) {
   return role === 'champion' ? 'Champion' : role === 'gatekeeper' ? 'Gatekeeper' : role
 }
@@ -43,43 +82,44 @@ function whyText(row: EffectiveRow, roleName: string): string {
   return ''
 }
 
-export function EffectivePermissionsTable({ rows, roleName }: { rows: EffectiveRow[]; roleName: string }) {
+export function EffectivePermissionsTable({ rows, roleName, theme = 'classic' }: { rows: EffectiveRow[]; roleName: string; theme?: 'classic' | 'hmm' }) {
   const sorted = rows.slice().sort((a, b) => a.permission.localeCompare(b.permission))
+  const L = LOOK[theme]
 
   return (
-    <div className="overflow-hidden rounded-xl bg-white shadow-[0px_1px_1px_rgba(0,0,0,0.05)]">
+    <div className={L.box}>
       {sorted.length === 0 ? (
-        <div className="p-12 text-center text-sm text-[#94A3B8]">
+        <div className={`p-12 text-center text-sm ${L.empty}`}>
           No permissions apply to this user yet.
         </div>
       ) : (
-        <ScrollTable label="Effective permissions" minWidth={640}>
+        <ScrollTable label="Effective permissions" minWidth={640} className={L.scroll}>
         <table className="w-full">
           <thead>
-            <tr className="border-b border-[#F1F5F9] bg-[#F8FAFC] text-left text-[11px] font-bold uppercase tracking-[0.55px] text-[#64748B]">
+            <tr className={L.head}>
               <th className="px-6 py-3">Permission</th>
               <th className="px-6 py-3">Effective Result</th>
               <th className="px-6 py-3">Layer</th>
               <th className="px-6 py-3">Why</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#F1F5F9]">
+          <tbody className={L.body}>
             {sorted.map(row => (
-              <tr key={row.permission} className="hover:bg-slate-50">
-                <td className="px-6 py-4 text-[13px] font-semibold text-[#0F172A]">{row.permission}</td>
+              <tr key={row.permission} className={L.row}>
+                <td className={`px-6 py-4 text-[13px] font-semibold ${L.name}`}>{row.permission}</td>
                 <td className="px-6 py-4">
                   <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-[0.44px] ${
-                    row.is_enabled ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+                    row.is_enabled ? L.allow : L.deny
                   }`}>
                     {row.is_enabled ? 'Allow' : 'Deny'}
                   </span>
                 </td>
                 <td className="px-6 py-4">
-                  <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-[0.44px] ${SOURCE_PILL[row.source]}`}>
+                  <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-[0.44px] ${L.pill[row.source]}`}>
                     {SOURCE_LABEL[row.source]}
                   </span>
                 </td>
-                <td className="px-6 py-4 text-[13px] text-[#475569]">{whyText(row, roleName)}</td>
+                <td className={`px-6 py-4 text-[13px] ${L.why}`}>{whyText(row, roleName)}</td>
               </tr>
             ))}
           </tbody>
