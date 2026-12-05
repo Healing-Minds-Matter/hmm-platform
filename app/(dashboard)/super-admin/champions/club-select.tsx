@@ -1,5 +1,6 @@
-// The Assigned Club dropdown on the Add / Edit Champion sheets: active clubs
-// only, styled like the club sheets' District select.
+// The Assigned Club dropdown on the Add / Edit Champion sheets and the Add
+// Gatekeeper sheet: active clubs only, styled like the club sheets' District
+// select.
 
 import Link from 'next/link'
 import { FieldError } from '@/components/field-error'
@@ -7,8 +8,10 @@ import { CONTROL, Icon, LABEL, Required, SI } from '../clubs/club-sheet'
 
 const CHEVRON = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")`
 
-export function ClubSelect({ clubs, defaultValue, help, label = 'Assigned Club' }: {
+export function ClubSelect({ clubs, defaultValue, help, label = 'Assigned Club', onChange }: {
   clubs: { id: string; name: string }[]; defaultValue?: string | null; help?: string; label?: string
+  /** Called with the chosen club's id (e.g. to show its champion). */
+  onChange?: (clubId: string) => void
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
@@ -26,6 +29,7 @@ export function ClubSelect({ clubs, defaultValue, help, label = 'Assigned Club' 
             name="club_id"
             required
             defaultValue={defaultValue ?? ''}
+            onChange={onChange && (e => onChange(e.target.value))}
             aria-describedby={help ? 'club_id-hint' : undefined}
             style={{ backgroundImage: CHEVRON }}
             className={`${CONTROL} h-[42px] cursor-pointer appearance-none bg-[length:12px] bg-[right_13px_center] bg-no-repeat pl-[38px] pr-[34px] invalid:text-hmm-placeholder [&_option]:text-hmm-ink`}

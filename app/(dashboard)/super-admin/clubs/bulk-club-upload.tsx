@@ -2,8 +2,9 @@
 
 // "Bulk CSV Upload" in the Create New Club panel (portal redesign, Dec 2026;
 // design: the prototype's three-step upload). Same checks, server action and
-// CSV columns as before: the steps come from useBulkCsvUpload, shared with
-// the Gatekeepers upload, which keeps its own look.
+// CSV columns as before: the steps come from useBulkCsvUpload. Step and
+// Results are shared with the redesigned Gatekeepers upload
+// (gatekeepers/bulk-gatekeeper-upload.tsx).
 
 import { useState, type ReactNode } from 'react'
 import { createClubsBulkAction } from '@/actions/clubs'
@@ -25,10 +26,10 @@ const TEMPLATE = {
   ],
 }
 
-const code = 'rounded-md bg-hmm-subtle px-1.5 py-0.5 font-mono text-[11.5px] text-hmm-ink-2'
-const P = 'm-0 text-[13px] leading-[1.55] text-hmm-ink-2'
-const P_SM = 'm-0 text-[12.5px] leading-[1.55] text-hmm-muted'
-const ALERT = 'flex items-start gap-2.5 rounded-xl border border-hmm-err/30 bg-hmm-err-soft px-3.5 py-3 text-[13px] text-hmm-err'
+export const code = 'rounded-md bg-hmm-subtle px-1.5 py-0.5 font-mono text-[11.5px] text-hmm-ink-2'
+export const P = 'm-0 text-[13px] leading-[1.55] text-hmm-ink-2'
+export const P_SM = 'm-0 text-[12.5px] leading-[1.55] text-hmm-muted'
+export const ALERT = 'flex items-start gap-2.5 rounded-xl border border-hmm-err/30 bg-hmm-err-soft px-3.5 py-3 text-[13px] text-hmm-err'
 
 export function BulkClubUpload({ onClose }: { onClose: () => void }) {
   // A new key starts the whole upload again ("Remove file", "Upload another file").
@@ -112,7 +113,7 @@ function BulkClubSteps({ onClose, onRestart }: { onClose: () => void; onRestart:
               ) : !state?.results ? (
                 <p className={P}>We check every row before anything is created.</p>
               ) : (
-                <Results step={step} results={state.results} counts={counts} stopped={state.stopped} />
+                <Results step={step} results={state.results} counts={counts} stopped={state.stopped} noun={NOUN} />
               )}
             </div>
           </Step>
@@ -152,7 +153,7 @@ function BulkClubSteps({ onClose, onRestart }: { onClose: () => void; onRestart:
 }
 
 /** One numbered step, joined to the next by a line (green once done). */
-function Step({ n, title, done, current, last, children }: {
+export function Step({ n, title, done, current, last, children }: {
   n: number
   title: string
   done: boolean
@@ -185,11 +186,12 @@ function Step({ n, title, done, current, last, children }: {
   )
 }
 
-function Results({ step, results, counts, stopped }: {
+export function Results({ step, results, counts, stopped, noun }: {
   step: 'choose' | 'preview' | 'done'
   results: BulkRowResult[]
   counts: { ready: number; created: number; failed: number }
   stopped?: string
+  noun: { one: string; many: string }
 }) {
   const saved = step === 'done'
   const good = saved ? counts.created : counts.ready
@@ -198,7 +200,7 @@ function Results({ step, results, counts, stopped }: {
   return (
     <>
       <div className="grid grid-cols-2 gap-2.5">
-        <Tile n={good} label={saved ? (good === 1 ? 'club created' : 'clubs created') : 'ready to create'} tone="ok" />
+        <Tile n={good} label={saved ? `${good === 1 ? noun.one : noun.many} created` : 'ready to create'} tone="ok" />
         <Tile n={counts.failed} label={saved ? 'failed' : 'need fixing'} tone={counts.failed ? 'bad' : undefined} />
       </div>
 
@@ -224,7 +226,7 @@ function Results({ step, results, counts, stopped }: {
       {saved && counts.failed > 0 && (
         <p className={P_SM}>
           Download the failed rows: the last column, <code className={code}>{PROBLEM_COLUMN}</code>, explains each one. Fix them and
-          upload that file. Clubs already created aren&apos;t in it.
+          upload that file. {noun.many[0].toUpperCase() + noun.many.slice(1)} already created aren&apos;t in it.
         </p>
       )}
     </>
