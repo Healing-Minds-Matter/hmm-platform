@@ -1,27 +1,19 @@
 'use client'
 
+import type { ComponentProps } from 'react'
 import { useRouter } from 'next/navigation'
 import { ModalOverlay } from '@/components/modal-overlay'
-import { ReactivateGatekeeperForm } from '../../../[id]/reactivate/reactivate-gatekeeper-form'
+import { ReactivateGatekeeperSheet } from '../../../[id]/reactivate/reactivate-gatekeeper-sheet'
 
-interface Gatekeeper { id: string; full_name: string; email: string; club_id: string | null }
-interface Club { id: string; name: string; is_active?: boolean }
+type Props = Omit<ComponentProps<typeof ReactivateGatekeeperSheet>, 'onClose'>
 
-export function ReactivateGatekeeperModal({
-  gatekeeper,
-  currentClub,
-  activeClubs,
-}: {
-  gatekeeper: Gatekeeper
-  currentClub: Club | null
-  activeClubs: Club[]
-}) {
+export function ReactivateGatekeeperModal(props: Props) {
   const router = useRouter()
   const close = () => router.back()
 
   return (
-    <ModalOverlay onClose={close}>
-      <ReactivateGatekeeperForm gatekeeper={gatekeeper} currentClub={currentClub} activeClubs={activeClubs} onClose={close} />
+    <ModalOverlay onClose={close} variant="sheet" maxWidth={560}>
+      <ReactivateGatekeeperSheet {...props} onClose={close} />
     </ModalOverlay>
   )
 }

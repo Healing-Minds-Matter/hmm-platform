@@ -82,8 +82,6 @@ function SingleGatekeeper({ clubs, champions, certTypes, onClose }: {
   const [clubId, setClubId] = useState('')
   const [certRows, setCertRows] = useState<CertDraft[]>([])
   const today = todayDateString()
-  // A club can have more than one active champion.
-  const linked = champions.filter(c => c.club_id === clubId)
 
   useEffect(() => {
     // "Send later" (no welcome email yet) and certificate warnings stay open
@@ -136,15 +134,7 @@ function SingleGatekeeper({ clubs, champions, certTypes, onClose }: {
 
           <SheetSection id="new-gatekeeper-club" title="Club assignment & mentorship">
             <ClubSelect clubs={clubs.map(c => ({ id: c.id, name: c.club_code ? `${c.name} (${c.club_code})` : c.name }))} onChange={setClubId} help="One club per gatekeeper." />
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <span className={LABEL}>Linked Club Lead Champion</span>
-              <div className="flex min-h-[42px] items-center gap-2.5 rounded-xl border border-hmm-line bg-hmm-inset px-3 py-2 text-[13.5px]">
-                <Icon className="h-4 w-4 flex-none text-hmm-muted">{SI.badge}</Icon>
-                {linked.length > 0
-                  ? <span className="min-w-0 break-words font-semibold text-hmm-ink">{linked.map(c => c.full_name).join(', ')}</span>
-                  : <span className="text-hmm-muted">{clubId ? 'No active champion assigned' : 'Select a club first'}</span>}
-              </div>
-            </div>
+            <LinkedChampions champions={champions} clubId={clubId} />
           </SheetSection>
 
           <SheetSection id="new-gatekeeper-certs" title="Certifications (optional)">
@@ -248,15 +238,31 @@ function SingleGatekeeper({ clubs, champions, certTypes, onClose }: {
   )
 }
 
+/** The chosen club's active champions (a club can have more than one). */
+export function LinkedChampions({ champions, clubId }: { champions: Champion[]; clubId: string }) {
+  const linked = champions.filter(c => c.club_id === clubId)
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <span className={LABEL}>Linked Club Lead Champion</span>
+      <div className="flex min-h-[42px] items-center gap-2.5 rounded-xl border border-hmm-line bg-hmm-inset px-3 py-2 text-[13.5px]">
+        <Icon className="h-4 w-4 flex-none text-hmm-muted">{SI.badge}</Icon>
+        {linked.length > 0
+          ? <span className="min-w-0 break-words font-semibold text-hmm-ink">{linked.map(c => c.full_name).join(', ')}</span>
+          : <span className="text-hmm-muted">{clubId ? 'No active champion assigned' : 'Select a club first'}</span>}
+      </div>
+    </div>
+  )
+}
+
 /** Preferred Language: three choices in a row (radio buttons, same values as before). */
-function LanguageChoice() {
+export function LanguageChoice({ defaultValue = 'en' }: { defaultValue?: string }) {
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
       <legend className={`${LABEL} mb-1.5 p-0`}>Preferred Language</legend>
       <div className="grid grid-cols-3 gap-1 rounded-xl border border-hmm-line-strong bg-hmm-surface p-1 max-sm:grid-cols-1">
         {LANGUAGES.map(l => (
           <label key={l.value} className="relative">
-            <input type="radio" name="preferred_language" value={l.value} defaultChecked={l.value === 'en'} className="peer sr-only" />
+            <input type="radio" name="preferred_language" value={l.value} defaultChecked={l.value === defaultValue} className="peer sr-only" />
             <span className="flex h-[34px] cursor-pointer items-center justify-center whitespace-nowrap rounded-lg px-2 text-[13px] font-medium text-hmm-ink-2 transition-colors hover:bg-hmm-subtle peer-checked:bg-hmm-amber-tint peer-checked:font-semibold peer-checked:text-hmm-amber-ink peer-focus-visible:outline-2 peer-focus-visible:outline-hmm-focus">
               {l.label}
             </span>
