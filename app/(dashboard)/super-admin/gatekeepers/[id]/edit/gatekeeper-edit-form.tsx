@@ -7,7 +7,7 @@
 // question and reactivate step. The Champion portal has its own edit form.
 
 import Link from 'next/link'
-import { useActionState, useEffect, useState } from 'react'
+import { useActionState, useEffect, useRef, useState } from 'react'
 import { useSubmitWithoutReset } from '@/hooks/use-submit-without-reset'
 import { useRouter } from 'next/navigation'
 import { updateGatekeeperAction } from '@/actions/gatekeepers'
@@ -54,6 +54,8 @@ export function GatekeeperEditForm({
   const submit = useSubmitWithoutReset(formAction)
   const [clubId, setClubId] = useState(gatekeeper.club_id ?? '')
   const [confirmDeactivate, setConfirmDeactivate] = useState(false)
+  const deactivateButton = useRef<HTMLButtonElement>(null)
+  const cancelDeactivate = () => { setConfirmDeactivate(false); requestAnimationFrame(() => deactivateButton.current?.focus()) }
 
   useEffect(() => {
     // An email change waits for the new address to confirm: keep the form open to say so.
@@ -135,6 +137,7 @@ export function GatekeeperEditForm({
             {gatekeeper.is_active ? (
               !confirmDeactivate && (
                 <button
+                  ref={deactivateButton}
                   type="button"
                   onClick={() => setConfirmDeactivate(true)}
                   className={`${BTN_SECONDARY} h-9! border-hmm-err/40! text-hmm-err! hover:bg-hmm-err-soft!`}
@@ -154,7 +157,7 @@ export function GatekeeperEditForm({
             <div className="rounded-xl border border-hmm-line bg-hmm-surface p-4">
               <GatekeeperDeactivateConfirm
                 gatekeeper={gatekeeper}
-                onCancel={() => setConfirmDeactivate(false)}
+                onCancel={cancelDeactivate}
                 onDone={close}
               />
             </div>
