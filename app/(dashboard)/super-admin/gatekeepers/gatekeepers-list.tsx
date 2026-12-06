@@ -4,11 +4,12 @@ import { ScrollTable } from '@/components/scroll-table'
 import { PendingArea, PendingLink, PendingNavProvider } from '@/components/hmm/pending-nav'
 import { CertChips } from '@/components/certifications/cert-chips'
 import { Badge } from '@/components/certifications/cert-ui'
-import { BulkAwardButton, type BulkPerson } from '@/components/certifications/bulk-award-button'
+import type { BulkPerson } from '@/components/certifications/bulk-award-button'
 import type { AwardableType } from '@/lib/certifications.server'
 import { pageNumbers } from '@/lib/club-list'
 import { gatekeeperFilterChips, gatekeeperListHref, hasGatekeeperFilters, type GatekeeperListParams, type GatekeeperListRow } from '@/lib/gatekeeper-list'
 import { PERSON_CERT_STATUS_LABEL } from './gatekeeper-status'
+import { BulkAwardSheetButton } from './bulk-award-sheet'
 import { GatekeeperToolbar } from './gatekeeper-toolbar'
 import { GatekeeperQuickViewLink, GatekeeperQuickViewProvider, GatekeeperQuickViewRow } from './gatekeeper-quick-view'
 import { STATUS_TONE } from './status-tone'
@@ -78,12 +79,13 @@ export function GatekeepersList({
         </div>
         <div className="ml-auto flex flex-wrap gap-2.5 max-sm:ml-0 max-sm:w-full max-sm:[&>*]:flex-1">
           {bulk && (
-            <BulkAwardButton
+            <BulkAwardSheetButton
               types={bulk.types}
               today={today}
               clubs={clubs}
               people={bulk.people}
-              trigger={{ className: secondaryBtn, label: <><Icon className="h-[17px] w-[17px]">{PEOPLE}</Icon>Add to several people</> }}
+              className={secondaryBtn}
+              label={<><Icon className="h-[17px] w-[17px]">{PEOPLE}</Icon>Add to several people</>}
             />
           )}
           <Link
