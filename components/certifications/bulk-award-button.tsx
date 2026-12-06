@@ -16,13 +16,14 @@ import type { AwardableType } from '@/lib/certifications.server'
 
 export type BulkPerson = { id: string; name: string; code: string | null; clubId: string | null; clubName: string | null }
 
-export function BulkAwardButton({ people, types, clubs, today, trigger }: {
+// The Champion portal's popup. The redesigned Super Admin Gatekeepers page
+// uses its own side sheet (super-admin/gatekeepers/bulk-award-sheet.tsx) with
+// the same logic (useBulkAward below).
+export function BulkAwardButton({ people, types, clubs, today }: {
   people: BulkPerson[]
   types: AwardableType[]
   clubs?: { id: string; name: string }[]   // Super Admins pick a club; Champions only have their own
   today: string
-  /** Optional look for the opening button (redesigned pages); the form itself is unchanged. */
-  trigger?: { className: string; label: React.ReactNode }
 }) {
   const [open, setOpen] = useState(false)
   // Remount the form each time so a finished batch doesn't linger.
@@ -32,9 +33,9 @@ export function BulkAwardButton({ people, types, clubs, today, trigger }: {
       <button
         type="button"
         onClick={() => { setRound(r => r + 1); setOpen(true) }}
-        className={trigger?.className ?? 'flex flex-shrink-0 items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-4 py-2 text-[12px] font-semibold tracking-[0.24px] text-[#022C51] transition-colors hover:bg-[#F1F5F9]'}
+        className="flex flex-shrink-0 items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-4 py-2 text-[12px] font-semibold tracking-[0.24px] text-[#022C51] transition-colors hover:bg-[#F1F5F9]"
       >
-        {trigger?.label ?? 'Add certification to several'}
+        Add certification to several
       </button>
       {open && (
         <ModalOverlay onClose={() => setOpen(false)}>
@@ -52,28 +53,10 @@ function BulkAwardForm({ people, types, clubs, today, onClose }: {
   today: string
   onClose: () => void
 }) {
-  const router = useRouter()
-  const [state, formAction, pending] = useActionState(async (prev: Awaited<ReturnType<typeof addCertificateToManyAction>>, fd: FormData) => {
-    const result = await addCertificateToManyAction(prev, fd)
-    if (result?.done?.some(d => d.ok)) router.refresh()
-    return result
-  }, null)
-  const onSubmit = useSubmitWithoutReset(formAction)
-  const [typeId, setTypeId] = useState('')
-  const [date, setDate] = useState('')
-  const [format, setFormat] = useState<CertificateFormat>('physical')
-  const [club, setClub] = useState(clubs?.[0]?.id ?? '')
-  const [search, setSearch] = useState('')
-  const [picked, setPicked] = useState<Set<string>>(new Set())
-
-  const type = types.find(t => t.id === typeId)
-  const expiry = type && date ? expiryFor(date, type.validity_value, type.validity_unit) : null
-  const shown = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    return people.filter(p => (!clubs || p.clubId === club) && (!q || p.name.toLowerCase().includes(q) || (p.code ?? '').toLowerCase().includes(q)))
-  }, [people, clubs, club, search])
-  const toggle = (id: string) => setPicked(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
-  const allShownPicked = shown.length > 0 && shown.every(p => picked.has(p.id))
+  const {
+    state, pending, onSubmit, typeId, setTypeId, date, setDate, format, setFormat, club, setClub,
+    search, setSearch, picked, type, expiry, shown, toggle, allShownPicked, toggleAllShown,
+  } = useBulkAward({ people, types, clubs, initialClub: clubs?.[0]?.id ?? '' })
 
   if (state?.done) {
     const ok = state.done.filter(d => d.ok).length
@@ -130,7 +113,7 @@ function BulkAwardForm({ people, types, clubs, today, onClose }: {
               <span className={LABEL.replace('mb-1.5 ', '')}>Who attended ({picked.size} selected)</span>
               <button
                 type="button"
-                onClick={() => setPicked(s => { const n = new Set(s); for (const p of shown) { if (allShownPicked) n.delete(p.id); else n.add(p.id) } return n })}
+                onClick={toggleAllShown}
                 className="text-xs font-semibold text-[#265BA2] hover:underline"
                 disabled={!shown.length}
               >
@@ -170,4 +153,47 @@ function BulkAwardForm({ people, types, clubs, today, onClose }: {
       </form>
     </FormCard>
   )
+}
+
+/**
+ * The form's state and the add-to-many action, shared by the Champion popup
+ * above and the Super Admin side sheet. `initialClub` '' with `allClubs`
+ * shows every club's Gatekeepers until a club is picked.
+ */
+export function useBulkAward({ people, types, clubs, initialClub, allClubs = false }: {
+  people: BulkPerson[]
+  types: AwardableType[]
+  clubs?: { id: string; name: string }[]
+  initialClub: string
+  allClubs?: boolean
+}) {
+  const router = useRouter()
+  const [state, formAction, pending] = useActionState(async (prev: Awaited<ReturnType<typeof addCertificateToManyAction>>, fd: FormData) => {
+    const result = await addCertificateToManyAction(prev, fd)
+    if (result?.done?.some(d => d.ok)) router.refresh()
+    return result
+  }, null)
+  const onSubmit = useSubmitWithoutReset(formAction)
+  const [typeId, setTypeId] = useState('')
+  const [date, setDate] = useState('')
+  const [format, setFormat] = useState<CertificateFormat>('physical')
+  const [club, setClub] = useState(initialClub)
+  const [search, setSearch] = useState('')
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+
+  const type = types.find(t => t.id === typeId)
+  const expiry = type && date ? expiryFor(date, type.validity_value, type.validity_unit) : null
+  const shown = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return people.filter(p => (!clubs || (allClubs && !club) || p.clubId === club) && (!q || p.name.toLowerCase().includes(q) || (p.code ?? '').toLowerCase().includes(q)))
+  }, [people, clubs, allClubs, club, search])
+  const toggle = (id: string) => setPicked(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  const allShownPicked = shown.length > 0 && shown.every(p => picked.has(p.id))
+  const setShown = (on: boolean) => setPicked(s => { const n = new Set(s); for (const p of shown) { if (on) n.add(p.id); else n.delete(p.id) } return n })
+  const toggleAllShown = () => setShown(!allShownPicked)
+
+  return {
+    state, pending, onSubmit, typeId, setTypeId, date, setDate, format, setFormat, club, setClub,
+    search, setSearch, picked, type, expiry, shown, toggle, allShownPicked, toggleAllShown, setShown,
+  }
 }
