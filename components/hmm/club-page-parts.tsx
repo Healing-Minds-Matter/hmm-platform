@@ -71,7 +71,8 @@ export function RosterTable({ basePath, sp, page, byHolder }: { basePath: string
   }
   return (
     <>
-      <ScrollTable label="Gatekeepers" minWidth={760} className={PINNED_THEME}>
+      {/* HMM-465: scrolls inside the card at every width, so the longer status text never widens the page. */}
+      <ScrollTable label="Gatekeepers" minWidth={760} className={`${PINNED_THEME} overflow-x-auto`}>
         <table className="w-full border-collapse text-[13.5px] text-hmm-ink">
           <thead>
             <tr>
@@ -95,9 +96,9 @@ export function RosterTable({ basePath, sp, page, byHolder }: { basePath: string
                     </span>
                   </th>
                   <td className={`${td} text-hmm-ink-2`}>
-                    <span className="block max-w-[220px] truncate" title={g.email}>{g.email}</span>
+                    <span className="block max-w-[200px] truncate" title={g.email}>{g.email}</span>
                     {g.phone
-                      ? <span className="mt-0.5 block max-w-[220px] truncate text-[12.5px] text-hmm-muted" title={g.phone}>{g.phone}</span>
+                      ? <span className="mt-0.5 block max-w-[200px] truncate text-[12.5px] text-hmm-muted" title={g.phone}>{g.phone}</span>
                       : <span className="mt-0.5 block text-[12.5px] text-hmm-muted"><span aria-hidden="true">—</span><span className="sr-only">No phone</span></span>}
                   </td>
                   <td className={td}>
