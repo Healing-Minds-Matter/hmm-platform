@@ -45,8 +45,8 @@ export default async function ClubDetailPage({
   const [{ data: champions }, gatekeepers, { data: events }, certs] = await Promise.all([
     supabase.from('profiles').select('id, full_name, email, is_active').eq('club_id', id).eq('role', 'champion').order('full_name'),
     // Read in batches so nobody past 1,000 is left out (HMM-442).
-    fetchAllRows<{ id: string; full_name: string; email: string; is_active: boolean }>((from, to) => supabase
-      .from('profiles').select('id, full_name, email, is_active').eq('club_id', id).eq('role', 'gatekeeper')
+    fetchAllRows<{ id: string; full_name: string; email: string; phone: string | null; is_active: boolean }>((from, to) => supabase
+      .from('profiles').select('id, full_name, email, phone, is_active').eq('club_id', id).eq('role', 'gatekeeper')
       .order('full_name').order('id').range(from, to)),
     supabase
       .from('events')

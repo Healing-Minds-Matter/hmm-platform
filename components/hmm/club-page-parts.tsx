@@ -9,10 +9,11 @@ import { ScrollTable } from '@/components/scroll-table'
 import { PendingLink } from '@/components/hmm/pending-nav'
 import type { CurrentCert } from '@/lib/cert-summary'
 import { pageNumbers } from '@/lib/club-list'
-import { hasStarted, listPageHref, rosterBadge, type ClubPageParams, type Paged, type RosterBadge } from '@/lib/club-page'
+import { hasStarted, listPageHref, type ClubPageParams, type Paged, type RosterBadge } from '@/lib/club-page'
 import { eventTypeLabel, eventTypeStyle } from '@/app/(dashboard)/super-admin/events/event-type'
 // Event dates/times are shown in Sri Lanka time (see lib/org-date.ts).
 import { ORG_TIME_ZONE } from '@/lib/org-date'
+import { rosterCertStatus } from '@/lib/roster-cert-status'
 import { StatusPill } from '@/app/(dashboard)/super-admin/clubs/club-quick-view'
 import { LinkRow } from '@/app/(dashboard)/super-admin/clubs/[id]/link-row'
 
@@ -38,10 +39,13 @@ export const I = {
   arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
 }
 
+// HMM-465: in light mode the theme's green/orange on their tinted pills fall just
+// under WCAG AA (4.38:1 / 4.42:1), so the Gatekeepers list uses darker text there
+// (6.2:1); dark mode keeps the theme colours.
 const BADGE: Record<RosterBadge['tone'], string> = {
-  ok: 'bg-hmm-ok-soft text-hmm-ok',
+  ok: 'bg-hmm-ok-soft text-[#166534] [.hmm-dark_&]:text-hmm-ok',
   warn: 'bg-hmm-warn-soft text-hmm-amber-ink',
-  err: 'bg-hmm-err-soft text-hmm-err',
+  err: 'bg-hmm-err-soft text-[#9a3412] [.hmm-dark_&]:text-hmm-err',
   none: 'bg-hmm-subtle text-hmm-ink-2',
   off: 'text-hmm-muted',
 }
@@ -61,7 +65,7 @@ export const PINNED_THEME = [
 
 // ── Tables ────────────────────────────────────────────────────────────────────
 
-export type Gk = { id: string; full_name: string; email: string; is_active: boolean }
+export type Gk = { id: string; full_name: string; email: string; phone: string | null; is_active: boolean }
 export type Ev = { id: string; title: string; type: string; type_description: string | null; starts_at: string; ends_at: string | null; venue: string | null; max_participants: number | null }
 
 export function RosterTable({ basePath, sp, page, byHolder }: { basePath: string; sp: ClubPageParams; page: Paged<Gk>; byHolder: Map<string, CurrentCert[]> }) {
@@ -70,31 +74,39 @@ export function RosterTable({ basePath, sp, page, byHolder }: { basePath: string
   }
   return (
     <>
-      <ScrollTable label="Gatekeepers" minWidth={680} className={PINNED_THEME}>
+      {/* HMM-465: scrolls inside the card at every width, so the longer status text never widens the page. */}
+      <ScrollTable label="Gatekeepers" minWidth={760} className={`${PINNED_THEME} overflow-x-auto`}>
         <table className="w-full border-collapse text-[13.5px] text-hmm-ink">
           <thead>
             <tr>
               <th scope="col" className={th}>Name</th>
-              <th scope="col" className={th}>Email</th>
+              <th scope="col" className={th}>Email &amp; phone</th>
               <th scope="col" className={th}>Certification</th>
               <th scope="col" className={th}>Status</th>
             </tr>
           </thead>
           <tbody>
             {page.rows.map(g => {
-              const badge = rosterBadge(g.is_active, byHolder.get(g.id))
+              // HMM-465: per-person status (any certification type) with the date that matters.
+              const cert = rosterCertStatus(g.is_active, byHolder.get(g.id))
               return (
                 <LinkRow key={g.id} href={`/super-admin/gatekeepers/${g.id}`} className={`cursor-pointer transition-colors hover:bg-hmm-subtle [&:last-child>*]:border-b-0 ${g.is_active ? '' : 'text-hmm-muted'}`}>
                   {/* Sheet row 19: Super Admins can open every Gatekeeper's profile. */}
                   <th scope="row" className={`${td} text-left font-normal`}>
                     <span className="flex min-w-[180px] max-w-[280px] items-center gap-2.5">
                       <span aria-hidden="true" className={`grid h-8 w-8 flex-none place-items-center rounded-full text-[11.5px] font-bold ${g.is_active ? 'bg-hmm-navy-soft text-hmm-navy' : 'bg-hmm-subtle text-hmm-muted'}`}>{initials(g.full_name)}</span>
-                      <Link href={`/super-admin/gatekeepers/${g.id}`} title={g.full_name} className="truncate rounded font-semibold hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">{g.full_name}</Link>
+                      <Link href={`/super-admin/gatekeepers/${g.id}`} title={g.full_name} className="truncate rounded font-semibold hover:underline focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus">{g.full_name}</Link>
                     </span>
                   </th>
-                  <td className={`${td} text-hmm-ink-2`}><span className="block max-w-[200px] truncate" title={g.email}>{g.email}</span></td>
+                  <td className={`${td} text-hmm-ink-2`}>
+                    <span className="block max-w-[200px] truncate" title={g.email}>{g.email}</span>
+                    {g.phone
+                      ? <span className="mt-0.5 block max-w-[200px] truncate text-[12.5px] text-hmm-muted" title={g.phone}>{g.phone}</span>
+                      : <span className="mt-0.5 block text-[12.5px] text-hmm-muted"><span aria-hidden="true">—</span><span className="sr-only">No phone</span></span>}
+                  </td>
                   <td className={td}>
-                    <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-[3px] text-[12px] font-semibold ${BADGE[badge.tone]}`}>{badge.text}</span>
+                    <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-[3px] text-[12px] font-semibold ${BADGE[cert.tone]}`}>{cert.text}</span>
+                    {cert.detail && <span className="mt-1 block whitespace-nowrap text-[12px] text-hmm-muted">{cert.detail}</span>}
                   </td>
                   <td className={td}><StatusPill active={g.is_active} inactiveLabel="Inactive" /></td>
                 </LinkRow>
@@ -173,7 +185,7 @@ export function EventsTable({ basePath, sp, page }: { basePath: string; sp: Club
 export function Pager({ basePath, sp, page, what }: { basePath: string; sp: ClubPageParams; page: Paged<unknown>; what: string }) {
   const cls = 'grid h-8 min-w-8 place-items-center rounded-lg px-1 text-[13px] tabular-nums'
   const link = (n: number, label: string, children: ReactNode) => (
-    <PendingLink key={label} href={listPageHref(basePath, sp, { page: n })} aria-label={label} className={`${cls} font-medium text-hmm-ink-2 transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus`}>
+    <PendingLink key={label} href={listPageHref(basePath, sp, { page: n })} aria-label={label} className={`${cls} font-medium text-hmm-ink-2 transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus`}>
       {children}
     </PendingLink>
   )

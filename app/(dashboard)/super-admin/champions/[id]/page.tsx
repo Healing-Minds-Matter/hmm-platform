@@ -28,6 +28,7 @@ const KEY = <><circle cx="7.5" cy="15.5" r="4.5" /><path d="m10.7 12.3 9.8-9.8M1
 const USER = <><circle cx="12" cy="8" r="4" /><path d="M5 21a7 7 0 0 1 14 0" /></>
 
 type Person = { id: string; full_name: string; email: string; is_active: boolean }
+type GkRow = Person & { phone: string | null }
 
 export default async function ChampionDetailPage({
   params,
@@ -59,10 +60,10 @@ export default async function ChampionDetailPage({
       : Promise.resolve({ data: [] as Person[] }),
     // Read in batches so nobody past 1,000 is left out (HMM-442).
     clubId
-      ? fetchAllRows<Person>((from, to) => supabase
-          .from('profiles').select('id, full_name, email, is_active').eq('club_id', clubId).eq('role', 'gatekeeper')
+      ? fetchAllRows<GkRow>((from, to) => supabase
+          .from('profiles').select('id, full_name, email, phone, is_active').eq('club_id', clubId).eq('role', 'gatekeeper')
           .order('full_name').order('id').range(from, to))
-      : Promise.resolve([] as Person[]),
+      : Promise.resolve([] as GkRow[]),
     clubId
       ? supabase
           .from('events')
