@@ -9,7 +9,7 @@ import { writeAuditLog } from '@/lib/audit'
 import { readClubChoice } from '@/lib/event-clubs'
 import type { FieldErrors } from '@/lib/form-errors'
 import { resolveSchedule } from '@/lib/announcement-schedule'
-import { describeDbError } from '@/lib/db-errors'
+import { describeDbError, logDbError } from '@/lib/db-errors'
 import {
   ANNOUNCEMENT_CLUBS_EMBED,
   announcementClubIds,
@@ -256,21 +256,32 @@ export async function listCohortPeopleAction(clubIds: string[]): Promise<{ id: s
   return (data ?? []) as { id: string; full_name: string; role: string; club_id: string }[]
 }
 
-export async function deleteAnnouncementAction(formData: FormData) {
+// HMM-464: returns a message when the delete doesn't go through, so the
+// button can say why instead of failing silently.
+export async function deleteAnnouncementAction(formData: FormData): Promise<{ error?: string }> {
   const announcementId = formData.get('announcement_id') as string
 
   const supabase = await createClient()
   const caller = await getCaller(supabase)
   // Champions need delete_announcements (row 61); the database checks it too.
-  if (!(await mayUse(supabase, caller.role, DELETE_PERMISSION))) return
+  if (!(await mayUse(supabase, caller.role, DELETE_PERMISSION))) return { error: DELETE_DENIED }
 
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(announcementId ?? '')) return
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(announcementId ?? '')) return { error: DELETE_NOT_FOUND }
 
   // Soft delete (decision 3, after Security Finding 6): the database function
   // re-checks who may delete it, hides it from everyone, records the real
   // caller and writes the audit entry.
-  const { error } = await supabase.rpc('soft_delete_announcement', { p_id: announcementId })
-  if (error) return
+  const { data: deleted, error } = await supabase.rpc('soft_delete_announcement', { p_id: announcementId })
+  if (error) {
+    logDbError('deleteAnnouncementAction', error)
+    return { error: describeDbError(error, { permission: DELETE_DENIED, fallback: DELETE_FAILED }).message }
+  }
+  if (deleted === false) return { error: DELETE_NOT_FOUND }
 
   revalidateAnnouncements()
+  return {}
 }
+
+const DELETE_DENIED = "You don't have permission to delete announcements."
+const DELETE_NOT_FOUND = 'This announcement was not found. It may already have been deleted. Refresh the page.'
+const DELETE_FAILED = 'This announcement could not be deleted. Please try again.'

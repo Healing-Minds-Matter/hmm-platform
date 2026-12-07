@@ -10,6 +10,7 @@ const db = vi.hoisted(() => ({
   rpcError: null as { code?: string; message: string } | null,
   allowed: { publish_club_announcements: true, delete_announcements: false } as Record<string, boolean>,
   deleted: [] as string[],
+  softDelete: { data: true as boolean | null, error: null as { code?: string; message: string } | null },
 }))
 
 vi.mock('@/lib/supabase/server', () => ({
@@ -26,7 +27,10 @@ vi.mock('@/lib/supabase/server', () => ({
     rpc: async (fn: string, args: Record<string, unknown>) => {
       if (fn === 'cert_can') return { data: db.allowed[args.p_permission as string] === true }
       // Deleting is a soft delete through this database function now.
-      if (fn === 'soft_delete_announcement') { db.deleted.push(args.p_id as string); return { data: true, error: null } }
+      if (fn === 'soft_delete_announcement') {
+        if (db.softDelete.data === true && !db.softDelete.error) db.deleted.push(args.p_id as string)
+        return db.softDelete
+      }
       db.rpcCalls.push(args)
       return { data: db.rpcError ? null : 'ann-new', error: db.rpcError }
     },
@@ -130,10 +134,10 @@ describe('Champion permissions', () => {
     const f = new FormData()
     const ANN = '77777777-7777-4777-8777-777777777777'
     f.set('announcement_id', ANN)
-    await deleteAnnouncementAction(f)
+    expect(await deleteAnnouncementAction(f)).toEqual({ error: "You don't have permission to delete announcements." })
     expect(db.deleted).toEqual([])
     db.allowed.delete_announcements = true
-    await deleteAnnouncementAction(f)
+    expect(await deleteAnnouncementAction(f)).toEqual({})
     expect(db.deleted).toEqual([ANN])
   })
 
@@ -197,5 +201,48 @@ describe('listCohortPeopleAction', () => {
     db.caller = { role: 'gatekeeper', club_id: 'own-club' }
     const { listCohortPeopleAction } = await import('@/actions/announcements')
     expect(await listCohortPeopleAction(['own-club'])).toEqual([])
+  })
+})
+
+// HMM-464: a delete that doesn't go through says why.
+describe('deleting an announcement explains a failure', () => {
+  const ANN = '88888888-8888-4888-8888-888888888888'
+  function deleteForm(id = ANN) {
+    const f = new FormData()
+    f.set('announcement_id', id)
+    return f
+  }
+  beforeEach(() => {
+    db.caller = { role: 'super_admin', club_id: null }
+    db.deleted = []
+    db.softDelete = { data: true, error: null }
+  })
+
+  it('returns no error when it is deleted', async () => {
+    expect(await deleteAnnouncementAction(deleteForm())).toEqual({})
+    expect(db.deleted).toEqual([ANN])
+  })
+
+  it('says the database refused permission', async () => {
+    db.softDelete = { data: null, error: { code: '42501', message: 'permission denied' } }
+    expect(await deleteAnnouncementAction(deleteForm())).toEqual({ error: "You don't have permission to delete announcements." })
+    expect(db.deleted).toEqual([])
+  })
+
+  it('gives a plain message for any other database error', async () => {
+    db.softDelete = { data: null, error: { code: 'XX000', message: 'internal detail that must not be shown' } }
+    expect(await deleteAnnouncementAction(deleteForm())).toEqual({ error: 'This announcement could not be deleted. Please try again.' })
+  })
+
+  it('says when the announcement is already gone', async () => {
+    db.softDelete = { data: false, error: null }
+    const result = await deleteAnnouncementAction(deleteForm())
+    expect(result.error).toMatch(/not found/)
+  })
+
+  it('says when the id is not valid', async () => {
+    const result = await deleteAnnouncementAction(deleteForm('not-an-id'))
+    expect(result.error).toMatch(/not found/)
+    expect(db.deleted).toEqual([])
   })
 })
