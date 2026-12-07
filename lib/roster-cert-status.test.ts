@@ -69,3 +69,18 @@ describe('Gatekeepers list keyboard focus', () => {
     expect(link?.[1]).toContain('focus-visible:outline-solid')
   })
 })
+
+describe('Gatekeepers list WCAG AA follow-ups', () => {
+  const src = readFileSync(join(process.cwd(), 'components/hmm/club-page-parts.tsx'), 'utf8')
+
+  it('the pager links show a focus ring', () => {
+    const pager = src.slice(src.indexOf('export function Pager'), src.indexOf('export function PanelSection'))
+    expect(pager).toContain('focus-visible:outline-solid')
+  })
+
+  it('light-mode badge text is dark enough on its tinted pill; dark mode keeps the theme colours', () => {
+    const badge = src.slice(src.indexOf('const BADGE'), src.indexOf('export const btn'))
+    expect(badge).toContain("ok: 'bg-hmm-ok-soft text-[#166534] [.hmm-dark_&]:text-hmm-ok'")
+    expect(badge).toContain("err: 'bg-hmm-err-soft text-[#9a3412] [.hmm-dark_&]:text-hmm-err'")
+  })
+})

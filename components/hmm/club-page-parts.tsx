@@ -39,10 +39,13 @@ export const I = {
   arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
 }
 
+// HMM-465: in light mode the theme's green/orange on their tinted pills fall just
+// under WCAG AA (4.38:1 / 4.42:1), so the Gatekeepers list uses darker text there
+// (6.2:1); dark mode keeps the theme colours.
 const BADGE: Record<RosterBadge['tone'], string> = {
-  ok: 'bg-hmm-ok-soft text-hmm-ok',
+  ok: 'bg-hmm-ok-soft text-[#166534] [.hmm-dark_&]:text-hmm-ok',
   warn: 'bg-hmm-warn-soft text-hmm-amber-ink',
-  err: 'bg-hmm-err-soft text-hmm-err',
+  err: 'bg-hmm-err-soft text-[#9a3412] [.hmm-dark_&]:text-hmm-err',
   none: 'bg-hmm-subtle text-hmm-ink-2',
   off: 'text-hmm-muted',
 }
@@ -182,7 +185,7 @@ export function EventsTable({ basePath, sp, page }: { basePath: string; sp: Club
 export function Pager({ basePath, sp, page, what }: { basePath: string; sp: ClubPageParams; page: Paged<unknown>; what: string }) {
   const cls = 'grid h-8 min-w-8 place-items-center rounded-lg px-1 text-[13px] tabular-nums'
   const link = (n: number, label: string, children: ReactNode) => (
-    <PendingLink key={label} href={listPageHref(basePath, sp, { page: n })} aria-label={label} className={`${cls} font-medium text-hmm-ink-2 transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus`}>
+    <PendingLink key={label} href={listPageHref(basePath, sp, { page: n })} aria-label={label} className={`${cls} font-medium text-hmm-ink-2 transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus`}>
       {children}
     </PendingLink>
   )
