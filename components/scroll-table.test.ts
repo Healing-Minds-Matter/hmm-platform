@@ -63,6 +63,7 @@ describe('ScrollTable (wide tables on phones)', () => {
 // Shared tables that Champion pages also use are checked in the Q3 block below.
 const SUPER_ADMIN_TABLE_FILES = [
   'app/(dashboard)/super-admin/certifications/audit/page.tsx',
+  'app/(dashboard)/super-admin/certifications/types-list.tsx',
   'app/(dashboard)/super-admin/champions/champions-list.tsx',
   'app/(dashboard)/super-admin/clubs/clubs-list.tsx',
   // The club and champion pages' tables live in one shared file.

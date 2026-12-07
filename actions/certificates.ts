@@ -10,6 +10,7 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { requireUser } from '@/lib/auth/guards.server'
 import { todayDateString } from '@/lib/org-date'
 import { TYPE_COLUMNS, formatCertDate, type CertificationTypeRow } from '@/lib/certification-types'
 import { currentDesignVersions, issueCertificatePdf } from '@/lib/certificate-issue.server'
@@ -18,6 +19,14 @@ import { ATTACHMENT_CONTENT_TYPES, attachmentContentError, checkAttachment, desc
 type ServerClient = Awaited<ReturnType<typeof createClient>>
 
 export type CertActionState = { error?: string; success?: boolean; message?: string } | null
+
+// Release step 20: the shared guard (signed in, active, not waiting to replace
+// a temporary password) runs before the database is asked. The database still
+// decides permission and scope for the row itself (RLS).
+async function signedInClient(): Promise<ServerClient | { error: string }> {
+  const guard = await requireUser()
+  return guard.ok ? guard.caller.supabase : { error: guard.message }
+}
 
 const BUCKET = 'certification-files'
 const str = (formData: FormData, key: string) => ((formData.get(key) as string | null) ?? '').trim()
@@ -205,7 +214,8 @@ export async function removeCertificateAction(_prev: CertActionState, formData: 
   const reason = str(formData, 'reason')
   const invalid = validateRemoval(category, reason)
   if (invalid) return { error: invalid }
-  const supabase = await createClient()
+  const supabase = await signedInClient()
+  if ('error' in supabase) return { error: supabase.error }
   const { error } = await supabase.rpc('remove_certificate', { p_id: id, p_category: category, p_reason: reason })
   if (error) return { error: describeCertError(error) }
   revalidateProfiles()
@@ -213,7 +223,8 @@ export async function removeCertificateAction(_prev: CertActionState, formData: 
 }
 
 export async function restoreCertificateAction(_prev: CertActionState, formData: FormData): Promise<CertActionState> {
-  const supabase = await createClient()
+  const supabase = await signedInClient()
+  if ('error' in supabase) return { error: supabase.error }
   const { error } = await supabase.rpc('restore_certificate', { p_id: str(formData, 'certificate_id') })
   if (error) return { error: describeCertError(error) }
   revalidateProfiles()
@@ -230,7 +241,8 @@ export async function addCertificateToManyAction(_prev: BulkAwardState, formData
   const holderIds = [...new Set(formData.getAll('holder_ids').map(String).filter(id => UUID_RE.test(id)))]
   if (!holderIds.length) return { error: 'Select at least one person.' }
   if (holderIds.length > 200) return { error: 'Select at most 200 people at a time.' }
-  const supabase = await createClient()
+  const supabase = await signedInClient()
+  if ('error' in supabase) return { error: supabase.error }
   const type = await loadType(supabase, str(formData, 'type_id'))
   const achievedOn = str(formData, 'achieved_on')
   const format = str(formData, 'format') || 'physical'
@@ -250,6 +262,10 @@ export async function addCertificateToManyAction(_prev: BulkAwardState, formData
     const name = names.get(id) ?? 'Unknown person'
     const prev = previous.get(id)
     if (prev && achievedOn <= prev) { done.push({ name, ok: false, note: `Already has ${type!.name} from ${formatCertDate(prev)}` }); continue }
+    // Release step 20: the same per-person check as adding one certificate
+    // (a Champion only for their own club's people). RLS refuses it too.
+    const { data: inScope } = await supabase.rpc('cert_in_scope', { p_holder: id })
+    if (inScope !== true) { done.push({ name, ok: false, note: 'You can’t add certificates for this person.' }); continue }
     const { error } = await supabase.from('certificates').insert({ holder_id: id, type_id: type!.id, achieved_on: achievedOn, format: format as CertificateFormat })
     done.push(error ? { name, ok: false, note: describeCertError(error) } : { name, ok: true, note: prev ? 'Renewed' : undefined })
   }

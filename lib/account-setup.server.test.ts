@@ -69,6 +69,19 @@ describe('hasSignedIn', () => {
 })
 
 describe('issueAccountSetupInvite', () => {
+  it('release review L2: with no site address on a deployed site, it stops before anything changes', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SITE_URL', '')
+    vi.stubEnv('NODE_ENV', 'production')
+    try {
+      await expect(issueAccountSetupInvite({ userId: USER, requestedBy: CHAMPION })).rejects.toThrow(/NEXT_PUBLIC_SITE_URL is not set/)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+    expect(invites()).toEqual([])
+    expect(passwordWrites()).toEqual([])
+    expect(h.emails).toEqual([])
+  })
+
   it('emails a link to the account’s own sign-in address, storing only the token’s hash', async () => {
     expect(await issueAccountSetupInvite({ userId: USER, requestedBy: CHAMPION, siteUrl: 'https://hmm.test' })).toEqual({ ok: true })
     const email = h.emails[0]

@@ -158,6 +158,7 @@ export function OnboardingWidget({
       {showAll && (
         <ClubTableModal
           title="New gatekeepers by club"
+          heading="Club Onboarding Progress — All Clubs"
           rows={data}
           columns={[{ key: 'count', label: 'New', value: r => r.count }]}
           defaultSort="count"
