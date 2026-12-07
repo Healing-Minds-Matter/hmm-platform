@@ -3,8 +3,8 @@
 // A type's design versions on the redesigned type page (Story 10.4; portal
 // redesign, Dec 2026): version, when and by whom it was saved, certificates
 // issued with it, and View / Download PDF / Print. View opens a side sheet
-// that can switch versions, show placeholders and edit a copy, the same as
-// the shared DesignVersions (still used by the design editor until CT7).
+// that can switch versions, show placeholders and edit a copy. Also shown
+// under the designer, where the version being copied is marked.
 
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -14,11 +14,12 @@ import { ScrollTable } from '@/components/scroll-table'
 import { Badge } from '@/components/certifications/cert-ui'
 import { CertificatePreview } from '@/components/certifications/certificate-preview'
 import { downloadBlob, fetchPdf, printBlob } from '@/components/certifications/pdf-actions'
-import type { VersionRow } from '@/components/certifications/design-versions'
-import { EDIT_COPY_HINT, EDIT_COPY_LABEL, designLabel, type PlaceholderValues } from '@/lib/certificate-design'
+import { EDIT_COPY_HINT, EDIT_COPY_LABEL, designLabel, type Design, type PlaceholderValues } from '@/lib/certificate-design'
 import { formatCertDate } from '@/lib/certification-types'
 import { isoToOrgDateTime } from '@/lib/org-date'
 import { BTN_PRIMARY, BTN_SECONDARY, CONTROL, Icon, LABEL, Sheet, SheetFooter, SheetHeader } from '../../clubs/club-sheet'
+
+export type VersionRow = { version: number; design: Design; created_at: string; created_by_name: string | null; issued: number }
 
 const DOWNLOAD = <><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" /></>
 const PRINT = <><path d="M6 9V3h12v6" /><rect x="3" y="9" width="18" height="8" rx="2" /><path d="M6 14h12v7H6z" /></>
@@ -45,7 +46,7 @@ function usePdf(typeId: string) {
   return { busy, error, run }
 }
 
-export function TypeVersions({ typeId, typeName, versions, assets, sample, placeholders, canEdit }: {
+export function TypeVersions({ typeId, typeName, versions, assets, sample, placeholders, canEdit, editingFrom = null }: {
   typeId: string
   typeName: string
   versions: VersionRow[]          // newest first
@@ -53,6 +54,7 @@ export function TypeVersions({ typeId, typeName, versions, assets, sample, place
   sample: PlaceholderValues
   placeholders: PlaceholderValues
   canEdit: boolean
+  editingFrom?: number | null     // on the designer: the version being edited as a copy
 }) {
   const [viewing, setViewing] = useState<number | null>(null)
   const { busy, error, run } = usePdf(typeId)
@@ -77,6 +79,7 @@ export function TypeVersions({ typeId, typeName, versions, assets, sample, place
                   <span className="flex flex-wrap items-center gap-2">
                     <b className="font-semibold">v{v.version}</b>
                     {v.version === current && <Badge tone="ok" theme="hmm">Current</Badge>}
+                    {v.version === editingFrom && <Badge tone="info" theme="hmm">Editing a copy</Badge>}
                   </span>
                   <small className="text-[12px] text-hmm-muted">{designLabel(v.design)}</small>
                 </th>
