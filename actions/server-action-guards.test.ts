@@ -101,7 +101,7 @@ beforeEach(() => {
 })
 
 describe('Clubs: create and edit are Super Admin only', () => {
-  const newClub = { club_code: 'ZZ-STEP20', name: 'ZZ Step 20 Club', location: 'Colombo' }
+  const newClub = { club_code: 'ZZ-STEP20', name: 'ZZ Step 20 Club', location: 'Colombo', district: 'Colombo' }
   const edit = { club_id: CLUB_A, name: 'ZZ Renamed', location: 'Kandy' }
 
   it.each([['a Champion', CHAMPION], ['a Gatekeeper', GATEKEEPER]])('refuses %s creating a club, before any database call', async (_label, who) => {
