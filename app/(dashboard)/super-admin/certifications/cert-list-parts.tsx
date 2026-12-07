@@ -46,7 +46,7 @@ function KpiCard({ icon, label, hot = false, delay, value, children }: {
         </span>
         {label}
       </h2>
-      <div className="flex min-h-[104px] flex-1 flex-col justify-end gap-2.5 rounded-[14px] border border-hmm-line bg-hmm-inset p-4">
+      <div className="flex min-h-[104px] flex-1 flex-col justify-between gap-2.5 rounded-[14px] border border-hmm-line bg-hmm-inset p-4">
         <p className={`font-[family-name:var(--font-jakarta)] text-[32px] font-extrabold leading-none tracking-[-0.02em] tabular-nums ${hot ? 'text-hmm-amber-ink' : 'text-hmm-ink'}`}>
           {value.toLocaleString()}
         </p>
@@ -76,7 +76,7 @@ export function CertKpis({ types, holding, waiting }: {
         <KpiCard icon={INBOX} label="Waiting for review" delay={120} value={waiting} hot={waiting > 0}>
           Self-reported, from other organisations
           {waiting > 0 && (
-            <> <Link href={`${BASE}/reviews`} className="rounded font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">Review now →</Link></>
+            <> <Link href={`${BASE}/reviews`} className="whitespace-nowrap rounded font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">Review now →</Link></>
           )}
         </KpiCard>
       )}
