@@ -7,6 +7,7 @@ import { useState, useTransition } from 'react'
 import { eventTypeLabel, eventTypeStyle } from './event-type'
 import { cancelEventAction } from '@/actions/events'
 import { formatOrgDate, formatOrgTime } from '@/lib/org-date'
+import { ModalOverlay } from '@/components/modal-overlay'
 
 interface EventDetail {
   id: string
@@ -55,9 +56,11 @@ export function EventDetailPanel({ event, closeHref, editHref }: { event: EventD
   const router = useRouter()
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(86,86,86,0.41)] p-4 backdrop-blur-sm font-[family-name:var(--font-inter)]">
-      <Link href={closeHref} scroll={false} className="absolute inset-0" aria-label="Close" />
-      <div role="dialog" aria-modal="true" aria-labelledby="event-detail-title" className="relative z-10 max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-[0_25px_50px_-12px_rgba(0,0,0,0.25)]">
+    // Shared pop-up (HMM-456): focus stays inside, Esc and a click outside
+    // close it the same way as the X (back to the calendar), and focus returns
+    // to the event that opened it. Named by the event title heading.
+    <ModalOverlay onClose={() => router.push(closeHref, { scroll: false })} maxWidth={512}>
+      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 font-[family-name:var(--font-inter)] shadow-[0_25px_50px_-12px_rgba(0,0,0,0.25)]">
         <div className="mb-4 flex items-start justify-between">
           <span
             style={{ backgroundColor: style.pillBg, color: style.pillText }}
@@ -149,7 +152,7 @@ export function EventDetailPanel({ event, closeHref, editHref }: { event: EventD
           </div>
         )}
       </div>
-    </div>
+    </ModalOverlay>
   )
 }
 

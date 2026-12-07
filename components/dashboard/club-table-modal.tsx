@@ -20,12 +20,15 @@ export type ClubColumn<Row> = {
 
 export function ClubTableModal<Row extends { club_id: string; club_name: string }>({
   title,
+  heading,
   rows,
   columns,
   defaultSort,
   onClose,
 }: {
   title: string
+  /** The whole pop-up title, when it shouldn't read "{title}: all clubs". */
+  heading?: string
   rows: Row[]
   columns: ClubColumn<Row>[]
   defaultSort: string
@@ -52,7 +55,7 @@ export function ClubTableModal<Row extends { club_id: string; club_name: string 
     <ModalOverlay onClose={onClose} maxWidth={560}>
       <div className="hmm-chrome hmm-pop flex max-h-[80vh] flex-col overflow-hidden rounded-[20px] border border-hmm-line bg-hmm-surface text-hmm-ink shadow-hmm-lg font-[family-name:var(--font-inter)]">
         <div className="flex items-center justify-between gap-3 border-b border-hmm-line px-5 py-4">
-          <h2 className="font-[family-name:var(--font-inter)]! text-[15.5px] font-semibold! tracking-[-0.01em]!">{title}: all clubs</h2>
+          <h2 className="font-[family-name:var(--font-inter)]! text-[15.5px] font-semibold! tracking-[-0.01em]!">{heading ?? `${title}: all clubs`}</h2>
           <button
             type="button"
             onClick={onClose}

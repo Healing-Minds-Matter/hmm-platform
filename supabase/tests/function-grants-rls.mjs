@@ -19,6 +19,7 @@ const CALLS = {
   cert_in_scope: { p_holder: Z },
   certification_stats: {},
   club_certified_people: {},
+  club_list_figures: { p_club_ids: [Z] }, // Release Readiness row V
   event_details_extra: { p_event_id: Z },
   event_registrants: { p_event_id: Z },
   event_registration_counts: { p_event_ids: [Z] },

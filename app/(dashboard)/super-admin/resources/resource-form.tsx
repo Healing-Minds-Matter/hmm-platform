@@ -7,6 +7,7 @@ import { updateResourceAction, type ResourceActionState } from '@/actions/resour
 import { categoryOptions, type ResourceCategory } from '@/lib/resource-categories'
 import { FormErrorsProvider, useFormErrors } from '@/hooks/use-form-errors'
 import { FieldError } from '@/components/field-error'
+import { ModalOverlay } from '@/components/modal-overlay'
 import { formLevelError } from '@/lib/form-errors'
 import { todayDateString } from '@/lib/org-date'
 import { RESOURCE_FILE_RULES } from '@/lib/resource-file-types'
@@ -341,11 +342,14 @@ export function EditResourceForm({ resource, categories, onClose }: { resource: 
       </form>
 
       {confirmOpen && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="reschedule-confirm-title"
+        // Shared pop-up (HMM-456): focus stays inside, Esc or a click outside
+        // = Cancel, and focus returns to Publish / Save Changes. Sits above
+        // the Edit Resource pop-up (z-[60]) with the same black backdrop.
+        <ModalOverlay
+          onClose={() => setConfirmOpen(false)}
+          maxWidth={420}
+          backdropClassName="z-[60] bg-black/40"
+          returnFocusRef={publishButtonRef}
         >
           <div className="w-full max-w-[420px] rounded-2xl bg-white p-6 shadow-[0_25px_50px_-12px_rgba(0,0,0,0.25)]">
             <h2 id="reschedule-confirm-title" className="text-[16px] font-bold text-[#0F172A]">
@@ -372,7 +376,7 @@ export function EditResourceForm({ resource, categories, onClose }: { resource: 
               </button>
             </div>
           </div>
-        </div>
+        </ModalOverlay>
       )}
     </div>
   )
