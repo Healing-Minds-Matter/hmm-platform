@@ -2,6 +2,7 @@ import 'server-only'
 import crypto from 'crypto'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { writeAuditLog } from '@/lib/audit'
+import { siteUrl as configuredSiteUrl } from '@/lib/site-url.server'
 import { sendEmailChangeConfirmation, sendEmailChangeNotice } from '@/lib/send-email'
 import { cancelAccountSetupInvites, hasSignedIn, issueAccountSetupInvite, revokeUserSessions } from '@/lib/account-setup.server'
 
@@ -38,6 +39,8 @@ export async function requestAccountEmailChange(params: {
   requestedBy: string
   siteUrl?: string
 }): Promise<{ ok: true } | { error: string; field?: 'email' }> {
+  // Checked first, so a missing site address stops before anything changes.
+  const siteUrl = params.siteUrl ?? configuredSiteUrl()
   const admin = createAdminClient()
   const newEmail = params.newEmail.trim().toLowerCase()
   if (await emailTaken(admin, newEmail, params.userId)) {
@@ -61,7 +64,6 @@ export async function requestAccountEmailChange(params: {
   })
   if (error) return { error: 'Could not start the email change. Please try again.' }
 
-  const siteUrl = params.siteUrl ?? process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'
   const sent = await sendEmailChangeConfirmation({
     to: newEmail,
     fullName: params.fullName,

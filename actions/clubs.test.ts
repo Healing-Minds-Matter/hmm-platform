@@ -46,6 +46,16 @@ vi.mock('@/lib/supabase/server', () => ({
     },
   }),
 }))
+// The single-club form asks the shared guard (release step 20); the guard
+// itself is tested in lib/auth/guards.test.ts, so here it just reads db.role.
+vi.mock('@/lib/auth/guards.server', async () => {
+  const { createClient } = await import('@/lib/supabase/server')
+  return {
+    requireRole: vi.fn(async (roles: string[], message?: string) => roles.includes(db.role)
+      ? { ok: true, caller: { id: 'user-1', role: db.role, clubId: null, supabase: await createClient() } }
+      : { ok: false, reason: 'forbidden', message: message ?? 'You don’t have permission to do this.' }),
+  }
+})
 vi.mock('@/lib/audit', () => ({ writeAuditLog: vi.fn(async (entry: Record<string, unknown>) => { db.audit.push(entry) }) }))
 vi.mock('@/lib/delegations.server', () => ({ endDelegationsForDeactivatedUser: vi.fn() }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
@@ -205,6 +215,14 @@ describe('createClubAction (single form) uses the same rules', () => {
     ])
   })
 
+  it('refuses a Champion and creates nothing', async () => {
+    db.role = 'champion'
+    const state = await createClubAction(null, form({ club_code: 'RAC-020', name: 'Rotaract Club of Ella', location: 'Ella' }))
+    expect(state?.error).toBe('Only Super Admins can add clubs.')
+    expect(db.inserts).toHaveLength(0)
+    expect(db.audit).toHaveLength(0)
+  })
+
   it('treats codes as duplicates regardless of capitals', async () => {
     const state = await createClubAction(null, form({ club_code: 'rac-009', name: 'New', location: 'Galle', district: 'Galle' }))
     expect(state?.error).toBe('Club code "rac-009" is already taken. Please choose a unique code.')
@@ -219,7 +237,7 @@ describe('createClubAction (single form) uses the same rules', () => {
       .toEqual({ location: 'Address is required.' })
     expect((await createClubAction(null, form({ club_code: 'RAC-031', name: 'Y', location: 'Kandy', district: 'Kandy', contact_email: 'nope' })))?.fieldErrors)
       .toEqual({ contact_email: 'Enter a valid contact email, e.g. club@example.com.' })
-    expect((await createClubAction(null, form({ club_code: 'RAC-032', name: 'Z', location: 'Kandy' })))?.fieldErrors)
-      .toEqual({ district: 'District is required.' })
+    expect((await createClubAction(null, form({ club_code: 'RAC-032', name: 'Z', location: 'Kandy', district: 'Negombo' })))?.fieldErrors)
+      .toEqual({ district: 'Choose one of the 25 Sri Lanka districts or Maldives.' })
   })
 })

@@ -20,6 +20,7 @@ const s = vi.hoisted(() => ({
   // Fix 1 (HMM-195): the signed-in recovery session for resetPasswordAction.
   sessionEmail: 'a@example.com',
   updateUserFails: false,
+  sendDelayMs: 0, // how long Supabase takes to send the reset email
 }))
 
 function fakeRpc(fn: string, a: Record<string, unknown>) {
@@ -58,6 +59,13 @@ function fakeRpc(fn: string, a: Record<string, unknown>) {
 }
 
 vi.mock('server-only', () => ({}))
+// Release review L5: Forgot password waits a minimum time. Off here (fake
+// timers), except in the timing tests, which switch it on.
+const timing = vi.hoisted(() => ({ real: false }))
+vi.mock('@/lib/auth/even-timing.server', async orig => {
+  const m = await orig<typeof import('@/lib/auth/even-timing.server')>()
+  return { ...m, withMinimumDuration: <T,>(work: () => Promise<T>, ms?: number) => (timing.real ? m.withMinimumDuration(work, ms) : work()) }
+})
 vi.mock('@/lib/supabase/admin', () => ({
   createAdminClient: () => ({
     rpc: async (fn: string, a: Record<string, unknown>) => fakeRpc(fn, a),
@@ -80,7 +88,11 @@ vi.mock('@/lib/supabase/server', () => ({
         // Supabase answers an unknown email and a wrong password the same way.
         return s.passwords.get(email) === password ? { error: null } : { error: { message: 'Invalid login credentials', status: 400 } }
       },
-      resetPasswordForEmail: async (email: string) => { s.resetEmails.push(email); return { error: null } },
+      resetPasswordForEmail: async (email: string) => {
+        if (s.sendDelayMs) await new Promise(r => setTimeout(r, s.sendDelayMs))
+        s.resetEmails.push(email)
+        return { error: null }
+      },
       getUser: async () => ({ data: { user: { id: 'u1', email: s.sessionEmail } } }),
       updateUser: async ({ password }: { password: string }) => {
         if (s.updateUserFails) return { error: { message: 'expired', status: 401 } }
@@ -111,6 +123,7 @@ vi.mock('@/lib/password-history.server', () => ({ isPasswordReused: async () => 
 vi.mock('next/navigation', () => ({ redirect: (to: string) => { throw new Error(`redirect:${to}`) } }))
 
 import { forgotPasswordAction, loginAction, resetPasswordAction } from '@/actions/auth'
+import { FORGOT_PASSWORD_MIN_MS } from '@/lib/auth/even-timing.server'
 
 const KNOWN = 'champion@example.com'
 const RIGHT = 'Correct-Horse-9!'
@@ -131,7 +144,7 @@ beforeEach(() => {
   s.rows.clear(); s.signIns = []; s.resetEmails = []; s.audit = []
   s.passwords = new Map([[KNOWN, RIGHT]])
   s.ip = '203.0.113.7'; s.spoofedForwardedFor = null; s.rpcFails = false; s.signInOutage = null
-  s.sessionEmail = KNOWN; s.updateUserFails = false
+  s.sessionEmail = KNOWN; s.updateUserFails = false; s.sendDelayMs = 0; timing.real = false
   vi.stubEnv('VERCEL', '1')
   vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'test-secret')
   vi.useFakeTimers()
@@ -303,6 +316,36 @@ describe('Review Finding 10: password-reset requests', () => {
     s.passwords.set('fresh@example.com', 'x')
     expect(await requestReset('fresh@example.com')).toEqual({ sent: true })
     expect(s.resetEmails).toHaveLength(0)
+  })
+})
+
+/** The answer, and how long (in fake milliseconds) it took. */
+async function timed<T>(run: () => Promise<T>) {
+  const start = Date.now()
+  let ms = 0
+  const p = run().finally(() => { ms = Date.now() - start })
+  await vi.advanceTimersByTimeAsync(10_000)
+  return { result: await p, ms }
+}
+
+describe('Release review L5: Forgot password takes the same time for real and unknown emails', () => {
+  it('a real account and an unknown email get the same reply after the same wait', async () => {
+    timing.real = true
+    s.sendDelayMs = 800 // sending the email is the slow part
+    const real = await timed(() => requestReset(KNOWN))
+    const unknown = await timed(() => requestReset('nobody@example.com'))
+    expect(s.resetEmails).toEqual([KNOWN]) // only the real account gets the email
+    expect(unknown.result).toEqual(real.result)
+    expect(real.result).toEqual({ sent: true })
+    expect(real.ms).toBe(FORGOT_PASSWORD_MIN_MS)
+    expect(unknown.ms).toBe(FORGOT_PASSWORD_MIN_MS)
+  })
+
+  it('over the request limit, the reply and wait are the same too', async () => {
+    timing.real = true
+    for (let i = 0; i < 3; i++) await timed(() => requestReset(KNOWN))
+    const limited = await timed(() => requestReset(KNOWN))
+    expect(limited).toEqual({ result: { sent: true }, ms: FORGOT_PASSWORD_MIN_MS })
   })
 })
 

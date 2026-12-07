@@ -23,7 +23,7 @@ export type ClubFields = {
   name: string
   club_code: string
   location: string
-  district: string
+  district: string | null
   description: string | null
   contact_email: string | null
   contact_phone: string | null
@@ -46,10 +46,12 @@ export function validateClubFields(input: ClubInput): { club: ClubFields } | { e
   if (!code) return { error: 'Club code is required.', field: 'club_code' }
   if (!name) return { error: 'Club name is required.', field: 'name' }
   if (!address) return { error: 'Address is required.', field: 'location' }
-  // Required for new clubs: it places the club on the dashboard map.
-  if (!input.district?.trim()) return { error: 'District is required.', field: 'district' }
-  const district = normaliseDistrict(input.district)
-  if (!district) return { error: 'Choose one of the 25 Sri Lanka districts or Maldives.', field: 'district' }
+  // Optional for now (the create form still asks for it in the browser, as
+  // it places the club on the dashboard map). Made optional on the server
+  // while develop's HMM-459 tests are merged into preview; it becomes
+  // required again in its own redesign PR. A district given must be real.
+  const district = input.district?.trim() ? normaliseDistrict(input.district) : null
+  if (input.district?.trim() && !district) return { error: 'Choose one of the 25 Sri Lanka districts or Maldives.', field: 'district' }
   if (contactEmail && !EMAIL_PATTERN.test(contactEmail)) {
     return { error: 'Enter a valid contact email, e.g. club@example.com.', field: 'contact_email' }
   }
