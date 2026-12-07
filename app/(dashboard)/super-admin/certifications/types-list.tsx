@@ -24,13 +24,13 @@ const th = 'whitespace-nowrap border-b border-hmm-line px-[18px] py-3 text-left 
 const td = 'border-b border-hmm-line px-[18px] py-3 align-middle'
 const iconBtn = 'grid h-8 w-8 place-items-center rounded-lg text-hmm-muted transition-colors hover:bg-hmm-subtle hover:text-hmm-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus'
 
-function status(t: CertificationTypeRow): { label: string; tone: Tone; note: string | null } {
+export function typeStatus(t: CertificationTypeRow): { label: string; tone: Tone; note: string | null } {
   if (t.status === 'retired') return { label: 'Retired', tone: 'grey', note: t.returns_on ? `Returns ${formatCertDate(t.returns_on)}` : null }
   if (t.status === 'retiring') return { label: 'Retirement scheduled', tone: 'warn', note: t.retire_on ? `Retires ${formatCertDate(t.retire_on)}` : null }
   return { label: 'Active', tone: 'ok', note: null }
 }
 
-const validity = (t: CertificationTypeRow) => (t.validity_value == null || !t.validity_unit ? 'Lifetime' : validityLabel(t))
+export const typeValidity = (t: CertificationTypeRow) => (t.validity_value == null || !t.validity_unit ? 'Lifetime' : validityLabel(t))
 
 export function TypesList({ types, holders }: { types: CertificationTypeRow[]; holders: Record<string, number> }) {
   if (types.length === 0) {
@@ -59,7 +59,7 @@ export function TypesList({ types, holders }: { types: CertificationTypeRow[]; h
           {types.map(t => {
             const href = `${BASE}/${t.id}`
             const off = t.status === 'retired'
-            const s = status(t)
+            const s = typeStatus(t)
             return (
               <LinkRow key={t.id} href={href} className="cursor-pointer transition-colors hover:bg-hmm-subtle [&:last-child>*]:border-b-0">
                 <th scope="row" className={`${td} text-left font-normal`}>
@@ -82,7 +82,7 @@ export function TypesList({ types, holders }: { types: CertificationTypeRow[]; h
                 <td className={td}>
                   <code className="whitespace-nowrap rounded-md bg-hmm-subtle px-[7px] py-0.5 font-mono text-[12px] font-semibold text-hmm-ink">{t.code}</code>
                 </td>
-                <td className={`${td} whitespace-nowrap`}>{validity(t)}</td>
+                <td className={`${td} whitespace-nowrap`}>{typeValidity(t)}</td>
                 <td className={`${td} whitespace-nowrap text-hmm-muted`}>{programmePeriodLabel(t)}</td>
                 <td className={td}>
                   <span className="flex flex-col items-start gap-1">
