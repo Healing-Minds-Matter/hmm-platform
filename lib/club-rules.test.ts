@@ -48,9 +48,8 @@ describe('validateClubFields', () => {
     expect(validateClubFields({ ...base, address: undefined })).toEqual({ error: 'Address is required.', field: 'location' })
   })
 
-  it('takes a district from the list and stores its usual spelling; none is allowed for now', () => {
-    const none = validateClubFields({ ...base, district: ' ' })
-    expect('club' in none && none.club.district).toBeNull()
+  it('requires a district from the list and stores its usual spelling', () => {
+    expect(validateClubFields({ ...base, district: ' ' })).toEqual({ error: 'District is required.', field: 'district' })
     expect(validateClubFields({ ...base, district: 'Negombo' })).toEqual({
       error: 'Choose one of the 25 Sri Lanka districts or Maldives.', field: 'district',
     })
