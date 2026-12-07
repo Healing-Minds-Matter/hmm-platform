@@ -6,6 +6,7 @@ import { EventsCalendar } from '@/app/(dashboard)/super-admin/events/events-cale
 import { parseCalendarView, viewRange } from '@/app/(dashboard)/super-admin/events/date-grid'
 import { fromOrgWallClock, toOrgWallClock } from '@/lib/org-date'
 import { EVENT_CLUBS_EMBED, canManageEvent, eventClubsLabel, isEventForClub } from '@/lib/event-clubs'
+import { orIlikeContains } from '@/lib/search-filter'
 
 export const metadata = { title: 'Events & Calendar — HMM Champion' }
 
@@ -59,7 +60,9 @@ export default async function ChampionEventsPage({
     eventsQuery = eventsQuery.gte('starts_at', fromOrgWallClock(range.start).toISOString()).lt('starts_at', fromOrgWallClock(range.endExclusive).toISOString())
   }
   if (typeFilter) eventsQuery = eventsQuery.eq('type', typeFilter)
-  if (q) eventsQuery = eventsQuery.or(`title.ilike.%${q}%,venue.ilike.%${q}%`)
+  // HMM-463: the typed text is plain text, never part of the filter itself.
+  const search = orIlikeContains(['title', 'venue'], q)
+  if (search) eventsQuery = eventsQuery.or(search)
 
   const [{ data: events }, { data: allForCounts }] = await Promise.all([
     eventsQuery,

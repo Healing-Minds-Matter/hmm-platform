@@ -13,6 +13,7 @@ import { loadCertSummary, type CertSummary } from '@/lib/cert-summary.server'
 import { fetchAllRows, listPageWindow } from '@/lib/fetch-all-rows'
 import { matchesCertFilter, personCertStatus } from '@/lib/cert-summary'
 import { certCan } from '@/lib/certifications.server'
+import { orIlikeContains } from '@/lib/search-filter'
 
 export const metadata = { title: 'Gatekeepers — HMM Champion' }
 
@@ -50,7 +51,8 @@ export default async function ChampionGatekeepersPage({
 
   const clubId = profile.club_id
   const userId = user.id
-  const search = q ? `full_name.ilike.%${q}%,email.ilike.%${q}%,phone.ilike.%${q}%,gatekeeper_code.ilike.%${q}%` : null
+  // HMM-463: the typed text is plain text, never part of the filter itself.
+  const search = orIlikeContains(['full_name', 'email', 'phone', 'gatekeeper_code'], q)
   // The club's Gatekeepers, or just the Champion's own row (`self`).
   // `countOnly`: the database counts the matches and sends no rows.
   function listQuery(who: 'gatekeepers' | 'self' | 'both', countOnly = false) {
