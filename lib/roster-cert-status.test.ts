@@ -59,3 +59,13 @@ describe('Gatekeepers list shows phone', () => {
     expect(src).toContain('rosterCertStatus(')
   })
 })
+
+// Tailwind v4: focus:outline-none sets the outline style to none, so the
+// focus-visible ring needs its own outline-solid to show (WCAG 2.4.7).
+describe('Gatekeepers list keyboard focus', () => {
+  it('the Gatekeeper name link shows a focus ring', () => {
+    const src = readFileSync(join(process.cwd(), 'components/hmm/club-page-parts.tsx'), 'utf8')
+    const link = src.match(/<Link href=\{`\/super-admin\/gatekeepers\/\$\{g\.id\}`\}[^>]*className="([^"]*)"/)
+    expect(link?.[1]).toContain('focus-visible:outline-solid')
+  })
+})

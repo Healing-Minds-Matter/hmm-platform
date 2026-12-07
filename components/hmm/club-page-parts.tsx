@@ -92,7 +92,7 @@ export function RosterTable({ basePath, sp, page, byHolder }: { basePath: string
                   <th scope="row" className={`${td} text-left font-normal`}>
                     <span className="flex min-w-[180px] max-w-[280px] items-center gap-2.5">
                       <span aria-hidden="true" className={`grid h-8 w-8 flex-none place-items-center rounded-full text-[11.5px] font-bold ${g.is_active ? 'bg-hmm-navy-soft text-hmm-navy' : 'bg-hmm-subtle text-hmm-muted'}`}>{initials(g.full_name)}</span>
-                      <Link href={`/super-admin/gatekeepers/${g.id}`} title={g.full_name} className="truncate rounded font-semibold hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">{g.full_name}</Link>
+                      <Link href={`/super-admin/gatekeepers/${g.id}`} title={g.full_name} className="truncate rounded font-semibold hover:underline focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus">{g.full_name}</Link>
                     </span>
                   </th>
                   <td className={`${td} text-hmm-ink-2`}>
