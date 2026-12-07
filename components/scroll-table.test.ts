@@ -77,6 +77,7 @@ const SUPER_ADMIN_TABLE_FILES = [
   'app/(dashboard)/super-admin/permissions/groups/[id]/page.tsx',
   'app/(dashboard)/super-admin/resources/categories/page.tsx',
   'components/certifications/design-versions.tsx',
+  'app/(dashboard)/super-admin/certifications/reviews/reviews-table.tsx',
   // The dashboard's per-club charts share one "View all clubs" table.
   'components/dashboard/club-table-modal.tsx',
   'components/dashboard/cert-types-card.tsx',
