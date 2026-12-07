@@ -3,5 +3,5 @@ import { todayDateString } from '@/lib/org-date'
 import { TypeForm } from '../../type-form'
 
 export default function NewTypeModal() {
-  return <RouteModal><TypeForm today={todayDateString()} inModal /></RouteModal>
+  return <RouteModal variant="sheet" maxWidth={560}><TypeForm today={todayDateString()} inModal /></RouteModal>
 }
