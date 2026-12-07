@@ -9,10 +9,11 @@ import { ScrollTable } from '@/components/scroll-table'
 import { PendingLink } from '@/components/hmm/pending-nav'
 import type { CurrentCert } from '@/lib/cert-summary'
 import { pageNumbers } from '@/lib/club-list'
-import { hasStarted, listPageHref, rosterBadge, type ClubPageParams, type Paged, type RosterBadge } from '@/lib/club-page'
+import { hasStarted, listPageHref, type ClubPageParams, type Paged, type RosterBadge } from '@/lib/club-page'
 import { eventTypeLabel, eventTypeStyle } from '@/app/(dashboard)/super-admin/events/event-type'
 // Event dates/times are shown in Sri Lanka time (see lib/org-date.ts).
 import { ORG_TIME_ZONE } from '@/lib/org-date'
+import { rosterCertStatus } from '@/lib/roster-cert-status'
 import { StatusPill } from '@/app/(dashboard)/super-admin/clubs/club-quick-view'
 import { LinkRow } from '@/app/(dashboard)/super-admin/clubs/[id]/link-row'
 
@@ -61,7 +62,7 @@ export const PINNED_THEME = [
 
 // ── Tables ────────────────────────────────────────────────────────────────────
 
-export type Gk = { id: string; full_name: string; email: string; is_active: boolean }
+export type Gk = { id: string; full_name: string; email: string; phone: string | null; is_active: boolean }
 export type Ev = { id: string; title: string; type: string; type_description: string | null; starts_at: string; ends_at: string | null; venue: string | null; max_participants: number | null }
 
 export function RosterTable({ basePath, sp, page, byHolder }: { basePath: string; sp: ClubPageParams; page: Paged<Gk>; byHolder: Map<string, CurrentCert[]> }) {
@@ -70,19 +71,20 @@ export function RosterTable({ basePath, sp, page, byHolder }: { basePath: string
   }
   return (
     <>
-      <ScrollTable label="Gatekeepers" minWidth={680} className={PINNED_THEME}>
+      <ScrollTable label="Gatekeepers" minWidth={760} className={PINNED_THEME}>
         <table className="w-full border-collapse text-[13.5px] text-hmm-ink">
           <thead>
             <tr>
               <th scope="col" className={th}>Name</th>
-              <th scope="col" className={th}>Email</th>
+              <th scope="col" className={th}>Email &amp; phone</th>
               <th scope="col" className={th}>Certification</th>
               <th scope="col" className={th}>Status</th>
             </tr>
           </thead>
           <tbody>
             {page.rows.map(g => {
-              const badge = rosterBadge(g.is_active, byHolder.get(g.id))
+              // HMM-465: per-person status (any certification type) with the date that matters.
+              const cert = rosterCertStatus(g.is_active, byHolder.get(g.id))
               return (
                 <LinkRow key={g.id} href={`/super-admin/gatekeepers/${g.id}`} className={`cursor-pointer transition-colors hover:bg-hmm-subtle [&:last-child>*]:border-b-0 ${g.is_active ? '' : 'text-hmm-muted'}`}>
                   {/* Sheet row 19: Super Admins can open every Gatekeeper's profile. */}
@@ -92,9 +94,15 @@ export function RosterTable({ basePath, sp, page, byHolder }: { basePath: string
                       <Link href={`/super-admin/gatekeepers/${g.id}`} title={g.full_name} className="truncate rounded font-semibold hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">{g.full_name}</Link>
                     </span>
                   </th>
-                  <td className={`${td} text-hmm-ink-2`}><span className="block max-w-[200px] truncate" title={g.email}>{g.email}</span></td>
+                  <td className={`${td} text-hmm-ink-2`}>
+                    <span className="block max-w-[220px] truncate" title={g.email}>{g.email}</span>
+                    {g.phone
+                      ? <span className="mt-0.5 block max-w-[220px] truncate text-[12.5px] text-hmm-muted" title={g.phone}>{g.phone}</span>
+                      : <span className="mt-0.5 block text-[12.5px] text-hmm-muted"><span aria-hidden="true">—</span><span className="sr-only">No phone</span></span>}
+                  </td>
                   <td className={td}>
-                    <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-[3px] text-[12px] font-semibold ${BADGE[badge.tone]}`}>{badge.text}</span>
+                    <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-[3px] text-[12px] font-semibold ${BADGE[cert.tone]}`}>{cert.text}</span>
+                    {cert.detail && <span className="mt-1 block whitespace-nowrap text-[12px] text-hmm-muted">{cert.detail}</span>}
                   </td>
                   <td className={td}><StatusPill active={g.is_active} inactiveLabel="Inactive" /></td>
                 </LinkRow>
