@@ -8,6 +8,7 @@
 
 import { useActionState, useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
+import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import { ModalOverlay } from '@/components/modal-overlay'
 import { ScrollTable } from '@/components/scroll-table'
@@ -41,7 +42,7 @@ const PINNED_THEME = [
 const th = 'whitespace-nowrap border-b border-hmm-line px-[18px] py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-hmm-muted'
 const td = 'border-b border-hmm-line px-[18px] py-3 align-middle'
 const SMALL = 'h-8 rounded-lg px-3 text-[12.5px]'
-const BTN_DANGER = `${BTN} bg-hmm-err text-white hover:opacity-90`
+const BTN_DANGER = `${BTN} bg-hmm-err text-white hover:opacity-90 [.hmm-dark_&]:text-[#0A1322]`
 
 const initials = (name: string) => name.trim().split(/[\s-]+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase()
 
@@ -154,15 +155,13 @@ export function ReviewsTable({ filter, rows, tally, perms, today }: {
         </ScrollTable>
       )}
 
-      {popup?.kind === 'verify' && (
-        <ModalOverlay onClose={close} maxWidth={440}>
-          <VerifyConfirm row={popup.row} onClose={close} onDone={done} />
-        </ModalOverlay>
-      )}
-      {popup?.kind === 'dismiss' && (
-        <ModalOverlay onClose={close} variant="sheet" maxWidth={560}>
-          <DismissSheet row={popup.row} onClose={close} onDone={done} />
-        </ModalOverlay>
+      {/* Rendered into <body>: the card around this table moves on hover
+          (.hmm-card:hover transform), which would trap a fixed overlay inside it. */}
+      {popup && createPortal(
+        popup.kind === 'verify'
+          ? <ModalOverlay onClose={close} maxWidth={440}><VerifyConfirm row={popup.row} onClose={close} onDone={done} /></ModalOverlay>
+          : <ModalOverlay onClose={close} variant="sheet" maxWidth={560}><DismissSheet row={popup.row} onClose={close} onDone={done} /></ModalOverlay>,
+        document.body,
       )}
     </>
   )
