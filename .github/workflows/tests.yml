@@ -58,9 +58,12 @@ jobs:
 
       - run: npm ci
 
+      # Pinned, not `latest` (HMM-468): `latest` looks up the newest release
+      # on the GitHub API every run and sometimes hits its rate limit. To move
+      # to a newer CLI, bump this version by hand.
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.5.0
 
       # Locally, [auth.email] enable_signup = false turns off email sign-in
       # completely, so test users couldn't sign in. In this job only, email
