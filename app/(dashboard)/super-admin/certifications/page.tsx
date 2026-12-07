@@ -1,8 +1,8 @@
 import type { CSSProperties } from 'react'
 import { createClient } from '@/lib/supabase/server'
-import { holderCounts, loadTypes, waitingReviewCount } from '@/lib/certifications.server'
-import { loadCertificationFigures } from '@/components/certifications/certification-figures-card'
+import { holderCounts } from '@/lib/certifications.server'
 import { CertificationsHeader, CertKpis, CertTabBar } from './cert-list-parts'
+import { loadCertHeader } from './cert-header-data'
 import { TypesList } from './types-list'
 
 export const metadata = { title: 'Certifications — HMM Super Admin' }
@@ -10,20 +10,7 @@ export const metadata = { title: 'Certifications — HMM Super Admin' }
 // Certifications, Types tab (portal redesign, Dec 2026).
 export default async function CertificationsPage() {
   const supabase = await createClient()
-  const [types, holders, waiting, figures] = await Promise.all([
-    loadTypes(supabase),
-    holderCounts(supabase),
-    waitingReviewCount(supabase),
-    loadCertificationFigures({ kind: 'all' }),
-  ])
-  const byStatus = {
-    active: types.filter(t => t.status === 'active').length,
-    retiring: types.filter(t => t.status === 'retiring').length,
-    retired: types.filter(t => t.status === 'retired').length,
-  }
-  // Active Champions and Gatekeepers in active clubs who hold at least one
-  // current certificate, any type (the same people the dashboard counts).
-  const holding = figures ? figures.people.length - figures.withoutCertifications : 0
+  const [{ types, byStatus, holding, waiting }, holders] = await Promise.all([loadCertHeader(supabase), holderCounts(supabase)])
 
   return (
     // data-hmm-page: redesigned page, so the portal background shows through.
