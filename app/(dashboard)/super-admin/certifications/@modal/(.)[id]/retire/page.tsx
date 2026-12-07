@@ -6,5 +6,5 @@ import { RetireForm } from '../../../retire-form'
 export default async function Modal({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const { type, impact } = await loadTypeForForm(id)
-  return <RouteModal><RetireForm type={type} impact={impact} today={todayDateString()} inModal /></RouteModal>
+  return <RouteModal variant="sheet" maxWidth={560}><RetireForm type={type} impact={impact} today={todayDateString()} inModal /></RouteModal>
 }
