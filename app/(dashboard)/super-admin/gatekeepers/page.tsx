@@ -11,6 +11,7 @@ import { loadCertSummary, type CertSummary } from '@/lib/cert-summary.server'
 import { fetchAllRows, listPageWindow } from '@/lib/fetch-all-rows'
 import { matchesCertFilter, personCertStatus } from '@/lib/cert-summary'
 import { certCan } from '@/lib/certifications.server'
+import { orIlikeContains } from '@/lib/search-filter'
 
 export const metadata = { title: 'Gatekeepers — HMM Super Admin' }
 
@@ -60,13 +61,15 @@ export default async function GatekeepersPage({
   const activeClubCount = clubList.filter(c => c.is_active).length
 
   // The search, club and Champion filters, on any profiles query.
+  // HMM-463: the typed text is plain text, never part of the filter itself.
+  const search = orIlikeContains(['full_name', 'email', 'phone', 'gatekeeper_code'], q)
   const championClubId = championFilter
     ? ((champions ?? []).find(c => c.id === championFilter)?.club_id ?? '00000000-0000-0000-0000-000000000000')
     : null
   // `countOnly`: the database counts the matches and sends no rows.
   function listQuery(countOnly = false) {
     let query = supabase.from('profiles').select(LIST_COLUMNS, countOnly ? { count: 'exact', head: true } : undefined).eq('role', 'gatekeeper')
-    if (q) query = query.or(`full_name.ilike.%${q}%,email.ilike.%${q}%,phone.ilike.%${q}%,gatekeeper_code.ilike.%${q}%`)
+    if (search) query = query.or(search)
     if (clubFilter) query = query.eq('club_id', clubFilter)
     if (championClubId) query = query.eq('club_id', championClubId)
     return query
