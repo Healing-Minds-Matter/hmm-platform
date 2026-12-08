@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ConfirmDialog } from '@/components/hmm/confirm-dialog'
 import { endDelegationAction } from '@/actions/permissions'
 import { BTN_S, BTN_SM } from '../perm-ui'
@@ -14,8 +15,10 @@ export function DelegationEndButton({ delegationId, delegator, delegate }: { del
       <button type="button" onClick={() => setOpen(true)} className={`${BTN_S} ${BTN_SM}`}>
         End early<span className="sr-only"> the delegation from {delegator ?? 'this person'} to {delegate ?? 'this person'}</span>
       </button>
-      {open && (
-        // The button sits in a right-aligned cell; keep the dialog text left-aligned.
+      {/* Rendered into <body>: the card around this button (.hmm-card) has a
+          backdrop blur, which would trap a fixed overlay inside the card. The
+          wrapper keeps the text left-aligned like every other dialog. */}
+      {open && createPortal(
         <div className="text-left">
         <ConfirmDialog
           title="End this delegation now?"
@@ -28,7 +31,8 @@ export function DelegationEndButton({ delegationId, delegator, delegate }: { del
           <p className="m-0 mb-1 font-semibold text-hmm-ink">{delegator ?? '—'} → {delegate ?? '—'}</p>
           <p className="m-0">{endEarlyMessage(delegator, delegate)}</p>
         </ConfirmDialog>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   )

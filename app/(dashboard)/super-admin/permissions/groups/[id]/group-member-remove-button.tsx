@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ConfirmDialog } from '@/components/hmm/confirm-dialog'
 import { removeGroupMemberAction } from '@/actions/permissions'
 import { BTN_D, BTN_SM } from '../../perm-ui'
@@ -13,8 +14,10 @@ export function GroupMemberRemoveButton({ groupId, groupName, userId, name }: { 
       <button type="button" onClick={() => setOpen(true)} className={`${BTN_D} ${BTN_SM}`}>
         Remove<span className="sr-only"> {name ?? 'this person'} from the group</span>
       </button>
-      {open && (
-        // The button sits in a right-aligned cell; keep the dialog text left-aligned.
+      {/* Rendered into <body>: the card around this button (.hmm-card) has a
+          backdrop blur, which would trap a fixed overlay inside the card. The
+          wrapper keeps the text left-aligned like every other dialog. */}
+      {open && createPortal(
         <div className="text-left">
         <ConfirmDialog
           title="Remove from this group?"
@@ -26,7 +29,8 @@ export function GroupMemberRemoveButton({ groupId, groupName, userId, name }: { 
         >
           {removeMemberMessage(name, groupName)}
         </ConfirmDialog>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   )

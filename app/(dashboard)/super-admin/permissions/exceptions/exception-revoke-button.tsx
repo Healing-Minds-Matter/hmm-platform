@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ConfirmDialog } from '@/components/hmm/confirm-dialog'
 import { revokeIndividualExceptionAction } from '@/actions/permissions'
 import { BTN_D, BTN_SM } from '../perm-ui'
@@ -21,8 +22,10 @@ export function ExceptionRevokeButton({ overrideId, userId, permission, name, la
       <button type="button" onClick={() => setOpen(true)} className={`${BTN_D} ${BTN_SM}`}>
         Revoke<span className="sr-only"> {label} exception for {name ?? 'this person'}</span>
       </button>
-      {open && (
-        // The button sits in a right-aligned cell; keep the dialog text left-aligned.
+      {/* Rendered into <body>: the card around this button (.hmm-card) has a
+          backdrop blur, which would trap a fixed overlay inside the card. The
+          wrapper keeps the text left-aligned like every other dialog. */}
+      {open && createPortal(
         <div className="text-left">
         <ConfirmDialog
           title="Revoke this exception?"
@@ -35,7 +38,8 @@ export function ExceptionRevokeButton({ overrideId, userId, permission, name, la
           <p className="m-0 mb-1 font-semibold text-hmm-ink">{name ?? 'A removed user'} · {label}</p>
           <p className="m-0">{revokeMessage(name, label, role)}</p>
         </ConfirmDialog>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   )
