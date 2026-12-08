@@ -1,5 +1,6 @@
 # Runs the tests on every pull request into develop or main (HMM-461).
-# Not on PRs into preview, and not on preview -> develop: UI work happens there.
+# Not on PRs into preview, and not on our own preview -> develop: UI work
+# happens there. A branch named preview from a fork is still tested (HMM-472).
 #
 # Never touches the live Supabase project and uses no secrets: the
 # database-rule tests run against a throwaway local Supabase started inside
@@ -20,7 +21,8 @@ concurrency:
 jobs:
   checks:
     name: Lint, type check, unit tests
-    if: github.head_ref != 'preview'
+    # Skip only our own preview branch; a fork's preview branch is tested.
+    if: github.head_ref != 'preview' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -45,7 +47,8 @@ jobs:
 
   database-rules:
     name: Database-rule tests (local Supabase)
-    if: github.head_ref != 'preview'
+    # Skip only our own preview branch; a fork's preview branch is tested.
+    if: github.head_ref != 'preview' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -58,9 +61,12 @@ jobs:
 
       - run: npm ci
 
+      # Pinned, not `latest` (HMM-468): `latest` looks up the newest release
+      # on the GitHub API every run and sometimes hits its rate limit. To move
+      # to a newer CLI, bump this version by hand.
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.5.0
 
       # Locally, [auth.email] enable_signup = false turns off email sign-in
       # completely, so test users couldn't sign in. In this job only, email

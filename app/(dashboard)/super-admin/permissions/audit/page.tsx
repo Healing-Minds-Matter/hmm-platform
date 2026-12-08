@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { ScrollTable } from '@/components/scroll-table'
 import { createClient } from '@/lib/supabase/server'
 import { auditPageHref, auditPageWindow, formatAuditWhen, parseAuditPage } from '@/lib/permission-audit'
+import { describeDelegationEntry, delegationPeopleIds } from '@/lib/delegations-audit'
 
 const ACTION_LABEL: Record<string, string> = {
   'permission.role_default_updated': 'Role default changed',
@@ -15,10 +16,13 @@ const ACTION_LABEL: Record<string, string> = {
   'role_delegation.created': 'Delegation created',
   'role_delegation.ended_manually': 'Delegation ended manually',
   'role_delegation.ended_delegator_deactivated': 'Delegation ended (delegator deactivated)',
+  'role_delegation.activated': 'Delegation started',
+  'role_delegation.expired': 'Delegation expired',
 }
 
-function describe(action: string, details: Record<string, unknown> | null): string {
+function describe(action: string, details: Record<string, unknown> | null, names: Map<string, string>): string {
   const d = details ?? {}
+  if (action.startsWith('role_delegation.')) return describeDelegationEntry(action, d, names)
   switch (action) {
     case 'permission.role_default_updated':
       return `${d.role} · ${d.permission} → ${d.new_value ? 'Enabled' : 'Disabled'} (was ${d.prior_value === null ? 'unset' : d.prior_value ? 'Enabled' : 'Disabled'})`
@@ -35,11 +39,6 @@ function describe(action: string, details: Record<string, unknown> | null): stri
       return `user ${d.user_id}`
     case 'permission_group.permission_updated':
       return `${d.permission} → ${d.new_setting}`
-    case 'role_delegation.created':
-      return `delegator ${d.delegator_id} → delegate ${d.delegate_id}`
-    case 'role_delegation.ended_manually':
-    case 'role_delegation.ended_delegator_deactivated':
-      return d.delegator_id ? `delegator ${d.delegator_id} → delegate ${d.delegate_id}` : ''
     default:
       return ''
   }
@@ -78,6 +77,13 @@ export default async function PermissionAuditHistoryPage({
     actor: Array.isArray(r.actor) ? r.actor[0] : r.actor,
   }))
 
+  // Story 9.4 Sc05: delegation entries name the delegator and delegate.
+  const peopleIds = delegationPeopleIds(entries.map(e => ({ action: e.action, details: e.details as Record<string, unknown> | null })))
+  const { data: people } = peopleIds.length
+    ? await supabase.from('profiles').select('id, full_name').in('id', peopleIds)
+    : { data: [] as { id: string; full_name: string }[] }
+  const names = new Map((people ?? []).map(p => [p.id, p.full_name]))
+
   const pagerButton =
     'flex h-[30px] items-center justify-center rounded-[6px] bg-[#F1F5F9] px-[14px] text-[12px] font-semibold text-[#475569]'
 
@@ -111,14 +117,16 @@ export default async function PermissionAuditHistoryPage({
                   <td className="whitespace-nowrap px-6 py-4 text-[13px] text-[#475569]">
                     {formatAuditWhen(e.created_at)}
                   </td>
-                  <td className="px-6 py-4 text-[13px] font-semibold text-[#0F172A]">{e.actor?.full_name ?? '—'}</td>
+                  <td className="px-6 py-4 text-[13px] font-semibold text-[#0F172A]">
+                    {e.actor?.full_name ?? (e.action === 'role_delegation.activated' || e.action === 'role_delegation.expired' ? 'System (scheduled)' : '—')}
+                  </td>
                   <td className="px-6 py-4">
                     <span className="inline-flex rounded-full bg-[#F1F5F9] px-2.5 py-1 text-[11px] font-semibold text-[#334155]">
                       {ACTION_LABEL[e.action] ?? e.action}
                     </span>
                   </td>
                   <td className="px-6 py-4 text-[13px] text-[#475569]">
-                    {describe(e.action, e.details as Record<string, unknown> | null)}
+                    {describe(e.action, e.details as Record<string, unknown> | null, names)}
                   </td>
                 </tr>
               ))}

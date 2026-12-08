@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { EVENTS_CATEGORY, ModuleCard, type ModuleItem } from './module-card'
 import { UserLookupWidget } from './user-lookup-widget'
+import { CERTIFICATIONS_CATEGORY } from '@/lib/permissions-catalog'
 
 // The stored category text (permission_catalog.category). Titles shown on screen
 // come from CATEGORY_META in module-card.tsx.
@@ -10,6 +11,7 @@ const SHOWN_CATEGORIES = [
   EVENTS_CATEGORY,
   'Club Communications & Broadcasts',
   'Learning Resources & Library',
+  CERTIFICATIONS_CATEGORY,
 ]
 
 function delegationStatus(startsAt: string, endsAt: string, endedEarlyAt: string | null, delegatorActive: boolean) {
@@ -30,12 +32,13 @@ export default async function PermissionsDashboardPage({
 
   const supabase = await createClient()
 
-  const [{ data: catalog }, { data: permRows }, { data: overrideRows }, { data: delegationRows }, { data: activeCounts }, { data: groups }] =
+  const [{ data: catalog, error: catalogError }, { data: permRows }, { data: overrideRows }, { data: delegationRows }, { data: activeCounts }, { data: groups }] =
     await Promise.all([
       supabase
         .from('permission_catalog')
         .select('key, label, description, category, display_order, restricted_to')
-        .lte('display_order', 10)
+        // The original module keys (display order 1–10) plus the Certifications card (Story 10.15).
+        .or(`display_order.lte.10,category.eq.${CERTIFICATIONS_CATEGORY}`)
         .order('display_order'),
       supabase.from('permissions').select('role, permission, is_enabled').in('role', ['champion', 'gatekeeper']),
       supabase
@@ -180,7 +183,7 @@ export default async function PermissionsDashboardPage({
           </div>
 
           {SHOWN_CATEGORIES.map(cat => (
-            <ModuleCard key={cat} category={cat} items={categorized.get(cat) ?? []} role={selectedRole} />
+            <ModuleCard key={cat} category={cat} items={categorized.get(cat) ?? []} role={selectedRole} loadError={!!catalogError} />
           ))}
 
           <div className="flex w-full items-center gap-2 rounded-[10px] border border-[#E2E8F0] bg-white p-[17px]">

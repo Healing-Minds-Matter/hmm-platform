@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { EffectivePermissionsTable, roleLabel, type EffectiveRow } from '../effective-permissions-table'
+import { withPlainNames, type CatalogRow } from '@/lib/permissions-catalog'
 
 export default async function EffectivePermissionsPage({
   params,
@@ -20,8 +21,13 @@ export default async function EffectivePermissionsPage({
 
   if (!user) notFound()
 
-  const { data: rows, error } = await supabase.rpc('list_effective_permissions', { p_user_id: userId })
-  const effectiveRows = (rows ?? []) as EffectiveRow[]
+  const [{ data: rows, error }, { data: catalog }] = await Promise.all([
+    supabase.rpc('list_effective_permissions', { p_user_id: userId }),
+    supabase.from('permission_catalog').select('key, label, category, display_order, restricted_to'),
+  ])
+  // Story 10.15: plain-English "Module: Permission" names. Done here, not in the
+  // shared table, which the redesigned Champion panel on preview also uses.
+  const effectiveRows = withPlainNames((rows ?? []) as EffectiveRow[], (catalog ?? []) as CatalogRow[])
 
   const backHref = user.role === 'champion' ? `/super-admin/champions/${userId}` : '/super-admin/champions'
 
