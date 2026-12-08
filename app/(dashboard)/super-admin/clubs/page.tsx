@@ -3,7 +3,8 @@ import { createClient } from '@/lib/supabase/server'
 import { loadClubFigures, type ClubFigures } from '@/lib/club-figures'
 import { reactivateClubFormAction } from '@/actions/clubs'
 import { ClubFilters } from './club-filters'
-import { ExportClubsButton, type ExportRow } from './export-clubs-button'
+import { ExportListButton } from '@/components/export-list-button'
+import { applyClubFilters } from '@/lib/super-admin-lists.server'
 import { ScrollTable } from '@/components/scroll-table'
 
 export const metadata = { title: 'Clubs — HMM Super Admin' }
@@ -71,32 +72,21 @@ export default async function ClubsPage({
   // Count matching rows first so an out-of-range page can be clamped before
   // the real data fetch (real club count is tiny today, but this keeps the
   // pagination correct as it grows).
-  let countQuery = supabase.from('clubs').select('id', { count: 'exact', head: true })
-  if (q) countQuery = countQuery.ilike('name', `%${q}%`)
-  if (status === 'active') countQuery = countQuery.eq('is_active', true)
-  if (status === 'inactive') countQuery = countQuery.eq('is_active', false)
-  const { count } = await countQuery
+  // The filters are shared with the CSV export (HMM-164).
+  const filters = { q, status }
+  const { count } = await applyClubFilters(supabase.from('clubs').select('id', { count: 'exact', head: true }), filters)
 
   const totalClubs = count ?? 0
   const totalPages = Math.max(1, Math.ceil(totalClubs / PAGE_SIZE))
   const page = Math.min(requestedPage, totalPages)
 
-  let query = supabase
-    .from('clubs')
-    .select('id, club_code, name, location, is_active, created_at')
+  const from = (page - 1) * PAGE_SIZE
+  const to = from + PAGE_SIZE - 1
+  const { data: clubs } = await applyClubFilters(supabase.from('clubs').select('id, club_code, name, location, is_active, created_at'), filters)
     // Sheet row 16: newest first, id breaks ties so paging is stable.
     .order('created_at', { ascending: false })
     .order('id')
-
-  if (q) query = query.ilike('name', `%${q}%`)
-  if (status === 'active')   query = query.eq('is_active', true)
-  if (status === 'inactive') query = query.eq('is_active', false)
-
-  const from = (page - 1) * PAGE_SIZE
-  const to = from + PAGE_SIZE - 1
-  query = query.range(from, to)
-
-  const { data: clubs } = await query
+    .range(from, to)
   const clubList = clubs ?? []
   const clubIds = clubList.map(c => c.id)
 
@@ -143,23 +133,6 @@ export default async function ClubsPage({
   startPage = Math.max(1, endPage - windowSize + 1)
   const pageNumbers = Array.from({ length: endPage - startPage + 1 }, (_, i) => startPage + i)
 
-  // Export covers the rows currently displayed on this page (client-side CSV,
-  // no extra query) — same computed values the table itself renders.
-  const exportRows: ExportRow[] = clubList.map(club => {
-    const champions = championsByClub[club.id] ?? []
-    const readiness = readinessByClub[club.id]
-    const pct = readiness && readiness.total > 0 ? Math.round((readiness.certified / readiness.total) * 100) : null
-    return {
-      name: club.name,
-      club_code: club.club_code,
-      location: club.location,
-      is_active: club.is_active,
-      gatekeepers: gatekeeperCountByClub[club.id] ?? 0,
-      champions: champions.map(c => c.full_name).join('; '),
-      certified_pct: pct,
-    }
-  })
-
   return (
     <div className="flex flex-col gap-4 p-8 max-sm:p-4 font-[family-name:var(--font-inter)]">
       <div className="flex items-center justify-between gap-4 max-lg:flex-wrap">
@@ -170,7 +143,7 @@ export default async function ClubsPage({
           </p>
         </div>
         <div className="flex flex-shrink-0 items-center gap-2">
-          <ExportClubsButton rows={exportRows} />
+          <ExportListButton list="clubs" filters={filters} total={totalClubs} />
           <Link
             href="/super-admin/clubs/new"
             className="flex items-center gap-2 rounded-lg bg-[#F4AC1E] px-4 py-2 text-[12px] font-semibold tracking-[0.24px] text-on-amber shadow-[0_1px_1px_rgba(0,0,0,0.05)] transition-colors hover:bg-[#E09B0F]"
