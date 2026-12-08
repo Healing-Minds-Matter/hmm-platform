@@ -14,8 +14,13 @@ export const PRIMARY = `${BTN_PRIMARY} focus-visible:outline-solid`
 export const SECONDARY = `${BTN_SECONDARY} focus-visible:outline-solid`
 export const DANGER = `${BTN_DANGER} focus-visible:outline-solid`
 export const ICON_BTN = `${BTN_ICON} focus-visible:outline-solid`
-/** Shared parts (tab bar, toolbar, dropdown) don't add outline-solid; this does it for their buttons. */
-export const RING_FIX = '[&_button:focus-visible]:outline-solid'
+/**
+ * Fixes for the shared parts, applied from the page so components/hmm stays
+ * untouched: their buttons (tab bar, toolbar, dropdown) don't add
+ * outline-solid; and the tab bar's underline overlap (-mb-px) makes it 1px
+ * taller than its scroll box, which showed a small vertical scrollbar.
+ */
+export const RING_FIX = '[&_button:focus-visible]:outline-solid [&_[role=tablist]]:overflow-y-hidden'
 
 export const AI = {
   megaphone: <><path d="M3 11v2a1 1 0 0 0 1 1h3l5 4V6L7 10H4a1 1 0 0 0-1 1z" /><path d="M16 8a5 5 0 0 1 0 8M19 5a9 9 0 0 1 0 14" /></>,
