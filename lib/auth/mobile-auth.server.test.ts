@@ -333,21 +333,49 @@ describe('POST /api/mobile/forgot-password', () => {
     expect(isAllowedResetRedirect('http://hmm.example.org/mobile/reset-password')).toBe(false)
   })
 
-  it('Expo Go links (exp://, exps://) are accepted outside production only', () => {
+  it('Expo Go links (exp://, exps://) are refused unless ALLOW_EXPO_GO_RESET_LINKS=true', () => {
     const site = 'https://hmm.example.org'
-    for (const env of [undefined, 'preview', 'development']) {
-      expect(isAllowedResetRedirect('exp://192.168.1.5:8081/--/reset-password', site, env)).toBe(true)
-      expect(isAllowedResetRedirect('exps://u.expo.dev/--/reset-password', site, env)).toBe(true)
+    const exp = 'exp://192.168.1.5:8081/--/reset-password'
+    const exps = 'exps://u.expo.dev/--/reset-password'
+    // Setting off (the default) or set to anything but 'true': refused on every site.
+    for (const env of [undefined, 'preview', 'development', 'production']) {
+      for (const flag of [undefined, '', 'false', '1', 'TRUE']) {
+        expect(isAllowedResetRedirect(exp, site, env, flag)).toBe(false)
+        expect(isAllowedResetRedirect(exps, site, env, flag)).toBe(false)
+      }
     }
-    expect(isAllowedResetRedirect('exp://192.168.1.5:8081/--/reset-password', site, 'production')).toBe(false)
-    expect(isAllowedResetRedirect('exps://u.expo.dev/--/reset-password', site, 'production')).toBe(false)
-    // The real app and the site's own page still work in production.
-    expect(isAllowedResetRedirect('hmm://reset-password', site, 'production')).toBe(true)
-    expect(isAllowedResetRedirect(`${site}/mobile/reset-password`, site, 'production')).toBe(true)
+    // Setting on: accepted off the live site only.
+    for (const env of [undefined, 'preview', 'development']) {
+      expect(isAllowedResetRedirect(exp, site, env, 'true')).toBe(true)
+      expect(isAllowedResetRedirect(exps, site, env, 'true')).toBe(true)
+    }
+    expect(isAllowedResetRedirect(exp, site, 'production', 'true')).toBe(false)
+    expect(isAllowedResetRedirect(exps, site, 'production', 'true')).toBe(false)
+    // The real app and the site's own page work whatever the setting.
+    for (const flag of [undefined, 'true']) {
+      expect(isAllowedResetRedirect('hmm://reset-password', site, 'production', flag)).toBe(true)
+      expect(isAllowedResetRedirect(`${site}/mobile/reset-password`, site, 'production', flag)).toBe(true)
+      expect(isAllowedResetRedirect('hmm://reset-password', site, 'preview', flag)).toBe(true)
+    }
   })
 
-  it('on the live site, a forgot-password request with an Expo Go link → 400', async () => {
+  it('on a develop/test site without the setting, a forgot-password request with an Expo Go link → 400 and no email', async () => {
+    vi.stubEnv('VERCEL_ENV', 'preview')
+    vi.stubEnv('ALLOW_EXPO_GO_RESET_LINKS', '')
+    expect((await forgot(GK, 'exp://192.168.1.5:8081/--/reset-password')).status).toBe(400)
+    expect(s.recoverCalls).toHaveLength(0)
+    expect((await forgot(GK, 'hmm://reset-password')).status).toBe(200)
+  })
+
+  it('with the setting on (local server), a forgot-password request with an Expo Go link is accepted', async () => {
+    vi.stubEnv('VERCEL_ENV', '')
+    vi.stubEnv('ALLOW_EXPO_GO_RESET_LINKS', 'true')
+    expect((await forgot(GK, 'exp://192.168.1.5:8081/--/reset-password')).status).toBe(200)
+  })
+
+  it('on the live site, a forgot-password request with an Expo Go link → 400, even with the setting on', async () => {
     vi.stubEnv('VERCEL_ENV', 'production')
+    vi.stubEnv('ALLOW_EXPO_GO_RESET_LINKS', 'true')
     expect((await forgot(GK, 'exp://192.168.1.5:8081/--/reset-password')).status).toBe(400)
     expect((await forgot(GK, 'hmm://reset-password')).status).toBe(200)
   })
