@@ -5,7 +5,8 @@
 // rules (cert_can, cert_in_scope, triggers) decide what is allowed and who is
 // notified. Attachments go into the private 'certification-files' bucket via
 // the admin client, but only after the database has said this user may add
-// or edit that person's certificates; a failed save deletes the file again.
+// or edit that person's certificates (and, for a file, manage attachments);
+// a failed save deletes the file again.
 
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
@@ -46,6 +47,24 @@ async function can(supabase: ServerClient, permission: string, holderId: string)
     supabase.rpc('cert_in_scope', { p_holder: holderId }),
   ])
   return ok === true && inScope === true
+}
+
+// Story 10.15 Sc01: uploading or replacing an official certificate's attachment
+// needs "Manage certificate attachments" as well as Add / Edit official
+// certificates. Club scope is already checked by can(). The database refuses
+// it too (trg_certificates_attachments). Self-reported uploads (the holder's
+// own, from the app) follow certifications.self.manage instead.
+const ATTACHMENTS_PERMISSION = 'certifications.attachments.manage'
+const NO_ATTACHMENT_PERMISSION = 'You don’t have permission to add or replace certificate attachments. Save it without a file, or ask a Super Admin.'
+
+function sendsAttachment(formData: FormData): boolean {
+  const file = formData.get('attachment')
+  return !!checkAttachment(file && typeof file === 'object' ? file as File : null)
+}
+
+async function canManageAttachments(supabase: ServerClient): Promise<boolean> {
+  const { data } = await supabase.rpc('cert_can', { p_permission: ATTACHMENTS_PERMISSION })
+  return data === true
 }
 
 // Date achieved of each person's current certificate of a type.
@@ -92,6 +111,7 @@ export async function addCertificateAction(_prev: CertActionState, formData: For
   const supabase = await createClient()
   if (!UUID_RE.test(holderId)) return { error: 'Person not found.' }
   if (!(await can(supabase, 'certifications.award', holderId))) return { error: 'You don’t have permission to add certificates for this person.' }
+  if (sendsAttachment(formData) && !(await canManageAttachments(supabase))) return { error: NO_ATTACHMENT_PERMISSION }
 
   let typeId = str(formData, 'type_id')
   if (renewsId) {
@@ -148,6 +168,7 @@ export async function editCertificateAction(_prev: CertActionState, formData: Fo
   if (!cert) return { error: 'Certificate not found.' }
   if (cert.removed_at) return { error: 'A removed certificate can’t be edited.' }
   if (!(await can(supabase, 'certifications.official.edit', cert.holder_id))) return { error: 'You don’t have permission to edit this certificate.' }
+  if (sendsAttachment(formData) && !(await canManageAttachments(supabase))) return { error: NO_ATTACHMENT_PERMISSION }
 
   const type = await loadType(supabase, cert.type_id)
   const achievedOn = str(formData, 'achieved_on')
@@ -172,7 +193,7 @@ export async function editCertificateAction(_prev: CertActionState, formData: Fo
   }
   const reissue = designVersion != null
 
-  const hasFile = !!checkAttachment(formData.get('attachment') as File | null)
+  const hasFile = sendsAttachment(formData)
   if (achievedOn === cert.achieved_on && format === cert.format && !hasFile && !reissue) return { error: 'Nothing has changed.' }
 
   const uploaded = await uploadAttachment(formData, cert.holder_id)
