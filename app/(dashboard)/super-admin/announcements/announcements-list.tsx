@@ -158,7 +158,7 @@ export function AnnouncementsList({ rows, nowIso, loadFailed }: { rows: Announce
           onChange={t => setParams({ status: t as StatusFilter })}
         />
         <TabPanel idBase="ann" value={params.status}>
-          <div ref={listRef} tabIndex={-1} aria-label="Announcements shown" className="focus:outline-none">
+          <div ref={listRef} tabIndex={-1} className="focus:outline-none">
             {loadFailed ? (
               <ErrorState title="We couldn’t load the announcements" onRetry={() => router.refresh()} />
             ) : rows.length === 0 ? (
