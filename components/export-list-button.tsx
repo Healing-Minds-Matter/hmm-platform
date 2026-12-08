@@ -62,7 +62,7 @@ export function ExportListButton({ list, filters, total }: {
         aria-busy={busy}
         aria-describedby={error ? errorId : undefined}
         title={empty ? `No ${many} to download` : `Download all matching ${many} as a CSV file`}
-        className="inline-flex h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-[10px] border border-hmm-line-strong bg-hmm-glass-strong px-4 text-[13.5px] font-semibold text-hmm-ink backdrop-blur transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus disabled:cursor-not-allowed disabled:opacity-50"
+        className="inline-flex h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-[10px] border border-hmm-line-strong bg-hmm-glass-strong px-4 text-[13.5px] font-semibold text-hmm-ink backdrop-blur transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-hmm-focus disabled:cursor-not-allowed disabled:opacity-50"
       >
         {busy ? (
           <span aria-hidden="true" className="h-[15px] w-[15px] animate-spin rounded-full border-2 border-hmm-muted border-t-transparent" />
