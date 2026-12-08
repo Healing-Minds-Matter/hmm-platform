@@ -158,6 +158,7 @@ export function isAllowedResetRedirect(
   value: string,
   siteUrl = process.env.NEXT_PUBLIC_SITE_URL,
   vercelEnv = process.env.VERCEL_ENV,
+  allowExpoGo = process.env.ALLOW_EXPO_GO_RESET_LINKS,
 ): boolean {
   let url: URL
   try {
@@ -174,9 +175,12 @@ export function isAllowedResetRedirect(
       return false
     }
   }
-  // hmm:// in store builds; exp:// in Expo Go during development (never on the live site).
+  // hmm:// in store builds.
   if (url.protocol === 'hmm:') return true
-  return vercelEnv !== 'production' && ['exp:', 'exps:'].includes(url.protocol)
+  // exp:// is Expo Go during development. It can point at anyone's computer, and every
+  // site uses the live database, so it is refused unless ALLOW_EXPO_GO_RESET_LINKS=true
+  // (meant for a local server only), and never accepted on the live site (Release review P22a).
+  return allowExpoGo === 'true' && vercelEnv !== 'production' && ['exp:', 'exps:'].includes(url.protocol)
 }
 
 /** Has this Gatekeeper ever been sent their welcome (set-password) email, or signed in? */
