@@ -76,7 +76,10 @@ export function ExportListButton({ list, filters, total }: {
       {/* Progress and success, read out by screen readers. */}
       <span role="status" className="sr-only">{status}</span>
       {error && (
-        <p id={errorId} role="alert" className="absolute right-0 top-full z-10 mt-1 w-max max-w-[min(280px,80vw)] rounded-md border border-[#FECACA] bg-white px-2 py-1 text-right text-[12px] text-[#B91C1C] shadow-sm">
+        // Wider screens: floats under the button, lined up with its right edge.
+        // Phones: the button can sit at the left of a wrapped row, so the
+        // message flows under it instead of hanging off the screen.
+        <p id={errorId} role="alert" className="absolute right-0 top-full z-10 mt-1 w-max max-w-[min(280px,80vw)] rounded-md border border-[#FECACA] bg-white px-2 py-1 text-right text-[12px] text-[#B91C1C] shadow-sm max-sm:static max-sm:w-auto max-sm:max-w-[calc(100vw-2rem)] max-sm:text-left">
           {error}
         </p>
       )}
