@@ -2,15 +2,18 @@
 
 // Super Admin Announcements list (portal redesign, Dec 2026, HMM-337; design:
 // the prototype's Announcements screen). page.tsx loads every announcement
-// once; search, audience and the status tabs filter them here, in memory, and
-// are kept in the URL (q, audience, status) with history.replaceState, so a
-// filtered list can be shared and reloaded without a server round trip. The
-// view panel's announcement is in the URL too (view=<id>, pushed, so Back
-// closes it).
+// once; search, audience and the status tabs filter them here, in memory.
+// The filters (q, audience, status) and the open view panel (view=<id>) are
+// kept in the URL so a list can be shared, reloaded, and Back closes the
+// panel. The URL is changed through Next's router, never history.pushState /
+// replaceState directly: those left the router out of step, and the next
+// server call from the Edit sheet (the recipient count) then made Next fall
+// back to a full page load. The screen updates straight away from local
+// state; the URL follows.
 
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { PageHeader } from '@/components/hmm/page-header'
 import { ListToolbar } from '@/components/hmm/list-toolbar'
 import { ListDropdown } from '@/components/hmm/list-dropdown'
@@ -32,8 +35,19 @@ const AUDIENCES: Audience[] = ['all', 'champions', 'gatekeepers', 'specific_club
 export function AnnouncementsList({ rows, nowIso, loadFailed }: { rows: AnnouncementRow[]; nowIso: string; loadFailed: boolean }) {
   const router = useRouter()
   const sp = useSearchParams()
-  const params = parseListParams({ q: sp.get('q'), audience: sp.get('audience'), status: sp.get('status') })
-  const viewId = sp.get('view')
+  const fromUrl = () => ({
+    params: parseListParams({ q: sp.get('q'), audience: sp.get('audience'), status: sp.get('status') }),
+    viewId: sp.get('view'),
+  })
+  const [ui, setUi] = useState(fromUrl)
+  // The URL changed from outside (Back/Forward, a link): follow it.
+  const urlKey = sp.toString()
+  const [seenKey, setSeenKey] = useState(urlKey)
+  if (urlKey !== seenKey) {
+    setSeenKey(urlKey)
+    setUi(fromUrl())
+  }
+  const { params, viewId } = ui
   // The server's clock, so the page and the browser agree on each status.
   const now = useMemo(() => new Date(nowIso), [nowIso])
   const shown = filterAnnouncements(rows, params, now)
@@ -44,34 +58,39 @@ export function AnnouncementsList({ rows, nowIso, loadFailed }: { rows: Announce
   const [deleting, setDeleting] = useState<AnnouncementRow | null>(null)
   const [notice, setNotice] = useState('')
   const listRef = useRef<HTMLDivElement>(null)
+  const cardRef = useRef<HTMLElement>(null)
   const opener = useRef<HTMLElement | null>(null)
   const pushed = useRef(false)
 
   const setParams = (next: Partial<ListParams>) => {
-    window.history.replaceState(null, '', listHref({ ...params, ...next }, viewId))
+    const p = { ...params, ...next }
+    setUi({ params: p, viewId })
+    router.replace(listHref(p, viewId), { scroll: false })
   }
-  const clearFilters = () => window.history.replaceState(null, '', BASE)
+  const clearFilters = () => {
+    setParams({ q: '', audience: '', status: 'all' })
+    // The Clear button goes away with the empty message; keep focus on the search box.
+    setTimeout(() => cardRef.current?.querySelector<HTMLInputElement>('input[type=search]')?.focus(), 0)
+  }
   const filtered = params.q !== '' || params.audience !== '' || params.status !== 'all'
 
-  const openView = useCallback((id: string, from: HTMLElement | null) => {
+  const openView = (id: string, from: HTMLElement | null) => {
     opener.current = from
     pushed.current = true
-    const usp = new URLSearchParams(window.location.search)
-    window.history.pushState(null, '', listHref(parseListParams({ q: usp.get('q'), audience: usp.get('audience'), status: usp.get('status') }), id))
-  }, [])
+    setUi({ params, viewId: id })
+    router.push(listHref(params, id), { scroll: false })
+  }
 
-  const closeView = useCallback(() => {
+  const closeView = () => {
+    setUi({ params, viewId: null })
     // Opened here: step back so Back/Forward stay tidy. From a shared link: drop the param.
     if (pushed.current) {
       pushed.current = false
-      window.history.back()
+      router.back()
     } else {
-      const usp = new URLSearchParams(window.location.search)
-      usp.delete('view')
-      const qs = usp.toString()
-      window.history.replaceState(null, '', qs ? `${BASE}?${qs}` : BASE)
+      router.replace(listHref(params), { scroll: false })
     }
-  }, [])
+  }
 
   // When the panel closes (×, Escape, the dimmed page, Back), focus goes back to what opened it.
   const wasOpen = useRef(false)
@@ -116,7 +135,7 @@ export function AnnouncementsList({ rows, nowIso, loadFailed }: { rows: Announce
         }
       />
 
-      <section aria-label="Announcement list" className={`hmm-card hmm-rise min-w-0 hover:transform-none! ${RING_FIX}`} style={{ '--d': '80ms' } as CSSProperties}>
+      <section ref={cardRef} aria-label="Announcement list" className={`hmm-card hmm-rise min-w-0 hover:transform-none! ${RING_FIX}`} style={{ '--d': '80ms' } as CSSProperties}>
         <ListToolbar searchLabel="Search announcements by title" placeholder="Search by title" query={params.q} onSearch={q => setParams({ q })}>
           <ListDropdown
             label="Audience"
