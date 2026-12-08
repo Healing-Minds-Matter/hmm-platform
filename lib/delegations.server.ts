@@ -1,6 +1,14 @@
 import 'server-only'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { writeAuditLog } from '@/lib/audit'
+import {
+  DELEGATION_ACTIVATED,
+  DELEGATION_EXPIRED,
+  dueDelegationEvents,
+  loggedKey,
+  lookbackStart,
+  type DelegationForEvents,
+} from '@/lib/delegations-events'
 
 // Moved out of actions/permissions.ts (Security Finding 5): every export of a
 // 'use server' file is a public endpoint, and this one took the audit actor
@@ -25,15 +33,75 @@ export async function endDelegationsForDeactivatedUser(delegatorUserId: string, 
     .eq('delegator_id', delegatorUserId)
     .is('ended_early_at', null)
     .gt('ends_at', new Date().toISOString())
-    .select('id, delegate_id')
+    .select('id, delegate_id, starts_at, ends_at')
 
   if (!ended || ended.length === 0) return
+
+  // Story 9.4 Sc05: the role delegated, as for every other delegation entry.
+  const { data: delegator } = await admin.from('profiles').select('role').eq('id', delegatorUserId).maybeSingle()
 
   await writeAuditLog({
     actorId,
     action: 'role_delegation.ended_delegator_deactivated',
     entityType: 'profile',
     entityId: delegatorUserId,
-    details: { ended_delegation_ids: ended.map(d => d.id), delegate_ids: ended.map(d => d.delegate_id) },
+    details: {
+      ended_delegation_ids: ended.map(d => d.id),
+      delegate_ids: ended.map(d => d.delegate_id),
+      delegator_id: delegatorUserId,
+      role_delegated: delegator?.role ?? null,
+      periods: ended.map(d => ({ id: d.id, starts_at: d.starts_at, ends_at: d.ends_at })),
+    },
   })
+}
+
+/**
+ * Story 9.4 Scenario 05: writes the "activated" (start reached) and "expired"
+ * (end reached) audit entries that are due, once each. Called by the daily
+ * cron (app/api/cron/delegation-events); safe to run again at any time — an
+ * entry that already exists is never written twice. Access is not changed
+ * here: it is computed from the dates on every check.
+ *
+ * The actor is empty (shown as "—"/System): nobody clicked anything.
+ */
+export async function logDelegationTimeEvents(now = new Date()): Promise<{ activated: number; expired: number }> {
+  const admin = createAdminClient()
+  const nowIso = now.toISOString()
+  const sinceIso = lookbackStart(now).toISOString()
+
+  // Delegations that started, were created or ended within the lookback window.
+  const { data: rows, error } = await admin
+    .from('role_delegations')
+    .select('id, delegator_id, delegate_id, starts_at, ends_at, ended_early_at, created_at, delegator:profiles!role_delegations_delegator_id_fkey(role, is_active)')
+    .lte('starts_at', nowIso)
+    .or(`starts_at.gte.${sinceIso},ends_at.gte.${sinceIso},created_at.gte.${sinceIso}`)
+  if (error) throw new Error(`delegations: ${error.message}`)
+
+  const delegations = (rows ?? []).map(r => ({
+    ...r,
+    delegator: Array.isArray(r.delegator) ? (r.delegator[0] ?? null) : r.delegator,
+  })) as DelegationForEvents[]
+  if (delegations.length === 0) return { activated: 0, expired: 0 }
+
+  const { data: logged, error: loggedError } = await admin
+    .from('audit_logs')
+    .select('entity_id, action')
+    .eq('entity_type', 'role_delegation')
+    .in('action', [DELEGATION_ACTIVATED, DELEGATION_EXPIRED])
+    .in('entity_id', delegations.map(d => d.id))
+  if (loggedError) throw new Error(`audit lookup: ${loggedError.message}`)
+
+  const already = new Set((logged ?? []).map(l => loggedKey(l.entity_id as string, l.action as string)))
+  const due = dueDelegationEvents(delegations, already, now)
+  if (due.length === 0) return { activated: 0, expired: 0 }
+
+  const { error: insertError } = await admin
+    .from('audit_logs')
+    .insert(due.map(e => ({ actor_id: null, action: e.action, entity_type: e.entity_type, entity_id: e.entity_id, details: e.details })))
+  if (insertError) throw new Error(`audit insert: ${insertError.message}`)
+
+  return {
+    activated: due.filter(e => e.action === DELEGATION_ACTIVATED).length,
+    expired: due.filter(e => e.action === DELEGATION_EXPIRED).length,
+  }
 }
