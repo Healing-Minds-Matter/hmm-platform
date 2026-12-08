@@ -1,37 +1,32 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useState } from 'react'
+import { ConfirmDialog } from '@/components/hmm/confirm-dialog'
 import { endDelegationAction } from '@/actions/permissions'
+import { BTN_S, BTN_SM } from '../perm-ui'
+import { confirmWith, endEarlyMessage } from '../permissions-view'
 
-export function DelegationEndButton({ delegationId }: { delegationId: string }) {
-  const [confirm, setConfirm] = useState(false)
-  const [isPending, startTransition] = useTransition()
-
-  if (!confirm) {
-    return (
-      <button
-        type="button"
-        onClick={() => setConfirm(true)}
-        className="rounded-lg px-3 py-1.5 text-[12px] font-semibold tracking-[0.24px] text-[#DC2626] transition-colors hover:bg-red-50"
-      >
-        End Now
-      </button>
-    )
-  }
-
+// "End early" asks first (the design ended it on one click).
+export function DelegationEndButton({ delegationId, delegator, delegate }: { delegationId: string; delegator: string | null; delegate: string | null }) {
+  const [open, setOpen] = useState(false)
   return (
-    <form
-      action={(fd) => startTransition(() => endDelegationAction(fd))}
-      className="flex items-center justify-end gap-1.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-2 py-1.5"
-    >
-      <input type="hidden" name="delegation_id" value={delegationId} />
-      <span className="text-[11px] text-[#475569]">Sure?</span>
-      <button type="submit" disabled={isPending} className="text-[11px] font-semibold text-[#DC2626] disabled:opacity-50">
-        {isPending ? '…' : 'Yes'}
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={`${BTN_S} ${BTN_SM}`}>
+        End early<span className="sr-only"> the delegation from {delegator ?? 'this person'} to {delegate ?? 'this person'}</span>
       </button>
-      <button type="button" onClick={() => setConfirm(false)} className="text-[11px] font-semibold text-[#475569]">
-        No
-      </button>
-    </form>
+      {open && (
+        <ConfirmDialog
+          title="End this delegation now?"
+          confirmLabel="Yes, end it"
+          pendingLabel="Ending…"
+          tone="danger"
+          onConfirm={confirmWith(endDelegationAction, { delegation_id: delegationId })}
+          onClose={() => setOpen(false)}
+        >
+          <p className="m-0 mb-1 font-semibold text-hmm-ink">{delegator ?? '—'} → {delegate ?? '—'}</p>
+          <p className="m-0">{endEarlyMessage(delegator, delegate)}</p>
+        </ConfirmDialog>
+      )}
+    </>
   )
 }

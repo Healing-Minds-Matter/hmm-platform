@@ -2,12 +2,14 @@
 
 import { useActionState, useState } from 'react'
 import { useSubmitWithoutReset } from '@/hooks/use-submit-without-reset'
-import { useRouter } from 'next/navigation'
 import { grantIndividualExceptionAction } from '@/actions/permissions'
 import { FormErrorsProvider, useFormErrors } from '@/hooks/use-form-errors'
 import { FieldError } from '@/components/field-error'
 import { formLevelError } from '@/lib/form-errors'
 import { permissionCategoryTitle } from '@/lib/access-list'
+import { SHEET_FORM, SheetBody, SheetFooter, SheetSection } from '@/components/hmm/side-sheet'
+import { CONTROL, HI, Icon, LABEL } from '@/components/hmm/ui'
+import { BTN_P, BTN_S } from '../../perm-ui'
 
 interface UserOption {
   id: string
@@ -22,152 +24,113 @@ export interface PermissionOption {
   restricted_to: string | null
 }
 
-// Sheet row 60: one person, several permissions at once (from the same
-// catalog and labels as the Permissions screens).
-export function NewExceptionForm({ users, permissions, onClose }: { users: UserOption[]; permissions: PermissionOption[]; onClose?: () => void }) {
-  const router = useRouter()
-  const close = onClose ?? (() => router.push('/super-admin/permissions/exceptions'))
+const ERR_FIELD = 'mt-0! text-hmm-err!'
+
+// Add exception (portal redesign, HMM-346), shown in a side sheet. Sheet row
+// 60: one person, several permissions at once, ticked by module. Super-Admin-
+// only permissions are left out: they can't be given to anyone else, and no
+// Champion or Gatekeeper has them to deny.
+export function NewExceptionForm({ users, permissions, onClose }: { users: UserOption[]; permissions: PermissionOption[]; onClose: () => void }) {
   const [state, formAction, isPending] = useActionState(grantIndividualExceptionAction, null)
   const submit = useSubmitWithoutReset(formAction)
   const fe = useFormErrors(state)
   const { bindForm, onSubmit: checkThen } = fe
-  const [setting, setSetting] = useState('true')
+  const [allow, setAllow] = useState(true)
   const [chosen, setChosen] = useState<string[]>([])
 
   // Everything saved: close. Otherwise stay and show what was skipped or refused.
   const [seen, setSeen] = useState(state)
   if (state !== seen) {
     setSeen(state)
-    if (state?.success && state.allSaved) close()
+    if (state?.success && state.allSaved) onClose()
   }
 
-  const categories = [...new Set(permissions.map(p => p.category))]
-  const allowing = setting === 'true'
+  const grantable = permissions.filter(p => p.restricted_to !== 'super_admin')
+  const categories = [...new Set(grantable.map(p => p.category))]
   const toggle = (key: string) => setChosen(c => (c.includes(key) ? c.filter(k => k !== key) : [...c, key]))
+  const champions = users.filter(u => u.role === 'champion')
+  const gatekeepers = users.filter(u => u.role === 'gatekeeper')
 
   return (
-    <div className="mx-auto w-full max-w-[560px] overflow-hidden rounded-2xl bg-white shadow-[0_25px_50px_-12px_rgba(0,0,0,0.25)] font-[family-name:var(--font-inter)]">
-      <div className="flex items-start justify-between gap-4 px-6 pb-4 pt-6">
-        <h1 className="text-[18px] font-bold leading-[24px] text-[#0F172A]">Grant Individual Exception</h1>
-        <button
-          type="button"
-          onClick={close}
-          aria-label="Close"
-          className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-[#64748B] transition-colors hover:bg-[#F1F5F9]"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icons/x-close.svg" alt="" width={11.67} height={11.67} />
-        </button>
-      </div>
-
-      <form ref={bindForm} noValidate onSubmit={checkThen(submit)}>
+    <form ref={bindForm} noValidate onSubmit={checkThen(submit)} className={SHEET_FORM}>
       <FormErrorsProvider value={fe}>
-        <div className="flex max-h-[70vh] flex-col gap-5 overflow-y-auto bg-[#F8FAFC] p-6">
+        <SheetBody>
           {formLevelError(state) && (
-            <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">
-              {formLevelError(state)}
-            </div>
+            <p role="alert" className="m-0 flex items-start gap-2.5 rounded-xl border border-hmm-err/40 bg-hmm-err-soft px-3.5 py-3 text-[13px] text-hmm-ink">
+              <Icon className="mt-px h-4 w-4 flex-none text-hmm-err">{HI.info}</Icon><span>{formLevelError(state)}</span>
+            </p>
           )}
           {state?.summary && state.summary.length > 0 && (
-            <div role="status" className={`rounded-lg p-3 text-[13px] ${state.success ? 'bg-[#E6FFE7] text-[#0D5F2E]' : 'bg-amber-50 text-[#92400E]'}`}>
-              {state.summary.map(line => <p key={line}>{line}</p>)}
+            <div role="status" className={`rounded-xl border px-3.5 py-3 text-[13px] text-hmm-ink ${state.success ? 'border-hmm-ok/40 bg-hmm-ok-soft' : 'border-hmm-amber/40 bg-hmm-amber-tint'}`}>
+              {state.summary.map(line => <p key={line} className="m-0">{line}</p>)}
             </div>
           )}
 
-          <div>
-            <label htmlFor="user_id" className="mb-1.5 block text-[13px] font-medium text-[#0F172A]">
-              User <span className="text-[#DC2626]">*</span>
-            </label>
-            <select
-              id="user_id"
-              name="user_id"
-              required
-              className="h-10 w-full rounded-lg border border-[#E2E8F0] bg-white px-3.5 text-sm text-[#0F172A] focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[#1E4BB8]"
-            >
-              <option value="">Select a user…</option>
-              {users.map(u => (
-                <option key={u.id} value={u.id}>{u.full_name} ({u.role})</option>
-              ))}
-            </select>
-            <FieldError name="user_id" />
-            {users.length === 0 && (
-              <p className="mt-1.5 text-[11px] text-[#94A3B8]">No active Champions or Gatekeepers exist yet.</p>
-            )}
-          </div>
+          <SheetSection title="Who and what">
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="user_id" className={LABEL}>Person <span className="text-hmm-err">*</span></label>
+              <select id="user_id" name="user_id" required defaultValue="" className={`${CONTROL} h-10 px-3`}>
+                <option value="">Select a Champion or Gatekeeper…</option>
+                {champions.length > 0 && <optgroup label="Champions">{champions.map(u => <option key={u.id} value={u.id}>{u.full_name}</option>)}</optgroup>}
+                {gatekeepers.length > 0 && <optgroup label="Gatekeepers">{gatekeepers.map(u => <option key={u.id} value={u.id}>{u.full_name}</option>)}</optgroup>}
+              </select>
+              <FieldError name="user_id" className={ERR_FIELD} />
+              {users.length === 0 && <p className="m-0 text-[12px] text-hmm-muted">No active Champions or Gatekeepers exist yet.</p>}
+            </div>
 
-          <div>
-            <label htmlFor="is_enabled" className="mb-1.5 block text-[13px] font-medium text-[#0F172A]">
-              Setting <span className="text-[#DC2626]">*</span>
-            </label>
-            <select
-              id="is_enabled"
-              name="is_enabled"
-              required
-              value={setting}
-              onChange={e => setSetting(e.target.value)}
-              className="h-10 w-full rounded-lg border border-[#E2E8F0] bg-white px-3.5 text-sm text-[#0F172A] focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[#1E4BB8]"
-            >
-              <option value="true">Allow</option>
-              <option value="false">Deny</option>
-            </select>
-            <p className="mt-1.5 text-[11px] text-[#94A3B8]">
-              This overrides both the user&apos;s Group and Role default settings for each chosen permission.
-            </p>
-          </div>
+            <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
+              <legend className={`${LABEL} mb-1.5 p-0`}>Setting <span className="text-hmm-err">*</span></legend>
+              <input type="hidden" name="is_enabled" value={String(allow)} />
+              <div className="flex gap-2">
+                {[{ v: true, label: 'Allow', dot: 'bg-hmm-ok' }, { v: false, label: 'Deny', dot: 'bg-hmm-err' }].map(o => (
+                  <label key={o.label} className={`flex h-10 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border text-[13.5px] font-semibold focus-within:outline-solid focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-hmm-focus ${
+                    allow === o.v ? 'border-hmm-amber bg-hmm-amber-tint text-hmm-ink' : 'border-hmm-line-strong bg-hmm-surface text-hmm-ink-2'
+                  }`}>
+                    <input type="radio" name="setting_choice" checked={allow === o.v} onChange={() => setAllow(o.v)} className="sr-only" />
+                    <i aria-hidden="true" className={`h-2 w-2 rounded-full ${o.dot}`} />{o.label}
+                  </label>
+                ))}
+              </div>
+              <p className="m-0 text-[12px] text-hmm-muted">This overrides the person’s group settings and role default for each permission you tick.</p>
+            </fieldset>
+          </SheetSection>
 
-          <fieldset>
-            <legend className="mb-1.5 block text-[13px] font-medium text-[#0F172A]">
-              Permissions <span className="text-[#DC2626]">*</span>{' '}
-              <span className="font-normal text-[#64748B]">({chosen.length} chosen)</span>
+          <fieldset className="m-0 border-0 p-0">
+            <legend className="mb-2 p-0 text-[11px] font-semibold uppercase tracking-[0.08em] text-hmm-muted">
+              Permissions <span className="text-hmm-err">*</span> <span className="font-medium normal-case tracking-normal">({chosen.length} chosen)</span>
             </legend>
-            <div className="flex flex-col gap-3 rounded-lg border border-[#E2E8F0] bg-white p-3">
+            <div className="flex flex-col gap-3 rounded-2xl border border-hmm-glass-line bg-hmm-subtle p-4">
               {categories.map(cat => (
-                <div key={cat}>
-                  <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.55px] text-[#64748B]">{permissionCategoryTitle(cat)}</p>
-                  {permissions.filter(p => p.category === cat).map(p => {
-                    const locked = allowing && p.restricted_to === 'super_admin'
-                    return (
-                      <label key={p.key} className={`flex items-center gap-2 py-0.5 text-[13px] ${locked ? 'text-[#94A3B8]' : 'text-[#0F172A]'}`}>
-                        <input
-                          type="checkbox"
-                          name="permissions"
-                          value={p.key}
-                          disabled={locked}
-                          checked={!locked && chosen.includes(p.key)}
-                          onChange={() => toggle(p.key)}
-                          className="h-4 w-4 flex-shrink-0 rounded border-[#D4D7E3]"
-                        />
-                        {p.label}
-                        {locked && <span className="text-[11px]">(Super Admins only)</span>}
-                      </label>
-                    )
-                  })}
+                <div key={cat} role="group" aria-labelledby={`cat-${cat.replace(/[^a-z0-9]+/gi, '-')}`}>
+                  <p id={`cat-${cat.replace(/[^a-z0-9]+/gi, '-')}`} className="m-0 mb-1 text-[12px] font-semibold text-hmm-ink-2">{permissionCategoryTitle(cat)}</p>
+                  {grantable.filter(p => p.category === cat).map(p => (
+                    <label key={p.key} className="flex cursor-pointer items-start gap-2.5 rounded-lg py-1 text-[13px] text-hmm-ink">
+                      <input
+                        type="checkbox"
+                        name="permissions"
+                        value={p.key}
+                        checked={chosen.includes(p.key)}
+                        onChange={() => toggle(p.key)}
+                        className="mt-0.5 h-4 w-4 flex-none accent-[var(--hmm-amber)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus"
+                      />
+                      {p.label}
+                    </label>
+                  ))}
                 </div>
               ))}
+              {categories.length === 0 && <p className="m-0 text-[13px] text-hmm-muted">No permissions can be given as exceptions.</p>}
             </div>
-            <FieldError name="permissions" />
-            <p className="mt-1.5 text-[11px] text-[#94A3B8]">Permissions the person already has (or, for Deny, already doesn&apos;t) are skipped and listed after saving.</p>
+            <FieldError name="permissions" className={`${ERR_FIELD} mt-1.5!`} />
+            <p className="m-0 mt-1.5 text-[12px] text-hmm-muted">Permissions the person already has (or, for Deny, already doesn’t) are skipped and listed after saving.</p>
           </fieldset>
-        </div>
-
-        <div className="flex items-center gap-3 border-t border-[#E2E8F0] px-6 py-4">
-          <button
-            type="submit"
-            disabled={isPending}
-            className="rounded-lg bg-[#F4AC1E] px-5 py-2.5 text-[13px] font-semibold text-on-amber shadow-[0_1px_1px_rgba(0,0,0,0.05)] transition-colors hover:bg-[#E09B0F] disabled:opacity-60"
-          >
-            {isPending ? 'Granting…' : 'Grant Exception'}
+        </SheetBody>
+        <SheetFooter hint="* Required">
+          <button type="button" onClick={onClose} className={BTN_S}>{state?.success ? 'Done' : 'Cancel'}</button>
+          <button type="submit" disabled={isPending} className={BTN_P}>
+            <Icon className="h-4 w-4">{HI.check}</Icon>{isPending ? 'Granting…' : 'Grant exception'}
           </button>
-          <button
-            type="button"
-            onClick={close}
-            className="rounded-lg bg-[#F1F5F9] px-5 py-2.5 text-[13px] font-medium text-[#0F172A] transition-colors hover:bg-[#E2E8F0]"
-          >
-            {state?.success ? 'Done' : 'Cancel'}
-          </button>
-        </div>
+        </SheetFooter>
       </FormErrorsProvider>
-      </form>
-    </div>
+    </form>
   )
 }

@@ -1,13 +1,16 @@
-import Link from 'next/link'
-import { ScrollTable } from '@/components/scroll-table'
 import { notFound } from 'next/navigation'
+import { ScrollTable } from '@/components/scroll-table'
 import { createClient } from '@/lib/supabase/server'
 import { GroupPermissionControl } from './group-permission-control'
 import { GroupMemberAddForm } from './group-member-add-form'
 import { GroupMemberRemoveButton } from './group-member-remove-button'
 import { GroupArchiveButton } from './group-archive-button'
 import { groupPermissionKeys, SUPER_ADMIN_ONLY_REASON, type CatalogRow } from '@/lib/permissions-catalog'
+import { BackLink, Person, Pill, PINNED, TD, TH } from '../../perm-ui'
+import { one, plural, roleName } from '../../permissions-view'
 
+// Manage group (portal redesign, HMM-346): members, group permissions
+// (Not set / Allow / Deny) and Archive, on a page under the Groups tab.
 export default async function GroupDetailPage({
   params,
 }: {
@@ -24,10 +27,10 @@ export default async function GroupDetailPage({
 
   if (!group) notFound()
 
-  const [{ data: members }, { data: groupPerms }, { data: allActiveUsers }, { data: permissionRows, error: permissionsError }, { data: catalog, error: catalogError }] = await Promise.all([
+  const [{ data: members, error: membersError }, { data: groupPerms }, { data: allActiveUsers }, { data: permissionRows, error: permissionsError }, { data: catalog, error: catalogError }] = await Promise.all([
     supabase
       .from('group_members')
-      .select('user_id, profiles!group_members_user_id_fkey(full_name, email, role)')
+      .select('user_id, profiles!group_members_user_id_fkey(full_name, email, role, club:clubs!profiles_club_id_fkey(name))')
       .eq('group_id', id),
     supabase
       .from('group_permissions')
@@ -48,10 +51,13 @@ export default async function GroupDetailPage({
       .select('key, label, category, display_order, restricted_to'),
   ])
 
-  const memberRows = (members ?? []).map(m => ({
-    user_id: m.user_id,
-    profile: Array.isArray(m.profiles) ? m.profiles[0] : m.profiles,
-  }))
+  type MemberProfile = { full_name: string; role: string; club: { name: string } | { name: string }[] | null }
+  const memberRows = (members ?? [])
+    .map(m => {
+      const profile = one(m.profiles as MemberProfile | MemberProfile[] | null)
+      return { user_id: m.user_id, name: profile?.full_name ?? null, role: profile?.role ?? null, club: one(profile?.club)?.name ?? null }
+    })
+    .sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''))
   const memberIds = new Set(memberRows.map(m => m.user_id))
   const availableUsers = (allActiveUsers ?? []).filter(u => !memberIds.has(u.id))
 
@@ -62,111 +68,108 @@ export default async function GroupDetailPage({
   const permissionKeys = Array.from(new Set((permissionRows ?? []).map(p => p.permission))).sort()
   const permissionGroups = groupPermissionKeys(permissionKeys, (catalog ?? []) as CatalogRow[])
   const loadError = !!permissionsError || !!catalogError
+  const card = 'hmm-card min-w-0 overflow-hidden hover:transform-none!'
 
   return (
-    <div className="flex flex-col gap-6 font-[family-name:var(--font-inter)]">
-      <div className="flex items-start justify-between gap-4 max-lg:flex-wrap">
-        <div>
-          <Link href="/super-admin/permissions/groups" className="text-[13px] font-semibold text-[#1E4BB8] hover:underline">
-            ← Back to Groups
-          </Link>
-          <h1 className="mt-3 text-[22px] font-bold tracking-[-0.22px] text-[#0F172A] font-[family-name:var(--font-jakarta)]">
-            {group.name}
-          </h1>
-          {group.description && <p className="mt-1 text-[13px] text-[#475569]">{group.description}</p>}
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-end gap-4">
+        <div className="min-w-0 flex-1">
+          <BackLink href="/super-admin/permissions/groups">Back to Groups</BackLink>
+          <div className="mt-2 flex flex-wrap items-center gap-2.5">
+            <h2 className="m-0 break-words font-[family-name:var(--font-inter)]! text-[22px] font-bold! tracking-[-0.02em]! text-hmm-ink">{group.name}</h2>
+            <Pill tone={group.is_active ? 'ok' : 'none'}>{group.is_active ? 'Active' : 'Archived'}</Pill>
+          </div>
+          {group.description && <p className="m-0 mt-1 max-w-[64ch] text-[13.5px] text-hmm-ink-2">{group.description}</p>}
         </div>
-        {group.is_active && <GroupArchiveButton groupId={group.id} />}
+        {group.is_active && <GroupArchiveButton groupId={group.id} groupName={group.name} />}
       </div>
 
       {!group.is_active && (
-        <div className="rounded-lg bg-[#F1F5F9] p-3 text-[13px] text-[#475569]">
+        <p role="status" className="m-0 rounded-xl border border-hmm-line bg-hmm-subtle px-3.5 py-2.5 text-[13px] text-hmm-ink-2">
           This group is archived. Its permissions no longer apply to members.
-        </div>
+        </p>
       )}
 
-      <div>
-        <h2 className="mb-3 text-[11px] font-bold uppercase tracking-[0.55px] text-[#64748B]">
-          Members ({memberRows.length})
-        </h2>
-        <div className="overflow-hidden rounded-xl bg-white shadow-[0px_1px_1px_rgba(0,0,0,0.05)]">
-          {memberRows.length === 0 ? (
-            <p className="p-6 text-sm text-[#94A3B8]">No members yet.</p>
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] items-start gap-5 max-lg:grid-cols-1">
+        <section aria-labelledby="members-h" className={card}>
+          <div className="flex items-center gap-2 border-b border-hmm-line px-[18px] py-3.5 max-sm:px-4">
+            <h3 id="members-h" className="m-0 flex-1 font-[family-name:var(--font-inter)]! text-[14px] font-bold! tracking-normal! text-hmm-ink">Members</h3>
+            <span className="rounded-full bg-hmm-subtle px-2 py-px text-[11.5px] font-semibold text-hmm-ink-2">{memberRows.length}</span>
+          </div>
+          {membersError ? (
+            <p role="alert" className="m-0 px-[18px] py-4 text-[13px] text-hmm-err">The members couldn’t be loaded. Please refresh the page and try again.</p>
+          ) : memberRows.length === 0 ? (
+            <p className="m-0 px-[18px] py-4 text-[13px] text-hmm-muted">No members yet.</p>
           ) : (
-            <ScrollTable label="Group members" minWidth={480}>
-            <table className="w-full">
-              <tbody className="divide-y divide-[#F1F5F9]">
-                {memberRows.map(m => (
-                  <tr key={m.user_id} className="hover:bg-slate-50">
-                    <td className="px-6 py-3 text-[13px] font-semibold text-[#0F172A]">{m.profile?.full_name ?? '—'}</td>
-                    <td className="px-6 py-3 text-[13px] capitalize text-[#475569]">{m.profile?.role ?? '—'}</td>
-                    <td className="px-6 py-3 text-right text-sm">
-                      <GroupMemberRemoveButton groupId={group.id} userId={m.user_id} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            </ScrollTable>
+            <ul className="m-0 list-none p-0">
+              {memberRows.map(m => (
+                <li key={m.user_id} className="flex items-center gap-3 border-b border-hmm-line px-[18px] py-3 last:border-b-0 max-sm:px-4">
+                  <span className="min-w-0 flex-1"><Person name={m.name ?? 'A removed user'} sub={[roleName(m.role), m.club].filter(Boolean).join(' · ')} /></span>
+                  <GroupMemberRemoveButton groupId={group.id} groupName={group.name} userId={m.user_id} name={m.name} />
+                </li>
+              ))}
+            </ul>
           )}
           {group.is_active && (
-            <div className="border-t border-[#F1F5F9] p-4">
+            <div className="border-t border-hmm-line px-[18px] py-4 max-sm:px-4">
               <GroupMemberAddForm groupId={group.id} availableUsers={availableUsers} />
             </div>
           )}
-        </div>
-      </div>
+        </section>
 
-      <div>
-        <h2 className="mb-1 text-[11px] font-bold uppercase tracking-[0.55px] text-[#64748B]">Group Permissions</h2>
-        <p className="mb-3 text-[13px] text-[#475569]">
-          Allow/Deny here overrides the Role default for every member — Deny wins if the member is
-          also in another group that Allows the same permission. Not Set defers to the Role default.
-        </p>
-        <div className="overflow-hidden rounded-xl bg-white shadow-[0px_1px_1px_rgba(0,0,0,0.05)]">
+        <section aria-labelledby="group-perms-h" className={card}>
+          <div className="border-b border-hmm-line px-[18px] py-3.5 max-sm:px-4">
+            <h3 id="group-perms-h" className="m-0 font-[family-name:var(--font-inter)]! text-[14px] font-bold! tracking-normal! text-hmm-ink">Group permissions</h3>
+            <p className="m-0 mt-0.5 text-[12.5px] text-hmm-muted">
+              Allow or Deny overrides the role default for every member; Deny wins if a member is also in another group that allows it. Not set leaves the role default. {plural(Object.keys(settingByPermission).length, 'permission')} set.
+            </p>
+          </div>
           {loadError ? (
-            <p role="alert" className="p-6 text-sm text-[#B91C1C]">
-              The permission list couldn&apos;t be loaded. Please refresh the page and try again.
+            <p role="alert" className="m-0 px-[18px] py-4 text-[13px] text-hmm-err">
+              The permission list couldn’t be loaded. Please refresh the page and try again.
             </p>
           ) : permissionKeys.length === 0 ? (
-            <p className="p-6 text-sm text-[#94A3B8]">No permissions configured yet.</p>
+            <p className="m-0 px-[18px] py-4 text-[13px] text-hmm-muted">No permissions configured yet.</p>
           ) : (
-            <ScrollTable label="Group permissions" minWidth={420}>
-            <table className="w-full">
-              {permissionGroups.map(g => (
-                <tbody key={g.category || 'other'} className="divide-y divide-[#F1F5F9]">
-                  <tr className="bg-[#F8FAFC]">
-                    <th scope="colgroup" colSpan={2} className="px-6 py-2 text-left text-[11px] font-bold uppercase tracking-[0.55px] text-[#64748B]">
-                      {g.title}
-                    </th>
-                  </tr>
-                  {g.items.map(item => (
-                    <tr key={item.key} className="hover:bg-slate-50">
-                      <td className="px-6 py-3 text-[13px] text-[#0F172A]">
-                        <span className="font-semibold">{item.label}</span>
-                        {item.superAdminOnly && (
-                          <span id={`group-${item.key}-locked`} className="mt-0.5 block text-[12px] text-[#475569]">
-                            {SUPER_ADMIN_ONLY_REASON} Deny or Not Set only.
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-6 py-3 text-right">
-                        <GroupPermissionControl
-                          groupId={group.id}
-                          permission={item.key}
-                          label={item.label}
-                          allowLocked={item.superAdminOnly}
-                          lockedReasonId={item.superAdminOnly ? `group-${item.key}-locked` : undefined}
-                          initialSetting={settingByPermission[item.key] ?? 'unset'}
-                        />
-                      </td>
+            <ScrollTable label="Group permissions" minWidth={460} className={`${PINNED} overflow-x-auto`}>
+              <table className="w-full border-collapse text-[13.5px] text-hmm-ink">
+                <caption className="sr-only">Group permissions by module</caption>
+                <thead className="sr-only">
+                  <tr><th scope="col">Permission</th><th scope="col">Setting</th></tr>
+                </thead>
+                {permissionGroups.map(g => (
+                  <tbody key={g.category || 'other'}>
+                    <tr>
+                      <th scope="colgroup" colSpan={2} className={`${TH} bg-hmm-subtle`}>{g.title}</th>
                     </tr>
-                  ))}
-                </tbody>
-              ))}
-            </table>
+                    {g.items.map(item => (
+                      <tr key={item.key} className="hover:bg-hmm-subtle">
+                        <th scope="row" className={`${TD} text-left font-normal`}>
+                          <b className="font-semibold">{item.label}</b>
+                          {item.superAdminOnly && (
+                            <span id={`group-${item.key}-locked`} className="mt-0.5 block text-[12px] text-hmm-ink-2">
+                              {SUPER_ADMIN_ONLY_REASON} Deny or Not set only.
+                            </span>
+                          )}
+                        </th>
+                        <td className={`${TD} text-right`}>
+                          <GroupPermissionControl
+                            groupId={group.id}
+                            permission={item.key}
+                            label={item.label}
+                            allowLocked={item.superAdminOnly}
+                            lockedReasonId={item.superAdminOnly ? `group-${item.key}-locked` : undefined}
+                            initialSetting={settingByPermission[item.key] ?? 'unset'}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                ))}
+              </table>
             </ScrollTable>
           )}
-        </div>
+        </section>
       </div>
     </div>
   )
