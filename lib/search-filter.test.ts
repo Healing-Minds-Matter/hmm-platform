@@ -55,9 +55,10 @@ describe('search pages use the safe helper', () => {
   const pages = [
     'app/(dashboard)/super-admin/events/page.tsx',
     'app/(dashboard)/champion/events/page.tsx',
-    // The Super Admin Gatekeepers page and its CSV export share these filters (HMM-164).
-    'lib/super-admin-lists.server.ts',
+    'app/(dashboard)/super-admin/gatekeepers/page.tsx',
     'app/(dashboard)/champion/gatekeepers/page.tsx',
+    // The Super Admin list downloads' filters (HMM-164).
+    'lib/super-admin-lists.server.ts',
   ]
   for (const page of pages) {
     it(page, () => {
@@ -67,11 +68,9 @@ describe('search pages use the safe helper', () => {
     })
   }
 
-  it('the Super Admin Gatekeepers page and export use the shared filters', () => {
-    for (const p of ['app/(dashboard)/super-admin/gatekeepers/page.tsx', 'actions/exports.ts']) {
-      const src = readFileSync(join(process.cwd(), p), 'utf8')
-      expect(src).not.toMatch(/ilike\.%\$\{/)
-      expect(src).toContain('applyGatekeeperFilters(')
-    }
+  it('the Gatekeepers download uses the shared, safe filters (HMM-164)', () => {
+    const src = readFileSync(join(process.cwd(), 'actions/exports.ts'), 'utf8')
+    expect(src).not.toMatch(/ilike\.%\$\{/)
+    expect(src).toContain('applyGatekeeperFilters(')
   })
 })

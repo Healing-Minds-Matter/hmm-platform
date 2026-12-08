@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { toCsv } from '@/lib/csv'
-import { certificationsCell, cleanExportFilters, exportFileName, gatekeepersCsvRows, isExportList } from '@/lib/list-export'
+import { certificationsCell, championsCsvRows, cleanExportFilters, clubsCsvRows, exportFileName, gatekeepersCsvRows, isExportList } from '@/lib/list-export'
 
 // HMM-164: the list downloads' columns and filters. Made-up data only.
 
@@ -50,4 +50,14 @@ it('Gatekeepers rows go through the formula-safe writer (Sc04)', () => {
     champions: '', is_active: false, cert_status: 'inactive', certifications: '',
   }]))
   expect(text.split('\r\n')[1]).toBe("'+cmd,a@example.test,'+94770000001,'=GK,'@Club,'-C,,Inactive,Inactive,")
+})
+
+it('Clubs and Champions rows go through the formula-safe writer (Sc04)', () => {
+  expect(toCsv(clubsCsvRows([{
+    name: '=1+1', club_code: '+C1', location: '@Kandy', is_active: false, gatekeepers: 0, champions: '-A', certified_pct: null,
+  }])).split('\r\n')[1]).toBe("'=1+1,'+C1,'@Kandy,Inactive,0,'-A,")
+  expect(toCsv(championsCsvRows([{
+    full_name: '=HYPERLINK("http://evil.example")', email: 'a@example.test', phone: '+94770000001',
+    title: '@admin', club_name: '-Club', gatekeepers: 3, is_active: true,
+  }])).split('\r\n')[1]).toBe(`"'=HYPERLINK(""http://evil.example"")",a@example.test,'+94770000001,'@admin,'-Club,3,Active`)
 })

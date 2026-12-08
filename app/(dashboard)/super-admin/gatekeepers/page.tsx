@@ -9,9 +9,9 @@ import { CertChips } from '@/components/certifications/cert-chips'
 import { CertListFilters } from '@/components/certifications/cert-list-filters'
 import { loadCertSummary, type CertSummary } from '@/lib/cert-summary.server'
 import { fetchAllRows, listPageWindow } from '@/lib/fetch-all-rows'
+import { matchesCertFilter, personCertStatus } from '@/lib/cert-summary'
 import { certCan } from '@/lib/certifications.server'
-import { applyGatekeeperFilters, championClubId, hasGatekeeperCertFilters, matchesGatekeeperCertFilters } from '@/lib/super-admin-lists.server'
-import { ExportListButton } from '@/components/export-list-button'
+import { orIlikeContains } from '@/lib/search-filter'
 
 export const metadata = { title: 'Gatekeepers — HMM Super Admin' }
 
@@ -60,12 +60,20 @@ export default async function GatekeepersPage({
   const championByClub = Object.fromEntries((champions ?? []).map(c => [c.club_id, c]))
   const activeClubCount = clubList.filter(c => c.is_active).length
 
-  // The search, club and Champion filters (shared with the CSV export, HMM-164).
-  const filters = { q, club: clubFilter, status, champion: championFilter, cert, cstatus }
-  const champClubId = championClubId(champions ?? [], championFilter)
+  // The search, club and Champion filters, on any profiles query.
+  // HMM-463: the typed text is plain text, never part of the filter itself.
+  const search = orIlikeContains(['full_name', 'email', 'phone', 'gatekeeper_code'], q)
+  const championClubId = championFilter
+    ? ((champions ?? []).find(c => c.id === championFilter)?.club_id ?? '00000000-0000-0000-0000-000000000000')
+    : null
   // `countOnly`: the database counts the matches and sends no rows.
-  const listQuery = (countOnly = false) =>
-    applyGatekeeperFilters(supabase.from('profiles').select(LIST_COLUMNS, countOnly ? { count: 'exact', head: true } : undefined), filters, champClubId)
+  function listQuery(countOnly = false) {
+    let query = supabase.from('profiles').select(LIST_COLUMNS, countOnly ? { count: 'exact', head: true } : undefined).eq('role', 'gatekeeper')
+    if (search) query = query.or(search)
+    if (clubFilter) query = query.eq('club_id', clubFilter)
+    if (championClubId) query = query.eq('club_id', championClubId)
+    return query
+  }
   const listRows = (from: number, to: number) =>
     listQuery()
       // Sheet row 16: newest first, id breaks ties so paging is stable.
@@ -79,10 +87,13 @@ export default async function GatekeepersPage({
   let pageRows: ListRow[]
   let summary: CertSummary
   let pageWindow: ReturnType<typeof listPageWindow>
-  if (hasGatekeeperCertFilters(filters)) {
+  if (status || cert || cstatus) {
     const [allMatching, fullSummary] = await Promise.all([fetchAllRows<ListRow>(listRows), loadCertSummary(supabase)])
     summary = fullSummary
-    const filtered = allMatching.filter(g => matchesGatekeeperCertFilters(g, summary, filters))
+    const filtered = allMatching
+      // Status = one certification status across all of the person's current certificates.
+      .filter(g => !status || personCertStatus(g.is_active, summary.byHolder.get(g.id)) === status)
+      .filter(g => matchesCertFilter(summary.byHolder.get(g.id) ?? [], cert, cstatus))
     pageWindow = listPageWindow({ requestedPage, pageSize: PAGE_SIZE, pagedTotal: filtered.length })
     pageRows = pageWindow.rangeFrom === null ? [] : filtered.slice(pageWindow.rangeFrom, pageWindow.rangeTo! + 1)
   } else {
@@ -111,7 +122,6 @@ export default async function GatekeepersPage({
           </p>
         </div>
         <div className="flex flex-shrink-0 items-center gap-2 max-sm:w-full max-sm:flex-wrap">
-        <ExportListButton list="gatekeepers" filters={filters} total={total} />
         {certTypes && certTypes.length > 0 && (
           <BulkAwardButton
             types={certTypes}

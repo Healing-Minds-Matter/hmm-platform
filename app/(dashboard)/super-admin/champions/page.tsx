@@ -3,11 +3,11 @@ import { ScrollTable } from '@/components/scroll-table'
 import { createClient } from '@/lib/supabase/server'
 import { loadClubFigures } from '@/lib/club-figures'
 import { ChampionFilters } from './champion-filters'
-import { ExportListButton } from '@/components/export-list-button'
-import { applyChampionFilters, championCertFilter } from '@/lib/super-admin-lists.server'
+import { ExportChampionsButton, type ExportRow } from './export-champions-button'
 import { CertChips } from '@/components/certifications/cert-chips'
 import { CertListFilters } from '@/components/certifications/cert-list-filters'
-import { loadCertSummary } from '@/lib/cert-summary.server'
+import { loadCertSummary, type CertSummary } from '@/lib/cert-summary.server'
+import { matchesCertFilter } from '@/lib/cert-summary'
 import { todayDateString } from '@/lib/org-date'
 
 export const metadata = { title: 'Champions — HMM Super Admin' }
@@ -41,27 +41,56 @@ export default async function ChampionsPage({
   const requestedPage = Math.max(1, parseInt(pageParam ?? '1', 10) || 1)
   const supabase = await createClient()
 
-  // The search and filters are shared with the CSV export (HMM-164).
-  // Certification filters narrow the list to matching ids before paging.
-  const filters = { q, club: clubFilter, status, cert, cstatus }
-  const { ids: certIds, summary: filterSummary } = await championCertFilter(supabase, filters)
+  // Certification filters (Story 10.12 Sc01) narrow the list to matching ids
+  // before paging. Only Champions' certificates are read for that, never
+  // everyone's (HMM-457).
+  let filterSummary: CertSummary | null = null
+  let certIds: string[] | null = null
+  if (cert || cstatus) {
+    const { data: all, error } = await supabase.from('profiles').select('id').eq('role', 'champion')
+    if (error) throw new Error(`Could not read Champions: ${error.message}`)
+    const championIds = (all ?? []).map(r => r.id)
+    filterSummary = await loadCertSummary(supabase, championIds)
+    certIds = championIds.filter(id => matchesCertFilter(filterSummary!.byHolder.get(id) ?? [], cert, cstatus))
+  }
+  const NO_MATCH = '00000000-0000-0000-0000-000000000000'
 
   // Count matching rows first so an out-of-range page can be clamped before
   // the real data fetch (same convention as the Clubs list).
-  const { count } = await applyChampionFilters(supabase.from('profiles').select('id', { count: 'exact', head: true }), filters, certIds)
+  let countQuery = supabase
+    .from('profiles')
+    .select('id', { count: 'exact', head: true })
+    .eq('role', 'champion')
+  if (q)          countQuery = countQuery.ilike('full_name', `%${q}%`)
+  if (clubFilter) countQuery = countQuery.eq('club_id', clubFilter)
+  if (status === 'active')   countQuery = countQuery.eq('is_active', true)
+  if (status === 'inactive') countQuery = countQuery.eq('is_active', false)
+  if (certIds) countQuery = countQuery.in('id', certIds.length ? certIds : [NO_MATCH])
+  const { count } = await countQuery
 
   const totalChampions = count ?? 0
   const totalPages = Math.max(1, Math.ceil(totalChampions / PAGE_SIZE))
   const page = Math.min(requestedPage, totalPages)
 
-  const from = (page - 1) * PAGE_SIZE
-  const to = from + PAGE_SIZE - 1
-  const { data: champions } = await applyChampionFilters(
-    supabase.from('profiles').select('id, full_name, email, phone, title, is_active, club_id, clubs!profiles_club_id_fkey(id, name)'), filters, certIds)
+  let query = supabase
+    .from('profiles')
+    .select('id, full_name, email, phone, title, is_active, club_id, clubs!profiles_club_id_fkey(id, name)')
+    .eq('role', 'champion')
     // Sheet row 16: newest first, id breaks ties so paging is stable.
     .order('created_at', { ascending: false })
     .order('id')
-    .range(from, to)
+
+  if (q)          query = query.ilike('full_name', `%${q}%`)
+  if (clubFilter) query = query.eq('club_id', clubFilter)
+  if (status === 'active')   query = query.eq('is_active', true)
+  if (status === 'inactive') query = query.eq('is_active', false)
+  if (certIds) query = query.in('id', certIds.length ? certIds : [NO_MATCH])
+
+  const from = (page - 1) * PAGE_SIZE
+  const to = from + PAGE_SIZE - 1
+  query = query.range(from, to)
+
+  const { data: champions } = await query
   const championList = champions ?? []
   const clubIds = [...new Set(championList.map(c => c.club_id).filter((id): id is string => !!id))]
 
@@ -91,6 +120,22 @@ export default async function ChampionsPage({
   startPage = Math.max(1, endPage - windowSize + 1)
   const pageNumbers = Array.from({ length: endPage - startPage + 1 }, (_, i) => startPage + i)
 
+  // Export covers the rows currently displayed on this page (client-side CSV,
+  // no extra query) — same computed values the table itself renders.
+  const exportRows: ExportRow[] = championList.map(ch => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const club = ch.clubs as any
+    return {
+      full_name: ch.full_name,
+      email: ch.email,
+      phone: ch.phone,
+      title: ch.title,
+      club_name: club?.name ?? '—',
+      gatekeepers: ch.club_id ? (gatekeeperCountByClub[ch.club_id] ?? 0) : 0,
+      is_active: ch.is_active,
+    }
+  })
+
   return (
     <div className="flex flex-col gap-4 p-8 max-sm:p-4 font-[family-name:var(--font-inter)]">
       <div className="flex items-center justify-between gap-4 max-lg:flex-wrap">
@@ -101,7 +146,7 @@ export default async function ChampionsPage({
           </p>
         </div>
         <div className="flex flex-shrink-0 items-center gap-2">
-          <ExportListButton list="champions" filters={filters} total={totalChampions} />
+          <ExportChampionsButton rows={exportRows} />
           <Link
             href="/super-admin/champions/new"
             className="flex items-center gap-2 rounded-lg bg-[#F4AC1E] px-4 py-2 text-[12px] font-semibold tracking-[0.24px] text-on-amber shadow-[0_1px_1px_rgba(0,0,0,0.05)] transition-colors hover:bg-[#E09B0F]"

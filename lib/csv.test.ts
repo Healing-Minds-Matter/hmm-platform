@@ -118,7 +118,7 @@ describe('csvCell / toCsv: cells can never run as a formula', () => {
 
 describe('every CSV export uses the safe writer', () => {
   it('Champions export', async () => {
-    const { championsCsvRows } = await import('@/lib/list-export')
+    const { championsCsvRows } = await import('@/app/(dashboard)/super-admin/champions/export-champions-button')
     const text = toCsv(championsCsvRows([{
       full_name: '=HYPERLINK("http://evil.example")', email: 'a@example.com', phone: '+94771234567',
       title: '@admin', club_name: '-Club', gatekeepers: 3, is_active: true,
@@ -127,7 +127,7 @@ describe('every CSV export uses the safe writer', () => {
   })
 
   it('Clubs export', async () => {
-    const { clubsCsvRows } = await import('@/lib/list-export')
+    const { clubsCsvRows } = await import('@/app/(dashboard)/super-admin/clubs/export-clubs-button')
     const text = toCsv(clubsCsvRows([{
       name: '=1+1', club_code: '+C1', location: '@Kandy', is_active: false, gatekeepers: 0, champions: '-A', certified_pct: null,
     }]))
