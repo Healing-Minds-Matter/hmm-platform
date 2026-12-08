@@ -1,0 +1,99 @@
+'use client'
+
+import { useActionState, useEffect } from 'react'
+import { useSubmitWithoutReset } from '@/hooks/use-submit-without-reset'
+import { createDelegationAction } from '@/actions/permissions'
+import { FormErrorsProvider, useFormErrors } from '@/hooks/use-form-errors'
+import { FieldError } from '@/components/field-error'
+import { formLevelError } from '@/lib/form-errors'
+import { SHEET_FORM, SheetBody, SheetFooter, SheetSection } from '@/components/hmm/side-sheet'
+import { CONTROL, HI, Icon, LABEL } from '@/components/hmm/ui'
+import { BTN_P, BTN_S, P } from '../../perm-ui'
+
+interface UserOption {
+  id: string
+  full_name: string
+  role: string
+}
+
+const ERR_FIELD = 'mt-0! text-hmm-err!'
+
+function PersonSelect({ id, label, users }: { id: string; label: string; users: UserOption[] }) {
+  const champions = users.filter(u => u.role === 'champion')
+  const gatekeepers = users.filter(u => u.role === 'gatekeeper')
+  return (
+    <select id={id} name={id} required defaultValue="" className={`${CONTROL} h-10 px-3`}>
+      <option value="">{label}</option>
+      {champions.length > 0 && <optgroup label="Champions">{champions.map(u => <option key={u.id} value={u.id}>{u.full_name}</option>)}</optgroup>}
+      {gatekeepers.length > 0 && <optgroup label="Gatekeepers">{gatekeepers.map(u => <option key={u.id} value={u.id}>{u.full_name}</option>)}</optgroup>}
+    </select>
+  )
+}
+
+// Create delegation (portal redesign, HMM-346), shown in a side sheet. The
+// Profile page's pop-up still uses the classic NewDelegationForm.
+export function DelegationSheetForm({ users, onClose }: { users: UserOption[]; onClose: () => void }) {
+  const [state, formAction, isPending] = useActionState(createDelegationAction, null)
+  const fe = useFormErrors(state)
+  const { bindForm, onSubmit: checkThen } = fe
+  const submit = useSubmitWithoutReset(formAction)
+
+  useEffect(() => {
+    if (state?.success) onClose()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state])
+
+  return (
+    <form ref={bindForm} noValidate onSubmit={checkThen(submit)} className={SHEET_FORM}>
+      <FormErrorsProvider value={fe}>
+        <SheetBody>
+          {formLevelError(state) && (
+            <p role="alert" className="m-0 flex items-start gap-2.5 rounded-xl border border-hmm-err/40 bg-hmm-err-soft px-3.5 py-3 text-[13px] text-hmm-ink">
+              <Icon className="mt-px h-4 w-4 flex-none text-hmm-err">{HI.info}</Icon><span>{formLevelError(state)}</span>
+            </p>
+          )}
+          <SheetSection title="Who">
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="delegator_id" className={LABEL}>Delegator <span className="text-hmm-err">*</span></label>
+              <PersonSelect id="delegator_id" label="Whose access is being shared…" users={users} />
+              <FieldError name="delegator_id" className={ERR_FIELD} />
+              <p className="m-0 text-[12px] text-hmm-muted">Usually a Champion going on leave.</p>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="delegate_id" className={LABEL}>Delegate <span className="text-hmm-err">*</span></label>
+              <PersonSelect id="delegate_id" label="Who borrows it…" users={users} />
+              <FieldError name="delegate_id" className={ERR_FIELD} />
+              <p className="m-0 text-[12px] text-hmm-muted">The delegate keeps their own access and also gains the delegator’s full access for the dates below.</p>
+            </div>
+            {users.length === 0 && <p className="m-0 text-[12px] text-hmm-muted">No active Champions or Gatekeepers exist yet.</p>}
+          </SheetSection>
+          <SheetSection title="When">
+            <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="starts_at" className={LABEL}>Starts <span className="text-hmm-err">*</span></label>
+                <input id="starts_at" name="starts_at" type="date" required className={`${CONTROL} h-10 px-3`} />
+                <FieldError name="starts_at" className={ERR_FIELD} />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="ends_at" className={LABEL}>Ends <span className="text-hmm-err">*</span></label>
+                <input id="ends_at" name="ends_at" type="date" required className={`${CONTROL} h-10 px-3`} />
+                <FieldError name="ends_at" className={ERR_FIELD} />
+              </div>
+            </div>
+            <p className="m-0 text-[12px] text-hmm-muted">Sri Lanka days: from the start of the first day to the end of the last.</p>
+          </SheetSection>
+          <p className="m-0 flex gap-2.5 text-[12.5px] text-hmm-ink-2">
+            <Icon className="mt-0.5 h-4 w-4 flex-none text-hmm-muted">{P.info}</Icon>
+            <span>The delegation ends automatically on the end date, or straight away if the delegator is deactivated. Every change is recorded in Audit history.</span>
+          </p>
+        </SheetBody>
+        <SheetFooter hint="* Required">
+          <button type="button" onClick={onClose} className={BTN_S}>Cancel</button>
+          <button type="submit" disabled={isPending} className={BTN_P}>
+            <Icon className="h-4 w-4">{P.plus}</Icon>{isPending ? 'Creating…' : 'Create delegation'}
+          </button>
+        </SheetFooter>
+      </FormErrorsProvider>
+    </form>
+  )
+}

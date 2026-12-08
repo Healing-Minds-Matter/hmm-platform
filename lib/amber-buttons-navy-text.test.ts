@@ -60,8 +60,9 @@ describe('amber buttons use navy text', () => {
 
   it('finds the amber buttons to check', () => {
     // A sanity floor that drops as pages move to the redesign's bg-hmm-amber / text-hmm-on-amber
-    // tokens (navy text in both themes), which this scan doesn't count. 47 lines at Dec 2026.
-    expect(amberLines().filter(l => l.text.includes('text-on-amber')).length).toBeGreaterThanOrEqual(40)
+    // tokens (navy text in both themes), which this scan doesn't count. 47 lines at Dec 2026;
+    // 36 after the Permissions page moved to the redesign (HMM-346).
+    expect(amberLines().filter(l => l.text.includes('text-on-amber')).length).toBeGreaterThanOrEqual(35)
   })
 
   it('no amber element sets white text or a white icon', () => {

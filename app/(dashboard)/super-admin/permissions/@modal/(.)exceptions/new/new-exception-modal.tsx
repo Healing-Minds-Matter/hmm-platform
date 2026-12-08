@@ -1,8 +1,9 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { ModalOverlay } from '@/components/modal-overlay'
+import { SideSheet } from '@/components/hmm/side-sheet'
 import { NewExceptionForm, type PermissionOption } from '../../../exceptions/new/new-exception-form'
+import { P } from '../../../perm-ui'
 
 interface UserOption {
   id: string
@@ -15,8 +16,8 @@ export function NewExceptionModal({ users, permissions }: { users: UserOption[];
   const close = () => router.back()
 
   return (
-    <ModalOverlay onClose={close}>
+    <SideSheet title="Add individual exception" sub="Allow or deny permissions for one named person." badge={P.key} onClose={close}>
       <NewExceptionForm users={users} permissions={permissions} onClose={close} />
-    </ModalOverlay>
+    </SideSheet>
   )
 }

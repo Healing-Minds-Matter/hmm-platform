@@ -1,47 +1,46 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useState } from 'react'
+import { createPortal } from 'react-dom'
+import { ConfirmDialog } from '@/components/hmm/confirm-dialog'
 import { revokeIndividualExceptionAction } from '@/actions/permissions'
+import { BTN_D, BTN_SM } from '../perm-ui'
+import { confirmWith, revokeMessage } from '../permissions-view'
 
-export function ExceptionRevokeButton({
-  overrideId,
-  userId,
-  permission,
-}: {
+// Revoke asks first, in the redesign's "Revoke this exception?" dialog.
+export function ExceptionRevokeButton({ overrideId, userId, permission, name, label, role }: {
   overrideId: string
   userId: string
   permission: string
+  name: string | null
+  label: string
+  role: string | null
 }) {
-  const [confirm, setConfirm] = useState(false)
-  const [isPending, startTransition] = useTransition()
-
-  if (!confirm) {
-    return (
-      <button
-        type="button"
-        onClick={() => setConfirm(true)}
-        className="rounded-lg px-3 py-1.5 text-[12px] font-semibold tracking-[0.24px] text-[#DC2626] transition-colors hover:bg-red-50"
-      >
-        Revoke
-      </button>
-    )
-  }
-
+  const [open, setOpen] = useState(false)
   return (
-    <form
-      action={(fd) => startTransition(() => revokeIndividualExceptionAction(fd))}
-      className="flex items-center justify-end gap-1.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-2 py-1.5"
-    >
-      <input type="hidden" name="override_id" value={overrideId} />
-      <input type="hidden" name="user_id" value={userId} />
-      <input type="hidden" name="permission" value={permission} />
-      <span className="text-[11px] text-[#475569]">Sure?</span>
-      <button type="submit" disabled={isPending} className="text-[11px] font-semibold text-[#DC2626] disabled:opacity-50">
-        {isPending ? '…' : 'Yes'}
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={`${BTN_D} ${BTN_SM}`}>
+        Revoke<span className="sr-only"> {label} exception for {name ?? 'this person'}</span>
       </button>
-      <button type="button" onClick={() => setConfirm(false)} className="text-[11px] font-semibold text-[#475569]">
-        No
-      </button>
-    </form>
+      {/* Rendered into <body>: the card around this button (.hmm-card) has a
+          backdrop blur, which would trap a fixed overlay inside the card. The
+          wrapper keeps the text left-aligned like every other dialog. */}
+      {open && createPortal(
+        <div className="text-left">
+        <ConfirmDialog
+          title="Revoke this exception?"
+          confirmLabel="Yes, revoke"
+          pendingLabel="Revoking…"
+          tone="danger"
+          onConfirm={confirmWith(revokeIndividualExceptionAction, { override_id: overrideId, user_id: userId, permission })}
+          onClose={() => setOpen(false)}
+        >
+          <p className="m-0 mb-1 font-semibold text-hmm-ink">{name ?? 'A removed user'} · {label}</p>
+          <p className="m-0">{revokeMessage(name, label, role)}</p>
+        </ConfirmDialog>
+        </div>,
+        document.body,
+      )}
+    </>
   )
 }
