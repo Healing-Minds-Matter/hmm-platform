@@ -3,6 +3,7 @@ import { ScrollTable } from '@/components/scroll-table'
 import { createClient } from '@/lib/supabase/server'
 import { ExceptionFilters } from './exception-filters'
 import { ExceptionRevokeButton } from './exception-revoke-button'
+import { permissionLabel } from '@/lib/permissions-catalog'
 
 export default async function ExceptionsPage({
   searchParams,
@@ -12,10 +13,14 @@ export default async function ExceptionsPage({
   const { q } = await searchParams
   const supabase = await createClient()
 
-  const { data: overrides } = await supabase
-    .from('role_overrides')
-    .select('id, user_id, permission, is_enabled, updated_at, profiles!role_overrides_user_id_fkey(full_name, email, role)')
-    .order('updated_at', { ascending: false })
+  const [{ data: overrides }, { data: catalog }] = await Promise.all([
+    supabase
+      .from('role_overrides')
+      .select('id, user_id, permission, is_enabled, updated_at, profiles!role_overrides_user_id_fkey(full_name, email, role)')
+      .order('updated_at', { ascending: false }),
+    supabase.from('permission_catalog').select('key, label'),
+  ])
+  const labelOf = (key: string) => permissionLabel(key, catalog ?? [])
 
   let rows = (overrides ?? []).map(o => ({
     ...o,
@@ -26,7 +31,8 @@ export default async function ExceptionsPage({
     const needle = q.toLowerCase()
     rows = rows.filter(r =>
       r.profile?.full_name?.toLowerCase().includes(needle) ||
-      r.permission.toLowerCase().includes(needle)
+      r.permission.toLowerCase().includes(needle) ||
+      labelOf(r.permission).toLowerCase().includes(needle)
     )
   }
 
@@ -76,7 +82,7 @@ export default async function ExceptionsPage({
                 <tr key={r.id} className="hover:bg-slate-50">
                   <td className="px-6 py-4 text-[13px] font-semibold text-[#0F172A]">{r.profile?.full_name ?? '—'}</td>
                   <td className="px-6 py-4 text-[13px] capitalize text-[#475569]">{r.profile?.role ?? '—'}</td>
-                  <td className="px-6 py-4 text-[13px] text-[#475569]">{r.permission}</td>
+                  <td className="px-6 py-4 text-[13px] text-[#475569]">{labelOf(r.permission)}</td>
                   <td className="px-6 py-4">
                     <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-[0.44px] ${
                       r.is_enabled ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'

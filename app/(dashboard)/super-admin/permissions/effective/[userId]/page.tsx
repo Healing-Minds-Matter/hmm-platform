@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { EffectivePermissionsTable, roleLabel, type EffectiveRow } from '../effective-permissions-table'
+import type { CatalogRow } from '@/lib/permissions-catalog'
 
 export default async function EffectivePermissionsPage({
   params,
@@ -20,7 +21,10 @@ export default async function EffectivePermissionsPage({
 
   if (!user) notFound()
 
-  const { data: rows, error } = await supabase.rpc('list_effective_permissions', { p_user_id: userId })
+  const [{ data: rows, error }, { data: catalog }] = await Promise.all([
+    supabase.rpc('list_effective_permissions', { p_user_id: userId }),
+    supabase.from('permission_catalog').select('key, label, category, display_order, restricted_to'),
+  ])
   const effectiveRows = (rows ?? []) as EffectiveRow[]
 
   const backHref = user.role === 'champion' ? `/super-admin/champions/${userId}` : '/super-admin/champions'
@@ -49,7 +53,7 @@ export default async function EffectivePermissionsPage({
             This person&apos;s permissions couldn&apos;t be loaded. Please refresh the page and try again.
           </div>
         ) : (
-          <EffectivePermissionsTable rows={effectiveRows} roleName={roleLabel(user.role)} />
+          <EffectivePermissionsTable rows={effectiveRows} roleName={roleLabel(user.role)} catalog={(catalog ?? []) as CatalogRow[]} />
         )}
       </div>
     </div>

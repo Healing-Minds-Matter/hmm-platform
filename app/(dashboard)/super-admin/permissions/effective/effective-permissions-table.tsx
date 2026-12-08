@@ -1,4 +1,5 @@
 import { ScrollTable } from '@/components/scroll-table'
+import { groupPermissionKeys, type CatalogRow } from '@/lib/permissions-catalog'
 
 export type PermissionSource = 'individual' | 'group' | 'role' | 'delegated'
 
@@ -43,8 +44,21 @@ function whyText(row: EffectiveRow, roleName: string): string {
   return ''
 }
 
-export function EffectivePermissionsTable({ rows, roleName }: { rows: EffectiveRow[]; roleName: string }) {
+export function EffectivePermissionsTable({
+  rows,
+  roleName,
+  catalog,
+}: {
+  rows: EffectiveRow[]
+  roleName: string
+  /** When given, rows show plain-English names grouped by module (Story 10.15); otherwise by key. */
+  catalog?: CatalogRow[]
+}) {
   const sorted = rows.slice().sort((a, b) => a.permission.localeCompare(b.permission))
+  const byKey = new Map(sorted.map(r => [r.permission, r]))
+  const groups = catalog
+    ? groupPermissionKeys(sorted.map(r => r.permission), catalog)
+    : [{ category: '', title: '', items: sorted.map(r => ({ key: r.permission, label: r.permission, superAdminOnly: false })) }]
 
   return (
     <div className="overflow-hidden rounded-xl bg-white shadow-[0px_1px_1px_rgba(0,0,0,0.05)]">
@@ -63,10 +77,18 @@ export function EffectivePermissionsTable({ rows, roleName }: { rows: EffectiveR
               <th className="px-6 py-3">Why</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#F1F5F9]">
-            {sorted.map(row => (
+          {groups.map(g => (
+          <tbody key={g.category || 'all'} className="divide-y divide-[#F1F5F9]">
+            {g.title && (
+              <tr className="bg-[#F8FAFC]">
+                <th scope="colgroup" colSpan={4} className="px-6 py-2 text-left text-[11px] font-bold uppercase tracking-[0.55px] text-[#64748B]">
+                  {g.title}
+                </th>
+              </tr>
+            )}
+            {g.items.map(item => ({ item, row: byKey.get(item.key)! })).map(({ item, row }) => (
               <tr key={row.permission} className="hover:bg-slate-50">
-                <td className="px-6 py-4 text-[13px] font-semibold text-[#0F172A]">{row.permission}</td>
+                <td className="px-6 py-4 text-[13px] font-semibold text-[#0F172A]">{item.label}</td>
                 <td className="px-6 py-4">
                   <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-[0.44px] ${
                     row.is_enabled ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
@@ -83,6 +105,7 @@ export function EffectivePermissionsTable({ rows, roleName }: { rows: EffectiveR
               </tr>
             ))}
           </tbody>
+          ))}
         </table>
         </ScrollTable>
       )}
