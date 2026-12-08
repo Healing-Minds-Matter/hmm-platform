@@ -62,13 +62,12 @@ export function ExportListButton({ list, filters, total }: {
         aria-busy={busy}
         aria-describedby={error ? errorId : undefined}
         title={empty ? `No ${many} to download` : `Download all matching ${many} as a CSV file`}
-        className="flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-[17px] py-[9px] text-[12px] font-semibold tracking-[0.24px] text-[#0F172A] shadow-[0_1px_1px_rgba(0,0,0,0.05)] transition-colors hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F4AC1E] disabled:cursor-not-allowed disabled:opacity-50"
+        className="inline-flex h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-[10px] border border-hmm-line-strong bg-hmm-glass-strong px-4 text-[13.5px] font-semibold text-hmm-ink backdrop-blur transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus disabled:cursor-not-allowed disabled:opacity-50"
       >
         {busy ? (
-          <span aria-hidden="true" className="h-3 w-3 animate-spin rounded-full border-2 border-[#94A3B8] border-t-transparent" />
+          <span aria-hidden="true" className="h-[15px] w-[15px] animate-spin rounded-full border-2 border-hmm-muted border-t-transparent" />
         ) : (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src="/icons/export.svg" alt="" width={12} height={12} />
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="h-[17px] w-[17px]"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></svg>
         )}
         {busy ? 'Exporting…' : 'Export'}
         <span className="sr-only"> all matching {many}</span>
@@ -79,7 +78,7 @@ export function ExportListButton({ list, filters, total }: {
         // Wider screens: floats under the button, lined up with its right edge.
         // Phones: the button can sit at the left of a wrapped row, so the
         // message flows under it instead of hanging off the screen.
-        <p id={errorId} role="alert" className="absolute right-0 top-full z-10 mt-1 w-max max-w-[min(280px,80vw)] rounded-md border border-[#FECACA] bg-white px-2 py-1 text-right text-[12px] text-[#B91C1C] shadow-sm max-sm:static max-sm:w-auto max-sm:max-w-[calc(100vw-2rem)] max-sm:text-left">
+        <p id={errorId} role="alert" className="absolute right-0 top-full z-10 mt-1.5 w-max max-w-[min(280px,80vw)] rounded-[10px] border border-hmm-err-soft bg-hmm-surface px-3 py-2 text-right text-[12.5px] font-medium text-hmm-err shadow-[0_10px_30px_-12px_rgba(0,0,0,.35)] max-sm:static max-sm:w-auto max-sm:max-w-[calc(100vw-2rem)] max-sm:text-left">
           {error}
         </p>
       )}

@@ -8,7 +8,7 @@ import { ScrollTable } from '@/components/scroll-table'
 import { PendingArea, PendingLink, PendingNavProvider } from '@/components/hmm/pending-nav'
 import { ClubToolbar } from './club-toolbar'
 import { ClubQuickViewProvider, QuickViewLink, QuickViewRow, StatusPill } from './club-quick-view'
-import { ExportClubsButton, type ExportRow } from './export-clubs-button'
+import { ExportListButton } from '@/components/export-list-button'
 
 // Clubs list view (portal redesign, Dec 2026). page.tsx loads every club with
 // its figures (lib/club-list.server.ts); this filters, sorts and pages them in
@@ -48,18 +48,6 @@ export function ClubsList({ all, params, openClubId }: { all: ClubListRow[]; par
   const chips = filterChips(params)
   const clearHref = clubListHref(params, { q: '', status: 'all', district: '' })
 
-  // Export covers the rows shown on this page, with the same figures as the table.
-  const exportRows: ExportRow[] = view.rows.map(r => ({
-    name: r.name,
-    club_code: r.club_code,
-    location: r.location,
-    district: r.district,
-    is_active: r.is_active,
-    gatekeepers: r.gatekeepers,
-    champions: r.champions.join('; '),
-    certified_pct: certifiedPct(r),
-  }))
-
   return (
     // data-hmm-page: redesigned page, so the portal background shows through.
     <div data-hmm-page className="flex flex-col gap-5 p-6 max-sm:p-4">
@@ -70,7 +58,8 @@ export function ClubsList({ all, params, openClubId }: { all: ClubListRow[]; par
           <p className="mt-1 max-w-[64ch] text-[13.5px] text-hmm-ink-2">Every Rotary club in the network, its champions and how its gatekeepers are doing.</p>
         </div>
         <div className="ml-auto flex flex-wrap gap-2.5 max-sm:ml-0 max-sm:w-full max-sm:[&>*]:flex-1">
-          <ExportClubsButton rows={exportRows} />
+          {/* Every club matching the search and filters, in this order, not only this page (HMM-164). */}
+          <ExportListButton list="clubs" filters={{ q: params.q, status: params.status, district: params.district, sort: params.sort }} total={view.total} />
           <Link
             href="/super-admin/clubs/new"
             className="inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] bg-hmm-amber px-4 text-[13.5px] font-semibold text-hmm-on-amber shadow-[0_6px_18px_-8px_rgba(244,172,30,.8)] transition-colors hover:bg-hmm-amber-hover focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus"

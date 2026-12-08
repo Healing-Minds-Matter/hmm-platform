@@ -12,7 +12,7 @@ import { todayDateString } from '@/lib/org-date'
 import { StatusPill } from '../clubs/club-quick-view'
 import { ChampionToolbar } from './champion-toolbar'
 import { ChampionQuickViewLink, ChampionQuickViewProvider, ChampionQuickViewRow } from './champion-quick-view'
-import { ExportChampionsButton, type ExportRow } from './export-champions-button'
+import { ExportListButton } from '@/components/export-list-button'
 
 // Champions list view (portal redesign, Dec 2026). page.tsx loads every
 // Champion with their figures (lib/champion-list.server.ts); this filters and
@@ -58,17 +58,6 @@ export function ChampionsList({ all, clubs, types, params, openChampionId }: {
   const typeMap = new Map(types.map(t => [t.id, t]))
   const today = todayDateString()
 
-  // Export covers the rows shown on this page, with the same figures as the table.
-  const exportRows: ExportRow[] = view.rows.map(r => ({
-    full_name: r.full_name,
-    email: r.email,
-    phone: r.phone,
-    title: r.title,
-    club_name: r.club?.name ?? '—',
-    gatekeepers: r.gatekeepers,
-    is_active: r.is_active,
-  }))
-
   return (
     // data-hmm-page: redesigned page, so the portal background shows through.
     <div data-hmm-page className="flex flex-col gap-5 p-6 max-sm:p-4">
@@ -79,7 +68,8 @@ export function ChampionsList({ all, clubs, types, params, openChampionId }: {
           <p className="mt-1 max-w-[64ch] text-[13.5px] text-hmm-ink-2">Coordinators for each club. Each champion manages one club and its gatekeepers.</p>
         </div>
         <div className="ml-auto flex flex-wrap gap-2.5 max-sm:ml-0 max-sm:w-full max-sm:[&>*]:flex-1">
-          <ExportChampionsButton rows={exportRows} />
+          {/* Every Champion matching the search and filters, not only this page (HMM-164). */}
+          <ExportListButton list="champions" filters={{ q: params.q, status: params.status, club: params.club, cert: params.cert, cstatus: params.cstatus }} total={view.total} />
           <Link
             href="/super-admin/champions/new"
             className="inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] bg-hmm-amber px-4 text-[13.5px] font-semibold text-hmm-on-amber shadow-[0_6px_18px_-8px_rgba(244,172,30,.8)] transition-colors hover:bg-hmm-amber-hover focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus"
