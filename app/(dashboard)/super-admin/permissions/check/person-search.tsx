@@ -53,6 +53,8 @@ export function PersonSearch({ currentId }: { currentId?: string }) {
           onChange={e => onChange(e.target.value)}
           placeholder="Search Champions and Gatekeepers by name"
           autoComplete="off"
+          // Ready to type when the sheet opens; once a person is shown, focus stays on the sheet.
+          autoFocus={!currentId}
           aria-describedby={`${id}-status`}
           className={`${CONTROL} h-10 pl-9 pr-3`}
         />

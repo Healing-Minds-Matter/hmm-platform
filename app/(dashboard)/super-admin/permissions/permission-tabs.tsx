@@ -14,7 +14,7 @@ export function PermissionTabs({ counts }: { counts: Partial<TabCounts> }) {
   const segment = useSelectedLayoutSegment()
   const current = activeTab(segment ? `/super-admin/permissions/${segment}` : '/super-admin/permissions')
   return (
-    <nav aria-label="Permissions sections" className="-mt-1 overflow-x-auto border-b border-hmm-line">
+    <nav aria-label="Permissions sections" className="-mt-1 overflow-x-auto overflow-y-hidden border-b border-hmm-line">
       <ul className="m-0 flex list-none gap-1 p-0">
         {TABS.map(t => {
           const selected = t.key === current

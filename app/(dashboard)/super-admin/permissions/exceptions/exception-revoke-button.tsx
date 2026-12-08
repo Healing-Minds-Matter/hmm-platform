@@ -22,6 +22,8 @@ export function ExceptionRevokeButton({ overrideId, userId, permission, name, la
         Revoke<span className="sr-only"> {label} exception for {name ?? 'this person'}</span>
       </button>
       {open && (
+        // The button sits in a right-aligned cell; keep the dialog text left-aligned.
+        <div className="text-left">
         <ConfirmDialog
           title="Revoke this exception?"
           confirmLabel="Yes, revoke"
@@ -33,6 +35,7 @@ export function ExceptionRevokeButton({ overrideId, userId, permission, name, la
           <p className="m-0 mb-1 font-semibold text-hmm-ink">{name ?? 'A removed user'} · {label}</p>
           <p className="m-0">{revokeMessage(name, label, role)}</p>
         </ConfirmDialog>
+        </div>
       )}
     </>
   )

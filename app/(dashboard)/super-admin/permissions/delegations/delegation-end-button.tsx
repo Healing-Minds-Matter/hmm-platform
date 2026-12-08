@@ -15,6 +15,8 @@ export function DelegationEndButton({ delegationId, delegator, delegate }: { del
         End early<span className="sr-only"> the delegation from {delegator ?? 'this person'} to {delegate ?? 'this person'}</span>
       </button>
       {open && (
+        // The button sits in a right-aligned cell; keep the dialog text left-aligned.
+        <div className="text-left">
         <ConfirmDialog
           title="End this delegation now?"
           confirmLabel="Yes, end it"
@@ -26,6 +28,7 @@ export function DelegationEndButton({ delegationId, delegator, delegate }: { del
           <p className="m-0 mb-1 font-semibold text-hmm-ink">{delegator ?? '—'} → {delegate ?? '—'}</p>
           <p className="m-0">{endEarlyMessage(delegator, delegate)}</p>
         </ConfirmDialog>
+        </div>
       )}
     </>
   )

@@ -14,6 +14,8 @@ export function GroupMemberRemoveButton({ groupId, groupName, userId, name }: { 
         Remove<span className="sr-only"> {name ?? 'this person'} from the group</span>
       </button>
       {open && (
+        // The button sits in a right-aligned cell; keep the dialog text left-aligned.
+        <div className="text-left">
         <ConfirmDialog
           title="Remove from this group?"
           confirmLabel="Yes, remove"
@@ -24,6 +26,7 @@ export function GroupMemberRemoveButton({ groupId, groupName, userId, name }: { 
         >
           {removeMemberMessage(name, groupName)}
         </ConfirmDialog>
+        </div>
       )}
     </>
   )
