@@ -118,7 +118,7 @@ describe('csvCell / toCsv: cells can never run as a formula', () => {
 
 describe('every CSV export uses the safe writer', () => {
   it('Champions export', async () => {
-    const { championsCsvRows } = await import('@/app/(dashboard)/super-admin/champions/export-champions-button')
+    const { championsCsvRows } = await import('@/lib/list-export')
     const text = toCsv(championsCsvRows([{
       full_name: '=HYPERLINK("http://evil.example")', email: 'a@example.com', phone: '+94771234567',
       title: '@admin', club_name: '-Club', gatekeepers: 3, is_active: true,
@@ -126,8 +126,17 @@ describe('every CSV export uses the safe writer', () => {
     expect(text.split('\r\n')[1]).toBe(`"'=HYPERLINK(""http://evil.example"")",a@example.com,'+94771234567,'@admin,'-Club,3,Active`)
   })
 
+  it('Gatekeepers export', async () => {
+    const { gatekeepersCsvRows } = await import('@/lib/list-export')
+    const text = toCsv(gatekeepersCsvRows([{
+      full_name: '-Asha', email: 'a@example.com', phone: '+94771234567', gatekeeper_code: '@GK', club_name: '=Club', club_code: null,
+      champions: '', is_active: true, cert_status: 'none', certifications: '',
+    }]))
+    expect(text.split('\r\n')[1]).toMatch(/^'-Asha,a@example.com,'\+94771234567,'@GK,'=Club,,,Active,/)
+  })
+
   it('Clubs export', async () => {
-    const { clubsCsvRows } = await import('@/app/(dashboard)/super-admin/clubs/export-clubs-button')
+    const { clubsCsvRows } = await import('@/lib/list-export')
     const text = toCsv(clubsCsvRows([{
       name: '=1+1', club_code: '+C1', location: '@Kandy', district: 'Kandy', is_active: false, gatekeepers: 0, champions: '-A', certified_pct: null,
     }]))

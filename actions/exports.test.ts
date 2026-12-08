@@ -20,6 +20,10 @@ const h = vi.hoisted(() => ({
   reads: [] as { table: string; filters: string[] }[],
   cap: 1000,
   failTable: null as string | null,
+  // The redesigned Clubs and Champions lists' rows, as their loaders return them.
+  clubRows: [] as Row[],
+  championRows: [] as Row[],
+  listLoadFails: false,
 }))
 
 function unquoteLike(pattern: string): string {
@@ -92,6 +96,19 @@ vi.mock('@/lib/cert-summary.server', async () => {
     })),
   }
 })
+// Clubs and Champions: the export uses the very loaders the redesigned pages
+// use (lib/club-list.server.ts, lib/champion-list.server.ts), then the pages'
+// own filter and sort rules, which run for real here.
+vi.mock('@/lib/club-figures', () => ({ loadClubFigures: vi.fn(async () => new Map()) }))
+vi.mock('@/lib/club-list.server', () => ({
+  loadClubs: vi.fn(async () => { if (h.listLoadFails) throw new Error('read failed'); return h.clubRows }),
+  loadClubListRows: vi.fn(async (_s: unknown, clubs: Row[]) => clubs),
+}))
+vi.mock('@/lib/champion-list.server', () => ({
+  loadChampions: vi.fn(async () => { if (h.listLoadFails) throw new Error('read failed'); return { champions: h.championRows } }),
+  championClubIds: vi.fn(() => []),
+  loadChampionListRows: vi.fn(async (_s: unknown, base: { champions: Row[] }) => ({ rows: base.champions })),
+}))
 vi.mock('@/lib/org-date', async (orig) => ({ ...(await orig<object>()), todayDateString: () => '2026-12-08' }))
 
 import { exportListCsvAction } from '@/actions/exports'
@@ -106,12 +123,35 @@ function gatekeeper(i: number, extra: Row = {}): Row {
   }
 }
 
+function club(extra: Row): Row {
+  return {
+    club_code: null, location: 'Colombo', district: null, is_active: true, created_at: '2026-01-01', champions: [], gatekeepers: 0,
+    certified: 0, people: 0, allGatekeepers: 0, expiringSoon: 0, upcomingEvents: 0, contact_email: null, contact_phone: null, ...extra,
+  }
+}
+
+function champion(extra: Row): Row {
+  return {
+    phone: null, title: null, is_active: true, deactivation_reason: null, created_at: '2026-01-01', club: null, gatekeepers: 0, certs: [],
+    clubGatekeepers: 0, clubCertified: 0, clubPeople: 0, ...extra,
+  }
+}
+
 beforeEach(() => {
   h.caller = { id: 'admin-1', role: 'super_admin' }
   h.audit = []
   h.reads = []
   h.cap = 1000
   h.failTable = null
+  h.listLoadFails = false
+  h.clubRows = [
+    club({ id: CLUB_A, name: 'Zeta Test Club', club_code: 'ZTC', location: 'Kandy', district: 'Central', created_at: '2026-02-01', champions: ['Champion One'], gatekeepers: 3, people: 4, certified: 2 }),
+    club({ id: CLUB_B, name: 'Omega Test Club', club_code: 'OTC', location: 'Galle', district: null, is_active: false, created_at: '2026-01-01' }),
+  ]
+  h.championRows = [
+    champion({ id: 'ch-1', full_name: 'Champion One', email: 'ch1@example.test', created_at: '2026-02-01', club: { id: CLUB_A, name: 'Zeta Test Club', district: 'Central', is_active: true }, gatekeepers: 3 }),
+    champion({ id: 'ch-2', full_name: 'Champion Two', email: 'ch2@example.test', title: 'Dr', is_active: false, created_at: '2026-01-01', club: { id: CLUB_B, name: 'Omega Test Club', district: null, is_active: false } }),
+  ]
   h.certs = []
   h.types = [{ id: 'type-fa', name: 'First Aid', code: 'FA', status: 'active' }]
   h.figures = [{ club_id: CLUB_A, gatekeepers: 3, people: 4, certified: 2 }]
@@ -257,33 +297,90 @@ describe('audit history (Sc03)', () => {
   })
 })
 
-describe('Clubs and Champions downloads cover every matching row (Sc01)', () => {
-  it('Clubs: all pages, with the status and search filters', async () => {
-    h.tables.clubs.push(...Array.from({ length: 1205 }, (_, i) => ({ id: `club-${i}`, name: `Test Club ${i}`, club_code: null, location: 'Colombo', is_active: true })))
+describe('Clubs download: the redesigned list, every page (Sc01)', () => {
+  const HEADER = ['Club Name', 'Club Code', 'Location', 'District', 'Status', 'Gatekeepers', 'Assigned Champions', 'Certification Readiness (%)']
+
+  it('has every matching club, not only the 10 on screen', async () => {
+    h.clubRows.push(...Array.from({ length: 1205 }, (_, i) => club({ id: `club-${String(i).padStart(4, '0')}`, name: `Test Club ${i}` })))
     const all = await exportListCsvAction('clubs', {})
     expect(all.ok && all.rowCount).toBe(1207)
-    const inactive = await exportListCsvAction('clubs', { status: 'inactive' })
-    expect(inactive.ok && inactive.rows).toEqual([
-      ['Club Name', 'Club Code', 'Location', 'Status', 'Gatekeepers', 'Assigned Champions', 'Certification Readiness (%)'],
-      ['Omega Test Club', 'OTC', 'Galle', 'Inactive', 0, '', ''],
-    ])
-    const searched = await exportListCsvAction('clubs', { q: 'zeta' })
-    expect(searched.ok && searched.rows[1]).toEqual(['Zeta Test Club', 'ZTC', 'Kandy', 'Active', 3, 'Champion One', 50])
   })
 
-  it('Champions: all pages, with the club and status filters', async () => {
-    h.tables.profiles.push(...Array.from({ length: 1100 }, (_, i) => ({
-      id: `ch-x${i}`, role: 'champion', full_name: `Test Champion ${i}`, email: `c${i}@example.test`, phone: null, title: null, is_active: true, club_id: CLUB_A, clubs: { name: 'Zeta Test Club' },
-    })))
+  it('has the list’s columns, with District, and calls an inactive club Paused', async () => {
+    const paused = await exportListCsvAction('clubs', { status: 'paused' })
+    expect(paused.ok && paused.rows).toEqual([HEADER, ['Omega Test Club', 'OTC', 'Galle', '', 'Paused', 0, '', '']])
+    const zeta = await exportListCsvAction('clubs', { q: 'zeta' })
+    expect(zeta.ok && zeta.rows[1]).toEqual(['Zeta Test Club', 'ZTC', 'Kandy', 'Central', 'Active', 3, 'Champion One', 50])
+  })
+
+  it('reads an old status=inactive link as Paused, like the page', async () => {
+    const result = await exportListCsvAction('clubs', { status: 'inactive' })
+    expect(result.ok && result.rows.slice(1).map(r => r[0])).toEqual(['Omega Test Club'])
+  })
+
+  it('applies the district filter, including No district', async () => {
+    const central = await exportListCsvAction('clubs', { district: 'Central' })
+    expect(central.ok && central.rows.slice(1).map(r => r[0])).toEqual(['Zeta Test Club'])
+    const none = await exportListCsvAction('clubs', { district: 'none' })
+    expect(none.ok && none.rows.slice(1).map(r => r[0])).toEqual(['Omega Test Club'])
+  })
+
+  it('searches district and location too, as the page does', async () => {
+    const result = await exportListCsvAction('clubs', { q: 'galle' })
+    expect(result.ok && result.rows.slice(1).map(r => r[0])).toEqual(['Omega Test Club'])
+  })
+
+  it('keeps the list’s order: newest first by default, or the chosen sort', async () => {
+    const newest = await exportListCsvAction('clubs', {})
+    expect(newest.ok && newest.rows.slice(1).map(r => r[0])).toEqual(['Zeta Test Club', 'Omega Test Club'])
+    const byName = await exportListCsvAction('clubs', { sort: 'name' })
+    expect(byName.ok && byName.rows.slice(1).map(r => r[0])).toEqual(['Omega Test Club', 'Zeta Test Club'])
+  })
+
+  it('reports a failed read as an error, and records nothing', async () => {
+    h.listLoadFails = true
+    expect(await exportListCsvAction('clubs', {})).toEqual({ ok: false, error: 'The download could not be prepared. Please try again.' })
+    expect(h.audit).toEqual([])
+  })
+})
+
+describe('Champions download: the redesigned list, every page (Sc01)', () => {
+  it('has every matching Champion, not only the 10 on screen', async () => {
+    h.championRows.push(...Array.from({ length: 1100 }, (_, i) => champion({ id: `ch-x${i}`, full_name: `Test Champion ${i}`, email: `c${i}@example.test` })))
     const all = await exportListCsvAction('champions', {})
     expect(all.ok && all.rowCount).toBe(1102)
-    const inClubB = await exportListCsvAction('champions', { club: CLUB_B, status: 'inactive' })
-    expect(inClubB.ok && inClubB.rows[1]).toEqual(['Champion Two', 'ch2@example.test', '', 'Dr', 'Omega Test Club', 0, 'Inactive'])
   })
 
-  it('Champions: the certification filter', async () => {
-    h.certs = [{ id: 'c1', holder_id: 'ch-2', type_id: 'type-fa', status: 'expired', achieved_on: '2020-01-01', expires_on: '2022-01-01' }]
-    const result = await exportListCsvAction('champions', { cert: 'type-fa', cstatus: 'expired' })
-    expect(result.ok && result.rows.slice(1).map(r => r[0])).toEqual(['Champion Two'])
+  it('applies the club and status filters, with the list’s columns', async () => {
+    const result = await exportListCsvAction('champions', { club: CLUB_B, status: 'inactive' })
+    expect(result.ok && result.rows).toEqual([
+      ['Full Name', 'Email', 'Phone', 'Title', 'Assigned Club', 'Gatekeepers in Club', 'Status'],
+      ['Champion Two', 'ch2@example.test', '', 'Dr', 'Omega Test Club', 0, 'Inactive'],
+    ])
+  })
+
+  it('applies the No club filter', async () => {
+    h.championRows.push(champion({ id: 'ch-3', full_name: 'Champion Three', email: 'ch3@example.test' }))
+    const result = await exportListCsvAction('champions', { club: 'none' })
+    expect(result.ok && result.rows.slice(1)).toEqual([['Champion Three', 'ch3@example.test', '', '', '—', 0, 'Active']])
+  })
+
+  it('applies the search to name and email', async () => {
+    const result = await exportListCsvAction('champions', { q: 'CH1@' })
+    expect(result.ok && result.rows.slice(1).map(r => r[0])).toEqual(['Champion One'])
+  })
+
+  it('applies the certification filters', async () => {
+    h.championRows[1].certs = [{ id: 'c1', holder_id: 'ch-2', type_id: 'type-fa', status: 'expired', achieved_on: '2020-01-01', expires_on: '2022-01-01' }]
+    const expired = await exportListCsvAction('champions', { cert: 'type-fa', cstatus: 'expired' })
+    expect(expired.ok && expired.rows.slice(1).map(r => r[0])).toEqual(['Champion Two'])
+    const none = await exportListCsvAction('champions', { cert: 'none' })
+    expect(none.ok && none.rows.slice(1).map(r => r[0])).toEqual(['Champion One'])
+  })
+
+  it('writes formula-safe cells: = + - @ open as text (Sc04)', async () => {
+    h.championRows = [champion({ id: 'ch-9', full_name: '=HYPERLINK("x")', email: 'e@example.test', phone: '+94770000000', title: '@t' })]
+    const result = await exportListCsvAction('champions', {})
+    expect(result.ok && toCsv(result.rows).split('\r\n')[1]).toBe(`"'=HYPERLINK(""x"")",e@example.test,'+94770000000,'@t,—,0,Active`)
   })
 })

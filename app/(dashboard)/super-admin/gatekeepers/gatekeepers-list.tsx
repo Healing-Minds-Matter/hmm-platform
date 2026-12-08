@@ -9,6 +9,7 @@ import type { AwardableType } from '@/lib/certifications.server'
 import { pageNumbers } from '@/lib/club-list'
 import { gatekeeperFilterChips, gatekeeperListHref, hasGatekeeperFilters, type GatekeeperListParams, type GatekeeperListRow } from '@/lib/gatekeeper-list'
 import { PERSON_CERT_STATUS_LABEL } from './gatekeeper-status'
+import { ExportListButton } from '@/components/export-list-button'
 import { BulkAwardSheetButton } from './bulk-award-sheet'
 import { GatekeeperToolbar } from './gatekeeper-toolbar'
 import { GatekeeperQuickViewLink, GatekeeperQuickViewProvider, GatekeeperQuickViewRow } from './gatekeeper-quick-view'
@@ -78,6 +79,12 @@ export function GatekeepersList({
           <p className="mt-1 max-w-[64ch] text-[13.5px] text-hmm-ink-2">Gatekeepers and their certifications across {activeClubCount} active clubs.</p>
         </div>
         <div className="ml-auto flex flex-wrap gap-2.5 max-sm:ml-0 max-sm:w-full max-sm:[&>*]:flex-1">
+          {/* Every Gatekeeper matching the search and filters, not only this page (HMM-164). */}
+          <ExportListButton
+            list="gatekeepers"
+            filters={{ q: params.q, status: params.status, club: params.club, champion: params.champion, cert: params.cert, cstatus: params.cstatus }}
+            total={page.total}
+          />
           {bulk && (
             <BulkAwardSheetButton
               types={bulk.types}
