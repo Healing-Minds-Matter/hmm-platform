@@ -74,3 +74,16 @@ export function groupPermissionKeys(keys: string[], catalog: CatalogRow[]): Perm
 export function permissionLabel(key: string, catalog: Pick<CatalogRow, 'key' | 'label'>[]): string {
   return catalog.find(c => c.key === key)?.label ?? key
 }
+
+/**
+ * Rows keyed by permission, renamed to "Module: Permission" in plain English
+ * (e.g. "Certifications: View certification types"), so a table sorted by name
+ * groups them by module. Keys missing from the catalog are left as they are.
+ */
+export function withPlainNames<T extends { permission: string }>(rows: T[], catalog: CatalogRow[]): T[] {
+  const byKey = new Map(catalog.map(c => [c.key, c]))
+  return rows.map(r => {
+    const c = byKey.get(r.permission)
+    return c ? { ...r, permission: `${permissionCategoryTitle(c.category)}: ${c.label}` } : r
+  })
+}

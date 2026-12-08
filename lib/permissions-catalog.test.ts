@@ -7,6 +7,7 @@ import {
   isSuperAdminOnly,
   permissionLabel,
   permissionSettingRefusal,
+  withPlainNames,
   type CatalogRow,
 } from './permissions-catalog'
 import { planExceptionGrant } from './exception-grant'
@@ -90,6 +91,17 @@ describe('groupPermissionKeys', () => {
 
   it('returns nothing for no keys', () => {
     expect(groupPermissionKeys([], CATALOG)).toEqual([])
+  })
+
+  it('withPlainNames renames rows to "Module: Permission" and keeps unknown keys', () => {
+    const rows = [
+      { permission: 'certifications.types.manage', is_enabled: false },
+      { permission: 'zz_unknown', is_enabled: true },
+    ]
+    expect(withPlainNames(rows, CATALOG)).toEqual([
+      { permission: 'Certifications: Manage certification types', is_enabled: false },
+      { permission: 'zz_unknown', is_enabled: true },
+    ])
   })
 
   it('permissionLabel falls back to the key', () => {
