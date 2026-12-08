@@ -1,5 +1,11 @@
-import { ChangePasswordModal } from './change-password-modal'
+import { createClient } from '@/lib/supabase/server'
+import { ChangePasswordSheet } from '../../change-password-sheet'
+import { passwordAgeText } from '../../profile-model'
 
-export default function InterceptedChangePasswordPage() {
-  return <ChangePasswordModal />
+// Change password opened from the Profile page: a side sheet over it.
+export default async function InterceptedChangePasswordPage() {
+  const supabase = await createClient()
+  // Review Finding 13f: only the date, never the history itself.
+  const { data, error } = await supabase.rpc('my_password_changed_at')
+  return <ChangePasswordSheet ageText={passwordAgeText(error ? undefined : ((data as string | null) ?? null))} />
 }
