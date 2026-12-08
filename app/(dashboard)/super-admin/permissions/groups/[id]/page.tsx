@@ -131,20 +131,22 @@ export default async function GroupDetailPage({
           ) : permissionKeys.length === 0 ? (
             <p className="m-0 px-[18px] py-4 text-[13px] text-hmm-muted">No permissions configured yet.</p>
           ) : (
-            <ScrollTable label="Group permissions" minWidth={460} className={`${PINNED} overflow-x-auto`}>
-              <table className="w-full border-collapse text-[13.5px] text-hmm-ink">
+            // Phones: each row stacks (name, then Not set / Allow / Deny) so the
+            // controls aren't off-screen behind a sideways scroll.
+            <ScrollTable label="Group permissions" minWidth={460} className={`${PINNED} overflow-x-auto max-sm:[&>table]:min-w-0`}>
+              <table className="w-full border-collapse text-[13.5px] text-hmm-ink max-sm:block">
                 <caption className="sr-only">Group permissions by module</caption>
                 <thead className="sr-only">
                   <tr><th scope="col">Permission</th><th scope="col">Setting</th></tr>
                 </thead>
                 {permissionGroups.map(g => (
-                  <tbody key={g.category || 'other'}>
-                    <tr>
+                  <tbody key={g.category || 'other'} className="max-sm:block">
+                    <tr className="max-sm:flex max-sm:flex-col">
                       <th scope="colgroup" colSpan={2} className={`${TH} bg-hmm-subtle`}>{g.title}</th>
                     </tr>
                     {g.items.map(item => (
-                      <tr key={item.key} className="hover:bg-hmm-subtle">
-                        <th scope="row" className={`${TD} text-left font-normal`}>
+                      <tr key={item.key} className="hover:bg-hmm-subtle max-sm:flex max-sm:flex-col">
+                        <th scope="row" className={`${TD} text-left font-normal max-sm:border-b-0 max-sm:pb-1.5`}>
                           <b className="font-semibold">{item.label}</b>
                           {item.superAdminOnly && (
                             <span id={`group-${item.key}-locked`} className="mt-0.5 block text-[12px] text-hmm-ink-2">
@@ -152,7 +154,7 @@ export default async function GroupDetailPage({
                             </span>
                           )}
                         </th>
-                        <td className={`${TD} text-right`}>
+                        <td className={`${TD} text-right max-sm:pt-0 max-sm:text-left`}>
                           <GroupPermissionControl
                             groupId={group.id}
                             permission={item.key}
