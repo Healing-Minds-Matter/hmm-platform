@@ -2,6 +2,8 @@ import { createClient } from '@/lib/supabase/server'
 import { ChangePasswordSheet } from '../../change-password-sheet'
 import { passwordAgeText } from '../../profile-model'
 
+export const metadata = { title: 'Change Password — HMM Super Admin' }
+
 // Change password opened from the Profile page: a side sheet over it.
 export default async function InterceptedChangePasswordPage() {
   const supabase = await createClient()

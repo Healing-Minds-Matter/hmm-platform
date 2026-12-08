@@ -85,8 +85,10 @@ export function ProfileDetailsCard({ saved: initial }: { saved: ProfileDraft }) 
 
   return (
     <section className="hmm-card hmm-rise min-w-0 hover:transform-none!" style={{ '--d': '120ms' } as CSSProperties} aria-label="Profile details">
-      {/* TabBar's focus ring needs outline-solid too (see profile-ui.ts). */}
-      <div className="[&_[role=tab]:focus-visible]:outline-solid">
+      {/* TabBar's focus ring needs outline-solid too (see profile-ui.ts), and its
+          strip must not scroll up and down (the tabs' -1px margin showed a
+          small vertical scrollbar on Windows, QA 8 Dec). */}
+      <div className="[&_[role=tab]:focus-visible]:outline-solid [&_[role=tablist]]:overflow-y-hidden">
         <TabBar label="Profile sections" idBase="profile" tabs={[{ id: 'details', label: 'Personal details' }]} value={tab} onChange={setTab} />
       </div>
       <TabPanel idBase="profile" value={tab}>

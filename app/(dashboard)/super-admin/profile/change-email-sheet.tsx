@@ -109,7 +109,8 @@ export function ChangeEmailSheet({ currentEmail, pendingEmail = null, standalone
                     name="newEmail"
                     type="email"
                     required
-                    autoComplete="email"
+                    // Not "email": Chrome filled in the current address, which is never a valid new one (QA 8 Dec).
+                    autoComplete="off"
                     placeholder="e.g. you@healingmindsmatter.org"
                     onChange={() => clear('newEmail')}
                     className={`${BOX} text-[16px]`}

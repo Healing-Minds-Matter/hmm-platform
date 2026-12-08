@@ -11,6 +11,7 @@ import { Icon } from '@/components/hmm/ui'
 import type { AccessGroup } from '@/lib/access-list'
 import { CopyEmailButton } from './copy-email-button'
 import { ProfileDetailsCard } from './profile-details-card'
+import { SheetLink } from './sheet-link'
 import type { ProfileScreenData } from './load-profile'
 import { ROLE_LABELS, coverSummary, initialsOf, memberSince, passwordAgeText } from './profile-model'
 import { SECONDARY, TEXT_LINK } from './profile-ui'
@@ -99,9 +100,9 @@ export function ProfileScreen({ data }: { data: ProfileScreenData }) {
           <p className="mt-1 max-w-[64ch] text-[13.5px] text-hmm-ink-2">Your personal details, sign-in and access.</p>
         </div>
         <div className="ml-auto flex flex-wrap gap-2.5 max-sm:ml-0 max-sm:w-full">
-          <Link href="/super-admin/profile/change-password" scroll={false} className={`${SECONDARY} max-sm:flex-1`}>
+          <SheetLink href="/super-admin/profile/change-password" className={`${SECONDARY} max-sm:flex-1`}>
             <Icon>{PI.lock}</Icon>Change password
-          </Link>
+          </SheetLink>
         </div>
       </section>
 
@@ -132,9 +133,9 @@ export function ProfileScreen({ data }: { data: ProfileScreenData }) {
             title="Sign-in email"
             action={<>
               <CopyEmailButton email={profile.email} />
-              <Link href="/super-admin/profile/change-email" scroll={false} className={TEXT_LINK} aria-label={pendingEmail ? 'Change sign-in email again' : 'Change sign-in email'}>
+              <SheetLink href="/super-admin/profile/change-email" className={TEXT_LINK} label={pendingEmail ? 'Change sign-in email again' : 'Change sign-in email'}>
                 {pendingEmail ? 'Change again' : 'Change'}
-              </Link>
+              </SheetLink>
             </>}
           >
             <InfoLine icon={PI.mail} note="Used to sign in to the portal. Password reset links go here too.">
@@ -150,7 +151,7 @@ export function ProfileScreen({ data }: { data: ProfileScreenData }) {
 
           <Section
             title="Password"
-            action={<Link href="/super-admin/profile/change-password" scroll={false} className={TEXT_LINK} aria-label="Change password">Change</Link>}
+            action={<SheetLink href="/super-admin/profile/change-password" className={TEXT_LINK} label="Change password">Change</SheetLink>}
           >
             <InfoLine icon={PI.lock} note="Other devices sign out when you change it.">
               {passwordAgeText(passwordChangedAt)}

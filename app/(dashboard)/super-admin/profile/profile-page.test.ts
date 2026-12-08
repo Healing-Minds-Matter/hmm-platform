@@ -120,6 +120,13 @@ describe('page decisions (HMM-349)', () => {
     expect(read('change-email-sheet.tsx')).toMatch(/id="newEmail"[\s\S]*?className=\{`\$\{BOX\} text-\[16px\]`\}/)
   })
 
+  it('QA 8 Dec fixes: busy cue on sheet links, no autofill of the new email, tab strip does not scroll up/down', () => {
+    expect(screen.match(/<SheetLink href="\/super-admin\/profile\/change-(password|email)"/g)).toHaveLength(3)
+    expect(read('sheet-link.tsx')).toContain("'Opening…'")
+    expect(read('change-email-sheet.tsx')).toMatch(/id="newEmail"[\s\S]*?autoComplete="off"/)
+    expect(read('profile-details-card.tsx')).toContain('[&_[role=tablist]]:overflow-y-hidden')
+  })
+
   it('adds outline-solid wherever a focus-visible outline is drawn', () => {
     const files = readdirSync(DIR).filter(f => /\.tsx?$/.test(f) && !f.endsWith('.test.ts'))
     for (const f of files) {
