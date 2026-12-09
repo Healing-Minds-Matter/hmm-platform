@@ -82,4 +82,8 @@ describe('source rules for the Super Admin Resources pages', () => {
     expect(src).toMatch(/preview === 'video' && link/)
     expect(src).toMatch(/preview === 'pdf' && link/)
   })
+
+  it('changes the web address only through Next router (history API makes open sheets reload)', () => {
+    for (const f of files) expect(readFileSync(f, 'utf8'), f).not.toMatch(/history\.(push|replace)State/)
+  })
 })
