@@ -30,7 +30,7 @@ export function CategoriesSheet({ data }: { data: CategoriesData }) {
         <p className="m-0 text-[13px] text-hmm-ink-2">{CATEGORIES_INTRO}</p>
         {canManage && <SheetSection title="Add a category"><CategoryCreateForm /></SheetSection>}
         {loadFailed ? <ErrorState title="We couldn’t load the categories" onRetry={() => router.refresh()} /> : (
-          <ScrollTable label="Categories" minWidth={480} className={`overflow-x-auto rounded-2xl border border-hmm-line ${PINNED_THEME}`}>
+          <ScrollTable label="Categories" minWidth={480} className={`shrink-0 overflow-x-auto rounded-2xl border border-hmm-line ${PINNED_THEME}`}>
             <table className="w-full min-w-[480px] border-collapse text-left">
               <caption className="sr-only">Resource categories</caption>
               <CategoryHead />

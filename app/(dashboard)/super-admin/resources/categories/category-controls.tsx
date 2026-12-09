@@ -124,7 +124,7 @@ export function CategoryRow({ category, resourceCount, canManage }: { category: 
       <td className={`${CELL} text-[13.5px] tabular-nums text-hmm-ink-2`}>{resourceCount}</td>
       <td className={CELL}>
         {canManage && !editing && (
-          <div className="flex flex-wrap justify-end gap-1.5">
+          <div className="flex justify-end gap-1.5 whitespace-nowrap">
             <button type="button" onClick={() => setEditing(true)} className={SMALL_SECONDARY} aria-label={`Rename ${category.name}`}>
               Rename
             </button>

@@ -150,7 +150,8 @@ function ResourceTable({ rows, today, sort, onSort }: { rows: ResourceListRow[];
         <caption className="sr-only">Resources, {sort === 'newest' ? 'newest' : 'oldest'} first. Select a title to open the resource.</caption>
         <thead>
           <tr>
-            <th scope="col" className={th}>Resource</th>
+            {/* A share of the width, so long titles truncate instead of widening the table. */}
+            <th scope="col" className={`${th} w-[44%]`}>Resource</th>
             <th scope="col" className={th}>Type</th>
             <th scope="col" className={th}>Length</th>
             <th scope="col" className={th} aria-sort={sort === 'newest' ? 'descending' : 'ascending'}>
@@ -177,9 +178,10 @@ function ResourceTable({ rows, today, sort, onSort }: { rows: ResourceListRow[];
             return (
               <LinkRow key={r.id} href={href} className="cursor-pointer transition-colors hover:bg-hmm-subtle [&:last-child>*]:border-b-0">
                 <th scope="row" className={`${td} text-left font-normal`}>
-                  <span className="flex min-w-[220px] max-w-[420px] items-center gap-3">
+                  <span className="flex min-w-[220px] items-center gap-3">
                     <TypeTile type={r.type} />
-                    <span className="flex min-w-0 flex-col">
+                    {/* w-0 + flex-1: the title fills the column but never sets its width. */}
+                    <span className="flex w-0 min-w-0 flex-1 flex-col">
                       <Link href={href} className={`truncate rounded font-semibold hover:underline ${RING}`} title={r.title}>{r.title}</Link>
                       <small className="truncate text-[12.5px] text-hmm-muted">{r.category?.trim() || 'No category'}</small>
                     </span>
