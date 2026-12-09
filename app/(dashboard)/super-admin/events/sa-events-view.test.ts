@@ -219,3 +219,12 @@ describe('address changes go through the Next router (rule of 9 Dec, fix F4)', (
     }
   })
 })
+
+describe('the New event sheet starts on Sri Lanka\'s date', () => {
+  it('uses todayDateString(), not the UTC date', async () => {
+    const { readFileSync } = await import('node:fs')
+    const src = readFileSync('app/(dashboard)/super-admin/events/sa-event-sheet-form.tsx', 'utf8')
+    expect(src).toMatch(/todayDateString\(\)/)
+    expect(src).not.toMatch(/toISOString\(\)\.slice\(0, ?10\)/)
+  })
+})

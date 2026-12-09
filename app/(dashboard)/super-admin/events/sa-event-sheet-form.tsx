@@ -10,6 +10,7 @@
 // picker grouped by district. No date rule is added or removed.
 
 import { useActionState, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { todayDateString } from '@/lib/org-date'
 import { FormErrorsProvider, useFormErrors } from '@/hooks/use-form-errors'
 import { FieldError } from '@/components/field-error'
 import { formLevelError } from '@/lib/form-errors'
@@ -35,9 +36,10 @@ const TYPE_CARDS = [
   { value: 'other', label: 'Other', caption: 'Anything else' },
 ]
 
-// Today's default for a new event's date (kept as it is; see the PR notes).
+// A new event starts on today's date in Sri Lanka. (A UTC date would still
+// be yesterday between midnight and 05:30 in Sri Lanka.)
 function todayInputValue() {
-  return new Date().toISOString().slice(0, 10)
+  return todayDateString()
 }
 
 export function Required() {
