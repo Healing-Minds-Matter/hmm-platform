@@ -206,7 +206,7 @@ function GatekeeperDrawer({ gatekeeper: g, types, today, onClose }: {
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="grid h-9 w-9 flex-none place-items-center rounded-lg text-hmm-muted transition-colors hover:bg-hmm-subtle hover:text-hmm-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus"
+            className="grid h-9 w-9 flex-none place-items-center rounded-lg text-hmm-muted transition-colors hover:bg-hmm-subtle hover:text-hmm-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-hmm-focus"
           >
             <Icon>{X}</Icon>
           </button>
