@@ -163,7 +163,7 @@ export function SaEventsPage({ state, events, loadFailed, clubs, typeCounts, tot
           </div>
 
           {pending && <p role="status" className="sr-only">Loading events…</p>}
-          <div className={`px-5 pb-5 transition-opacity max-sm:px-3 ${pending ? 'opacity-60' : ''}`}>
+          <div className={`@container px-5 pb-5 transition-opacity max-sm:px-3 ${pending ? 'opacity-60' : ''}`}>
             {loadFailed ? (
               <ErrorState title="We couldn’t load the events" onRetry={() => startTransition(() => router.refresh())} />
             ) : (
@@ -355,14 +355,14 @@ function WeekView({ year, month, day, events, href, todayKey }: { year: number; 
   const days = Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate() + i)))
   const byDay = eventsByDay(events)
   return (
-    <ul className="m-0 grid list-none grid-cols-7 gap-2 p-0 max-[900px]:grid-cols-1">
+    <ul className="m-0 grid list-none grid-cols-7 gap-2 p-0 @max-[759px]:grid-cols-1">
       {days.map(d => {
         const key = dayKey(d)
         const isToday = key === todayKey
         const list = byDay[key] ?? []
         return (
-          <li key={key} className={`flex min-h-[300px] min-w-0 flex-col rounded-[14px] border bg-hmm-surface max-[900px]:min-h-0 ${isToday ? 'border-hmm-amber shadow-[0_0_0_3px_var(--hmm-amber-tint)]' : 'border-hmm-line'}`}>
-            <h3 className="m-0 flex flex-col items-center gap-0.5 border-b border-hmm-line px-1.5 py-2.5 font-[family-name:var(--font-inter)]! max-[900px]:flex-row max-[900px]:justify-start max-[900px]:gap-2.5 max-[900px]:px-3 max-[900px]:py-2">
+          <li key={key} className={`flex min-h-[300px] min-w-0 flex-col rounded-[14px] border bg-hmm-surface @max-[759px]:min-h-0 ${isToday ? 'border-hmm-amber shadow-[0_0_0_3px_var(--hmm-amber-tint)]' : 'border-hmm-line'}`}>
+            <h3 className="m-0 flex flex-col items-center gap-0.5 border-b border-hmm-line px-1.5 py-2.5 font-[family-name:var(--font-inter)]! @max-[759px]:flex-row @max-[759px]:justify-start @max-[759px]:gap-2.5 @max-[759px]:px-3 @max-[759px]:py-2">
               <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-hmm-muted">
                 <span aria-hidden="true">{dayName(d, { weekday: 'short' })}</span>
                 <span className="sr-only">{dayName(d, { weekday: 'long', day: 'numeric', month: 'long' })}{isToday ? ', today' : ''}</span>
@@ -399,9 +399,11 @@ function MiniMonths({ view, year, month, events, href, go, todayKey }: { view: '
   const months = Array.from({ length: view === 'year' ? 12 : 3 }, (_, i) => first + i)
   const byDay = eventsByDay(events)
   const [open, setOpen] = useState<string | null>(null)
+  const opener = useRef<HTMLButtonElement | null>(null)
+  const closeDay = () => { setOpen(null); opener.current?.focus() }
   const yearly = view === 'year'
   return (
-    <div className={`grid gap-3.5 ${yearly ? 'grid-cols-4 max-[1180px]:grid-cols-3' : 'grid-cols-3'} max-[900px]:grid-cols-2 max-[560px]:grid-cols-1`}>
+    <div className={`grid gap-3.5 grid-cols-1 ${yearly ? '@min-[480px]:grid-cols-2 @min-[720px]:grid-cols-3 @min-[960px]:grid-cols-4' : '@min-[480px]:grid-cols-2 @min-[600px]:grid-cols-3'}`}>
       {months.map(m => {
         const firstDay = new Date(Date.UTC(year, m - 1, 1))
         const last = new Date(Date.UTC(year, m, 0)).getUTCDate()
@@ -438,7 +440,7 @@ function MiniMonths({ view, year, month, events, href, go, todayKey }: { view: '
                     type="button"
                     aria-expanded={openDay === key}
                     aria-label={`${dayName(d, { day: 'numeric', month: 'short', year: 'numeric' })}: ${countLabel(list.length)}`}
-                    onClick={() => setOpen(openDay === key ? null : key)}
+                    onClick={e => { opener.current = e.currentTarget; setOpen(openDay === key ? null : key) }}
                     className={`${cls} text-hmm-ink hover:bg-hmm-subtle aria-expanded:bg-hmm-subtle ${RING}`}
                   >
                     {num}
@@ -452,7 +454,7 @@ function MiniMonths({ view, year, month, events, href, go, todayKey }: { view: '
                 label={dayName(new Date(`${openDay}T00:00:00Z`), { weekday: 'long', day: 'numeric', month: 'long' })}
                 events={byDay[openDay] ?? []}
                 href={href}
-                onClose={() => setOpen(null)}
+                onClose={closeDay}
                 floating={false}
               />
             )}
@@ -485,7 +487,7 @@ function ListView({ events, href, go, now, filtered, onClear }: { events: SaEven
     )
   }
   return (
-    <ScrollTable label="Events" minWidth={640} className={`-mx-5 max-sm:-mx-3 ${PINNED_THEME}`}>
+    <ScrollTable label="Events" minWidth={640} className={`-mx-5 overflow-x-auto max-sm:-mx-3 ${PINNED_THEME}`}>
       <table className="w-full border-collapse text-[13.5px]">
         <caption className="sr-only">All events, soonest first. Past events are marked.</caption>
         <thead>
