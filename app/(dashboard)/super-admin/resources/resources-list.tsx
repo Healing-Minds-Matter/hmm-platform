@@ -82,7 +82,7 @@ export function ResourcesList({ rows, today, loadFailed }: { rows: ResourceListR
 
       <section ref={cardRef} aria-label="Resource list" className={`hmm-card hmm-rise min-w-0 hover:transform-none! ${RING_FIX}`} style={{ '--d': '80ms' } as CSSProperties}>
         <ListToolbar searchLabel="Search resources by title" placeholder="Search resources by title" query={params.q} onSearch={q => setParams({ q })}>
-          <div role="group" aria-label="Type" className="inline-flex gap-0.5 overflow-x-auto rounded-[9px] bg-hmm-subtle p-[3px]">
+          <div role="group" aria-label="Type" className="inline-flex gap-0.5 rounded-[9px] bg-hmm-subtle p-[3px] max-sm:grid max-sm:w-full max-sm:grid-cols-2">
             {TYPE_TABS.map(t => {
               const on = params.type === t
               return (

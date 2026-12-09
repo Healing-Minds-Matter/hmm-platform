@@ -72,7 +72,7 @@ export async function ResourceDetail({ id }: { id: string }) {
     <div data-hmm-page className={`flex min-w-0 flex-col gap-5 p-6 max-sm:p-4 [&_a:focus-visible]:outline-solid [&_button:focus-visible]:outline-solid`}>
       <section className="hmm-rise flex flex-wrap items-end gap-4">
         <div className="min-w-0 flex-1">
-          <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-[12.5px] text-hmm-muted">
+          <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-[12.5px] text-hmm-ink-2">
             <Link href={BASE} className={`inline-flex items-center gap-1 rounded font-semibold text-hmm-link hover:underline ${RING}`}>
               <Svg className="h-3.5 w-3.5">{RI.back}</Svg>Resources
             </Link>

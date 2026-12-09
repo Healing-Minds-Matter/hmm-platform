@@ -64,7 +64,7 @@ export const FIELD_LABEL = 'mb-1.5 block text-[13px] font-semibold text-hmm-ink'
 export const CONTROL = 'w-full rounded-xl border border-hmm-line-strong bg-hmm-surface px-3.5 text-[13.5px] text-hmm-ink placeholder:text-hmm-placeholder focus:border-transparent focus:outline-2 focus:outline-solid focus:outline-hmm-focus aria-invalid:border-hmm-err aria-invalid:bg-hmm-err-soft'
 export const INPUT = `${CONTROL} h-10`
 export const TEXTAREA = `${CONTROL} py-2.5`
-export const HELP = 'mt-1.5 text-[12px] text-hmm-muted'
+export const HELP = 'mt-1.5 text-[12px] text-hmm-ink-2'
 /** FieldError's red, lifted in dark mode so it keeps 4.5:1 on the dark surface. */
 export const ERR_DARK = '[.hmm-dark_&]:text-[#F87171]'
 export const REQ = <span aria-hidden="true" className="text-hmm-err"> *</span>

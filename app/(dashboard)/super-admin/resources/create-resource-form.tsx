@@ -78,7 +78,7 @@ export function CreateResourceForm({ categories, onClose, onSaved }: {
                   <FieldError name="category_id" className={ERR_DARK} />
                 </div>
                 <div>
-                  <label htmlFor="estimated_completion" className={FIELD_LABEL}>Estimated Completion <span className="font-normal text-hmm-muted">(optional)</span></label>
+                  <label htmlFor="estimated_completion" className={FIELD_LABEL}>Estimated Completion <span className="font-normal text-hmm-ink-2">(optional)</span></label>
                   <input id="estimated_completion" name="estimated_completion" type="text" autoComplete="off" placeholder="e.g. 15 min video" className={INPUT} />
                   <FieldError name="estimated_completion" className={ERR_DARK} />
                 </div>

@@ -86,7 +86,7 @@ export function FileDropZone({ type }: { type: string }) {
           <Svg>{RI.upload}</Svg>
         </span>
         <span className="text-[13px] font-semibold text-hmm-ink">{fileName ?? 'Drag & drop a file, or click to browse'}</span>
-        <span className="text-[12px] text-hmm-muted">Supports {rule.label} (Max 50MB)</span>
+        <span className="text-[12px] text-hmm-ink-2">Supports {rule.label} (Max 50MB)</span>
       </label>
     </div>
   )
@@ -115,7 +115,7 @@ function AudienceOption({ name, icon, title, sub }: { name: string; icon: React.
       <span aria-hidden="true" className="grid h-8 w-8 flex-none place-items-center rounded-lg bg-hmm-subtle text-hmm-ink"><Svg>{icon}</Svg></span>
       <span className="flex min-w-0 flex-col">
         <b className="text-[13.5px] text-hmm-ink">{title}</b>
-        <small className="text-[12px] text-hmm-muted">{sub}</small>
+        <small className="text-[12px] text-hmm-ink-2">{sub}</small>
       </span>
     </label>
   )

@@ -99,7 +99,7 @@ export function StatusPill({ status }: { status: ResourceStatus }) {
 /** The note under the list: how files and visibility work (all of it enforced by the database). */
 export function PrivateStorageNote() {
   return (
-    <p className="flex items-start gap-2 px-1 text-[12.5px] text-hmm-muted">
+    <p className="flex items-start gap-2 px-1 text-[12.5px] text-hmm-ink-2">
       <Svg className="mt-px h-4 w-4 flex-none">{RI.lock}</Svg>
       <span>
         Files are stored privately. Champions and Gatekeepers only see a resource once it is published, its go-live
