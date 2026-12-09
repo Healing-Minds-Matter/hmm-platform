@@ -70,6 +70,7 @@ const SUPER_ADMIN_TABLE_FILES = [
   'components/hmm/club-page-parts.tsx',
   'app/(dashboard)/super-admin/certifications/[id]/type-versions.tsx',
   'app/(dashboard)/super-admin/events/event-detail-panel.tsx',
+  'app/(dashboard)/super-admin/events/sa-events-page.tsx',
   'app/(dashboard)/super-admin/gatekeepers/gatekeepers-list.tsx',
   'app/(dashboard)/super-admin/permissions/audit/page.tsx',
   'app/(dashboard)/super-admin/permissions/delegations/page.tsx',
