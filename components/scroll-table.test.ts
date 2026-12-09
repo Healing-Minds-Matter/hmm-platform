@@ -79,6 +79,9 @@ const SUPER_ADMIN_TABLE_FILES = [
   'app/(dashboard)/super-admin/permissions/groups/page.tsx',
   'app/(dashboard)/super-admin/permissions/groups/[id]/page.tsx',
   'app/(dashboard)/super-admin/resources/categories/page.tsx',
+  // Resources redesign (HMM-340): the list, and the Manage categories sheet.
+  'app/(dashboard)/super-admin/resources/resources-list.tsx',
+  'app/(dashboard)/super-admin/resources/@modal/(.)categories/categories-sheet.tsx',
   'app/(dashboard)/super-admin/certifications/reviews/reviews-table.tsx',
   // The dashboard's per-club charts share one "View all clubs" table.
   'components/dashboard/club-table-modal.tsx',
