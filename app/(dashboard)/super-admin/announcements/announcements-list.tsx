@@ -12,7 +12,7 @@
 // state; the URL follows.
 
 import Link from 'next/link'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { PageHeader } from '@/components/hmm/page-header'
 import { ListToolbar } from '@/components/hmm/list-toolbar'
@@ -34,16 +34,20 @@ const AUDIENCES: Audience[] = ['all', 'champions', 'gatekeepers', 'specific_club
 
 export function AnnouncementsList({ rows, nowIso, loadFailed }: { rows: AnnouncementRow[]; nowIso: string; loadFailed: boolean }) {
   const router = useRouter()
+  const pathname = usePathname()
   const sp = useSearchParams()
   const fromUrl = () => ({
     params: parseListParams({ q: sp.get('q'), audience: sp.get('audience'), status: sp.get('status') }),
     viewId: sp.get('view'),
   })
   const [ui, setUi] = useState(fromUrl)
-  // The URL changed from outside (Back/Forward, a link): follow it.
+  // The URL changed from outside (Back/Forward, a link): follow it. Only on
+  // the list's own address: while the Edit or New sheet is open the address is
+  // /announcements/<id>/edit (or /new) with no filters, and the list behind the
+  // sheet keeps the filters it had (HMM-481).
   const urlKey = sp.toString()
   const [seenKey, setSeenKey] = useState(urlKey)
-  if (urlKey !== seenKey) {
+  if (pathname === BASE && urlKey !== seenKey) {
     setSeenKey(urlKey)
     setUi(fromUrl())
   }

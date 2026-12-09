@@ -139,6 +139,12 @@ describe('withQuickView', () => {
     expect(withQuickView('/super-admin/clubs?status=active&club=abc', null)).toBe('/super-admin/clubs?status=active')
     expect(withQuickView('/super-admin/clubs?club=abc', null)).toBe('/super-admin/clubs')
   })
+  it('builds from the router\'s pathname and query, even an empty one (HMM-481)', () => {
+    expect(withQuickView('/super-admin/clubs?', 'a')).toBe('/super-admin/clubs?club=a')
+    expect(withQuickView('/super-admin/clubs?', null)).toBe('/super-admin/clubs')
+    expect(withQuickView(`/super-admin/clubs?${new URLSearchParams('q=zz&club=a')}`, 'b')).toBe('/super-admin/clubs?q=zz&club=b')
+    expect(withQuickView(`/super-admin/clubs?${new URLSearchParams('q=zz+club&club=a')}`, null)).toBe('/super-admin/clubs?q=zz+club')
+  })
   it('filter links never carry the open club', () => {
     expect(clubListHref(parseClubListParams({ q: 'x' }))).not.toContain('club=')
   })

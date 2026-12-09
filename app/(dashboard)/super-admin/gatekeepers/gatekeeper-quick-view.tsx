@@ -1,17 +1,18 @@
 'use client'
 
 // Gatekeepers list quick-view panel (portal redesign, Dec 2026). Opens on the
-// right from a row, a name or the eye button, with no server round trip: the
-// list already has each shown Gatekeeper's details. The open Gatekeeper lives
-// in the URL (`gatekeeper=<id>`, set with history.pushState, which Next keeps
-// in sync), so Back closes it and the link can be shared (page.tsx then loads
-// that Gatekeeper too, even when they're not on the current page).
+// right from a row, a name or the eye button straight away, without waiting
+// for the server: the list already has each shown Gatekeeper's details. The
+// open Gatekeeper lives in the URL (`gatekeeper=<id>`, changed through Next's
+// router, never history.pushState / replaceState: HMM-481), so Back closes it
+// and the link can be shared (page.tsx then loads that Gatekeeper too, even
+// when they're not on the current page).
 // Same behaviour as the Champions quick view (../champions/champion-quick-view.tsx).
 
 import Link from 'next/link'
-import { useSearchParams } from 'next/navigation'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import {
-  createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState,
+  createContext, useContext, useEffect, useId, useMemo, useRef, useState,
   type KeyboardEvent, type MouseEvent, type ReactNode,
 } from 'react'
 import { certChipText, listStatusOf, LIST_STATUSES, type ListStatus } from '@/lib/cert-summary'
@@ -57,27 +58,43 @@ export function GatekeeperQuickViewProvider({ gatekeepers, types: typeList, toda
   children: ReactNode
 }) {
   const types = useMemo(() => new Map(typeList.map(t => [t.id, t])), [typeList])
+  const router = useRouter()
+  const pathname = usePathname()
   const searchParams = useSearchParams()
-  const gatekeeperId = searchParams.get('gatekeeper')
+  const urlId = searchParams.get('gatekeeper')
+  // The open Gatekeeper, ahead of the URL while the router catches up. When the
+  // URL changes from outside (Back/Forward, a link, the Edit sheet), follow it.
+  const [gatekeeperId, setGatekeeperId] = useState(urlId)
+  const [seenId, setSeenId] = useState(urlId)
+  if (urlId !== seenId) {
+    setSeenId(urlId)
+    setGatekeeperId(urlId)
+  }
   const gatekeeper = gatekeeperId ? gatekeepers.find(g => g.id === gatekeeperId) ?? null : null
   const opener = useRef<HTMLElement | null>(null)
   const pushed = useRef(false)
+  const href = (id: string | null) => withGatekeeperQuickView(`${pathname}?${searchParams.toString()}`, id)
 
-  const open = useCallback((id: string, from?: HTMLElement | null) => {
+  const open = (id: string, from?: HTMLElement | null) => {
     opener.current = from ?? (document.activeElement as HTMLElement | null)
     pushed.current = true
-    window.history.pushState(null, '', withGatekeeperQuickView(window.location.pathname + window.location.search, id))
-  }, [])
+    setGatekeeperId(id)
+    router.push(href(id), { scroll: false })
+  }
 
-  const close = useCallback(() => {
-    // Opened here: step back so Back/Forward stay tidy. Opened from a shared link: drop the param.
-    if (pushed.current) {
+  const close = () => {
+    setGatekeeperId(null)
+    // Opened here and the URL already shows it: step back so Back/Forward stay
+    // tidy. Opened from a shared link, or closed before the router caught up:
+    // drop the param instead (a step back then would leave the page).
+    if (pushed.current && urlId === gatekeeperId) {
       pushed.current = false
-      window.history.back()
+      router.back()
     } else {
-      window.history.replaceState(null, '', withGatekeeperQuickView(window.location.pathname + window.location.search, null))
+      pushed.current = false
+      router.replace(href(null), { scroll: false })
     }
-  }, [])
+  }
 
   // When the panel closes (× / Esc / scrim / Back), return focus to what opened it.
   const wasOpen = useRef(false)

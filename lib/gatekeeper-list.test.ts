@@ -47,6 +47,12 @@ describe('quick view helpers', () => {
     expect(withGatekeeperQuickView('/super-admin/gatekeepers?gatekeeper=g&club=c1', null)).toBe('/super-admin/gatekeepers?club=c1')
     expect(withGatekeeperQuickView('/super-admin/gatekeepers?gatekeeper=g', null)).toBe('/super-admin/gatekeepers')
   })
+  it('builds from the router\'s pathname and query, even an empty one (HMM-481)', () => {
+    expect(withGatekeeperQuickView('/super-admin/gatekeepers?', 'a')).toBe('/super-admin/gatekeepers?gatekeeper=a')
+    expect(withGatekeeperQuickView('/super-admin/gatekeepers?', null)).toBe('/super-admin/gatekeepers')
+    expect(withGatekeeperQuickView(`/super-admin/gatekeepers?${new URLSearchParams('q=zz&gatekeeper=a')}`, 'b')).toBe('/super-admin/gatekeepers?q=zz&gatekeeper=b')
+    expect(withGatekeeperQuickView(`/super-admin/gatekeepers?${new URLSearchParams('q=zz+club&gatekeeper=a')}`, null)).toBe('/super-admin/gatekeepers?q=zz+club')
+  })
   it('language names', () => {
     expect(['en', 'si', 'ta', 'xx', null].map(languageLabel)).toEqual(['English', 'Sinhala', 'Tamil', 'xx', 'Not on file'])
   })
