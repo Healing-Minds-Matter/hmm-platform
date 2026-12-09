@@ -96,6 +96,22 @@ export function AnnouncementsList({ rows, nowIso, loadFailed }: { rows: Announce
     }
   }
 
+  // Back on the list from the Edit/New sheet: a filter change still on its way
+  // to the URL (the router takes a few seconds) is dropped when the sheet's own
+  // navigation starts, so the URL can come back older than the screen. Put the
+  // screen's filters back in the URL (HMM-481). Back/Forward on the list itself
+  // is followed above, not undone here.
+  const wasOnList = useRef(pathname === BASE)
+  useEffect(() => {
+    const onList = pathname === BASE
+    if (onList && !wasOnList.current) {
+      const want = listHref(params, viewId)
+      const have = listHref(parseListParams({ q: sp.get('q'), audience: sp.get('audience'), status: sp.get('status') }), sp.get('view'))
+      if (want !== have) router.replace(want, { scroll: false })
+    }
+    wasOnList.current = onList
+  }, [pathname, params, viewId, sp, router])
+
   // When the panel closes (×, Escape, the dimmed page, Back), focus goes back to what opened it.
   const wasOpen = useRef(false)
   useEffect(() => {
