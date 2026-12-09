@@ -128,7 +128,7 @@ export async function ResourceDetail({ id }: { id: string }) {
               ))}
             </dl>
             <div className="rounded-xl border border-hmm-line bg-hmm-inset p-3.5">
-              <div className="flex items-center justify-between gap-2"><b className="text-[13px]">Publication</b><StatusPill status={status} /></div>
+              <div className="flex items-center justify-between gap-2"><b className="text-[13px] text-hmm-ink">Publication</b><StatusPill status={status} /></div>
               <p className="m-0 mt-1.5 text-[12.5px] text-hmm-ink-2">{publicationNote(status, r.publication_date)}</p>
             </div>
           </div>
