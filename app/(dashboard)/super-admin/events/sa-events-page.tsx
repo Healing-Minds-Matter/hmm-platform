@@ -144,7 +144,7 @@ export function SaEventsPage({ state, events, loadFailed, clubs, typeCounts, tot
               <button type="button" onClick={() => move(-1)} aria-label="Previous" className={`${ICON_BTN} h-[34px]! w-[34px]! rounded-full! border border-hmm-line-strong ${view === 'agenda' ? 'invisible' : ''}`}>
                 <Svg className="h-[17px] w-[17px]">{EV_ICON.left}</Svg>
               </button>
-              <h2 aria-live="polite" className="m-0 mx-2 min-w-[200px] text-center font-[family-name:var(--font-jakarta)]! text-[22px] font-extrabold! tracking-[-0.01em]! text-hmm-ink max-sm:min-w-0 max-sm:text-[18px]">
+              <h2 aria-live="polite" className="m-0 mx-2 min-w-[200px] text-center font-[family-name:var(--font-jakarta)]! text-[22px] font-extrabold! tracking-[-0.01em]! whitespace-nowrap text-hmm-ink max-sm:mx-1 max-sm:min-w-0 max-sm:text-[16px]">
                 {periodLabel(view, year, month, day)}
               </h2>
               <button type="button" onClick={() => move(1)} aria-label="Next" className={`${ICON_BTN} h-[34px]! w-[34px]! rounded-full! border border-hmm-line-strong ${view === 'agenda' ? 'invisible' : ''}`}>
@@ -239,7 +239,7 @@ function Pill({ ev, href, withTime = false, dotOnPhone = false }: { ev: SaEvent;
       aria-label={`${ev.title}, ${timeRange(ev.starts_at, ev.ends_at)}`}
       style={typeVars(ev.type)}
       className={`flex w-full min-w-0 items-center gap-[5px] rounded-[7px] px-1.5 py-0.5 text-[11px] leading-[1.35] hover:shadow-[inset_0_0_0_1px_var(--td)] ${TONED} ${RING} ${
-        dotOnPhone ? 'max-sm:w-auto max-sm:bg-transparent! max-sm:p-0.5' : ''
+        dotOnPhone ? 'max-sm:h-6 max-sm:w-6 max-sm:justify-center max-sm:bg-transparent! max-sm:p-0' : ''
       }`}
     >
       <i aria-hidden="true" className={`h-1.5 w-1.5 flex-none rounded-full bg-[var(--td)] ${dotOnPhone ? 'max-sm:h-2 max-sm:w-2' : ''}`} />
