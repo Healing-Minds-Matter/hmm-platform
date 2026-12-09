@@ -39,7 +39,7 @@ const PINNED_THEME = [
 
 const th = 'whitespace-nowrap border-b border-hmm-line px-[18px] py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-hmm-muted'
 const td = 'border-b border-hmm-line px-[18px] py-3 align-middle'
-const iconBtn = 'grid h-8 w-8 place-items-center rounded-lg text-hmm-muted transition-colors hover:bg-hmm-subtle hover:text-hmm-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus'
+const iconBtn = 'grid h-8 w-8 place-items-center rounded-lg text-hmm-muted transition-colors hover:bg-hmm-subtle hover:text-hmm-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-hmm-focus'
 
 export function ChampionsList({ all, clubs, types, params, openChampionId }: {
   all: ChampionListRow[]
@@ -72,7 +72,7 @@ export function ChampionsList({ all, clubs, types, params, openChampionId }: {
           <ExportListButton list="champions" filters={{ q: params.q, status: params.status, club: params.club, cert: params.cert, cstatus: params.cstatus }} total={view.total} />
           <Link
             href="/super-admin/champions/new"
-            className="inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] bg-hmm-amber px-4 text-[13.5px] font-semibold text-hmm-on-amber shadow-[0_6px_18px_-8px_rgba(244,172,30,.8)] transition-colors hover:bg-hmm-amber-hover focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus"
+            className="inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] bg-hmm-amber px-4 text-[13.5px] font-semibold text-hmm-on-amber shadow-[0_6px_18px_-8px_rgba(244,172,30,.8)] transition-colors hover:bg-hmm-amber-hover focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-hmm-focus"
           >
             <Icon className="h-[17px] w-[17px]">{PLUS}</Icon>
             Add Champion
@@ -93,12 +93,12 @@ export function ChampionsList({ all, clubs, types, params, openChampionId }: {
                 key={c.key}
                 href={c.href}
                 aria-label={`Remove filter ${c.label}`}
-                className="inline-flex items-center gap-1.5 rounded-full bg-hmm-amber-tint px-2.5 py-1 text-[12.5px] font-semibold text-hmm-amber-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus"
+                className="inline-flex items-center gap-1.5 rounded-full bg-hmm-amber-tint px-2.5 py-1 text-[12.5px] font-semibold text-hmm-amber-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-hmm-focus"
               >
                 {c.label}<span aria-hidden="true" className="text-[14px] leading-none">×</span>
               </PendingLink>
             ))}
-            <PendingLink href={clearHref} className="rounded text-[12.5px] font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">
+            <PendingLink href={clearHref} className="rounded text-[12.5px] font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-hmm-focus">
               Clear all
             </PendingLink>
           </div>
@@ -115,7 +115,7 @@ export function ChampionsList({ all, clubs, types, params, openChampionId }: {
                 <p className="max-w-[30ch] text-[12.5px]">Try a different name or clear the filters.</p>
                 <PendingLink
                   href={clearHref}
-                  className="mt-1 inline-flex h-10 items-center rounded-[10px] border border-hmm-line-strong bg-hmm-glass-strong px-4 text-[13.5px] font-semibold text-hmm-ink hover:bg-hmm-subtle focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus"
+                  className="mt-1 inline-flex h-10 items-center rounded-[10px] border border-hmm-line-strong bg-hmm-glass-strong px-4 text-[13.5px] font-semibold text-hmm-ink hover:bg-hmm-subtle focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-hmm-focus"
                 >
                   Clear filters
                 </PendingLink>
@@ -148,7 +148,7 @@ export function ChampionsList({ all, clubs, types, params, openChampionId }: {
                               {initials(ch.full_name)}
                             </span>
                             <span className="flex min-w-0 flex-col">
-                              <ChampionQuickViewLink championId={ch.id} title={name} className={`truncate rounded font-semibold hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus ${ch.is_active ? 'text-hmm-ink' : 'text-hmm-ink-2'}`}>
+                              <ChampionQuickViewLink championId={ch.id} title={name} className={`truncate rounded font-semibold hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-hmm-focus ${ch.is_active ? 'text-hmm-ink' : 'text-hmm-ink-2'}`}>
                                 {name}
                               </ChampionQuickViewLink>
                               <small className="truncate text-[12px] text-hmm-muted" title={ch.email}>{ch.email}</small>
@@ -221,7 +221,7 @@ function PageLink({ href, current = false, label, children }: { href: string | n
   if (!href) return <span aria-hidden="true" className={`${cls} text-hmm-ink-2 opacity-35`}>{children}</span>
   if (current) return <span aria-current="page" aria-label={label} className={`${cls} bg-hmm-amber font-bold text-hmm-on-amber`}>{children}</span>
   return (
-    <PendingLink href={href} aria-label={label} className={`${cls} font-medium text-hmm-ink-2 transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus`}>
+    <PendingLink href={href} aria-label={label} className={`${cls} font-medium text-hmm-ink-2 transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-hmm-focus`}>
       {children}
     </PendingLink>
   )

@@ -42,8 +42,8 @@ const PINNED_THEME = [
 
 const th = 'whitespace-nowrap border-b border-hmm-line px-[18px] py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-hmm-muted'
 const td = 'border-b border-hmm-line px-[18px] py-3 align-middle'
-const iconBtn = 'grid h-8 w-8 place-items-center rounded-lg text-hmm-muted transition-colors hover:bg-hmm-subtle hover:text-hmm-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus'
-const secondaryBtn = 'inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] border border-hmm-line-strong bg-hmm-glass-strong px-4 text-[13.5px] font-semibold text-hmm-ink transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus'
+const iconBtn = 'grid h-8 w-8 place-items-center rounded-lg text-hmm-muted transition-colors hover:bg-hmm-subtle hover:text-hmm-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-hmm-focus'
+const secondaryBtn = 'inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] border border-hmm-line-strong bg-hmm-glass-strong px-4 text-[13.5px] font-semibold text-hmm-ink transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-hmm-focus'
 
 export function GatekeepersList({
   rows, shared, params, page, clubs, champions, types, activeClubCount, mayRenew, bulk, today,
@@ -97,7 +97,7 @@ export function GatekeepersList({
           )}
           <Link
             href="/super-admin/gatekeepers/new"
-            className="inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] bg-hmm-amber px-4 text-[13.5px] font-semibold text-hmm-on-amber shadow-[0_6px_18px_-8px_rgba(244,172,30,.8)] transition-colors hover:bg-hmm-amber-hover focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus"
+            className="inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] bg-hmm-amber px-4 text-[13.5px] font-semibold text-hmm-on-amber shadow-[0_6px_18px_-8px_rgba(244,172,30,.8)] transition-colors hover:bg-hmm-amber-hover focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-hmm-focus"
           >
             <Icon className="h-[17px] w-[17px]">{PLUS}</Icon>
             Add Gatekeeper
@@ -118,12 +118,12 @@ export function GatekeepersList({
                 key={c.key}
                 href={c.href}
                 aria-label={`Remove filter ${c.label}`}
-                className="inline-flex items-center gap-1.5 rounded-full bg-hmm-amber-tint px-2.5 py-1 text-[12.5px] font-semibold text-hmm-amber-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus"
+                className="inline-flex items-center gap-1.5 rounded-full bg-hmm-amber-tint px-2.5 py-1 text-[12.5px] font-semibold text-hmm-amber-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-hmm-focus"
               >
                 {c.label}<span aria-hidden="true" className="text-[14px] leading-none">×</span>
               </PendingLink>
             ))}
-            <PendingLink href={clearHref} className="rounded text-[12.5px] font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">
+            <PendingLink href={clearHref} className="rounded text-[12.5px] font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-hmm-focus">
               Clear all
             </PendingLink>
           </div>
@@ -166,7 +166,7 @@ export function GatekeepersList({
                               {initials(g.full_name)}
                             </span>
                             <span className="flex min-w-0 flex-col">
-                              <GatekeeperQuickViewLink gatekeeperId={g.id} title={g.full_name} className={`truncate rounded font-semibold hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus ${g.is_active ? 'text-hmm-ink' : 'text-hmm-ink-2'}`}>
+                              <GatekeeperQuickViewLink gatekeeperId={g.id} title={g.full_name} className={`truncate rounded font-semibold hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-hmm-focus ${g.is_active ? 'text-hmm-ink' : 'text-hmm-ink-2'}`}>
                                 {g.full_name}
                               </GatekeeperQuickViewLink>
                               {g.gatekeeper_code && <small className="font-mono text-[12px] text-hmm-muted">{g.gatekeeper_code}</small>}
@@ -237,7 +237,7 @@ function PageLink({ href, current = false, label, children }: { href: string | n
   if (!href) return <span aria-hidden="true" className={`${cls} text-hmm-ink-2 opacity-35`}>{children}</span>
   if (current) return <span aria-current="page" aria-label={label} className={`${cls} bg-hmm-amber font-bold text-hmm-on-amber`}>{children}</span>
   return (
-    <PendingLink href={href} aria-label={label} className={`${cls} font-medium text-hmm-ink-2 transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus`}>
+    <PendingLink href={href} aria-label={label} className={`${cls} font-medium text-hmm-ink-2 transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-hmm-focus`}>
       {children}
     </PendingLink>
   )
