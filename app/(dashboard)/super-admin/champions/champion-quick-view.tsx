@@ -1,17 +1,16 @@
 'use client'
 
 // Champions list quick-view panel (portal redesign, Dec 2026). Opens on the
-// right from a row, a name or the eye button straight away, without waiting
-// for the server: the list already has each Champion's figures
-// (lib/champion-list.server.ts). The open Champion lives in the URL
-// (`champion=<id>`, changed through Next's router, never history.pushState /
-// replaceState: HMM-481), so Back closes it and the link can be shared.
+// right from a row, a name or the eye button, with no server round trip: the
+// list already has each Champion's figures (lib/champion-list.server.ts). The
+// open Champion lives in the URL (`champion=<id>`, set with history.pushState,
+// which Next keeps in sync), so Back closes it and the link can be shared.
 // Same behaviour as the Clubs quick view (../clubs/club-quick-view.tsx).
 
 import Link from 'next/link'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import {
-  createContext, useContext, useEffect, useId, useMemo, useRef, useState,
+  createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState,
   type KeyboardEvent, type MouseEvent, type ReactNode,
 } from 'react'
 import { certChipText, listStatusOf, LIST_STATUSES, type ListStatus } from '@/lib/cert-summary'
@@ -54,43 +53,27 @@ export function ChampionQuickViewProvider({ champions, types: typeList, today, c
   children: ReactNode
 }) {
   const types = useMemo(() => new Map(typeList.map(t => [t.id, t])), [typeList])
-  const router = useRouter()
-  const pathname = usePathname()
   const searchParams = useSearchParams()
-  const urlId = searchParams.get('champion')
-  // The open Champion, ahead of the URL while the router catches up. When the
-  // URL changes from outside (Back/Forward, a link, the Edit sheet), follow it.
-  const [championId, setChampionId] = useState(urlId)
-  const [seenId, setSeenId] = useState(urlId)
-  if (urlId !== seenId) {
-    setSeenId(urlId)
-    setChampionId(urlId)
-  }
+  const championId = searchParams.get('champion')
   const champion = championId ? champions.find(c => c.id === championId) ?? null : null
   const opener = useRef<HTMLElement | null>(null)
   const pushed = useRef(false)
-  const href = (id: string | null) => withChampionQuickView(`${pathname}?${searchParams.toString()}`, id)
 
-  const open = (id: string, from?: HTMLElement | null) => {
+  const open = useCallback((id: string, from?: HTMLElement | null) => {
     opener.current = from ?? (document.activeElement as HTMLElement | null)
     pushed.current = true
-    setChampionId(id)
-    router.push(href(id), { scroll: false })
-  }
+    window.history.pushState(null, '', withChampionQuickView(window.location.pathname + window.location.search, id))
+  }, [])
 
-  const close = () => {
-    setChampionId(null)
-    // Opened here and the URL already shows it: step back so Back/Forward stay
-    // tidy. Opened from a shared link, or closed before the router caught up:
-    // drop the param instead (a step back then would leave the page).
-    if (pushed.current && urlId === championId) {
+  const close = useCallback(() => {
+    // Opened here: step back so Back/Forward stay tidy. Opened from a shared link: drop the param.
+    if (pushed.current) {
       pushed.current = false
-      router.back()
+      window.history.back()
     } else {
-      pushed.current = false
-      router.replace(href(null), { scroll: false })
+      window.history.replaceState(null, '', withChampionQuickView(window.location.pathname + window.location.search, null))
     }
-  }
+  }, [])
 
   // When the panel closes (× / Esc / scrim / Back), return focus to what opened it.
   const wasOpen = useRef(false)

@@ -108,12 +108,6 @@ describe('quick view helpers', () => {
     expect(withChampionQuickView('/super-admin/champions?champion=x&club=c1', null)).toBe('/super-admin/champions?club=c1')
     expect(withChampionQuickView('/super-admin/champions?champion=x', null)).toBe('/super-admin/champions')
   })
-  it('builds from the router\'s pathname and query, even an empty one (HMM-481)', () => {
-    expect(withChampionQuickView('/super-admin/champions?', 'a')).toBe('/super-admin/champions?champion=a')
-    expect(withChampionQuickView('/super-admin/champions?', null)).toBe('/super-admin/champions')
-    expect(withChampionQuickView(`/super-admin/champions?${new URLSearchParams('q=zz&champion=a')}`, 'b')).toBe('/super-admin/champions?q=zz&champion=b')
-    expect(withChampionQuickView(`/super-admin/champions?${new URLSearchParams('q=zz+club&champion=a')}`, null)).toBe('/super-admin/champions?q=zz+club')
-  })
   it('club certified % needs a club and someone to count', () => {
     expect(clubCertifiedPct(row({ id: 'a', clubCertified: 2, clubPeople: 3 }))).toBe(67)
     expect(clubCertifiedPct(row({ id: 'a', clubPeople: 0 }))).toBeNull()

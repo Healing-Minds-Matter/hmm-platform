@@ -4,14 +4,27 @@
 // or replaceState directly leaves the router out of step, and the next server
 // call from an open side sheet then makes Next fall back to a full page load:
 // the Edit sheet turned into the full-page edit view (W8 QA, HMM-337 commit
-// a4f9307; HMM-481 for Clubs, Champions and Gatekeepers). Comments may still
-// name the history API; code may not.
+// a4f9307). Comments may still name the history API; code may not.
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const ROOT = join('app', '(dashboard)', 'super-admin')
 const HISTORY_API = /\bhistory\s*\.\s*(pushState|replaceState)\b/g
+
+// Named exceptions, decided with the user 9 Dec 2026 (HMM-481). The Clubs,
+// Champions and Gatekeepers quick views keep history.pushState for `club=`,
+// `champion=` and `gatekeeper=`: through the router, each open re-fetched the
+// whole list page (about 8 s on Clubs), and Back pressed in that time left the
+// page instead of closing the panel. Opening Edit from them did not reload in
+// QA (Edit is a Next link, which re-syncs the router). Add nothing here
+// without the same kind of evidence.
+const ALLOWED = [
+  'clubs/club-quick-view.tsx',
+  'champions/champion-quick-view.tsx',
+  'gatekeepers/gatekeeper-quick-view.tsx',
+]
+const allowed = (path: string) => ALLOWED.some(f => path.replace(/\\/g, '/').endsWith(`/super-admin/${f}`))
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap(name => {
@@ -43,11 +56,16 @@ describe("Super Admin pages change the URL only through Next's router", () => {
     }
   })
 
-  it('never uses window.history.pushState / replaceState', () => {
-    const offending = sourceFiles(ROOT).flatMap(path =>
+  it('never uses window.history.pushState / replaceState (outside the named exceptions)', () => {
+    const offending = sourceFiles(ROOT).filter(path => !allowed(path)).flatMap(path =>
       historyApiUses(readFileSync(path, 'utf8')).map(line => `${path}:${line}`),
     )
     expect(offending).toEqual([])
+  })
+
+  it('every named exception still exists', () => {
+    const files = sourceFiles(ROOT).map(f => f.replace(/\\/g, '/'))
+    for (const f of ALLOWED) expect(files.some(p => p.endsWith(`/super-admin/${f}`)), f).toBe(true)
   })
 
   it('the check catches the history API in code and ignores comments', () => {

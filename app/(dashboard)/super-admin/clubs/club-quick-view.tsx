@@ -1,20 +1,16 @@
 'use client'
 
 // Clubs list quick-view panel (portal redesign, Dec 2026). Opens on the right
-// from a row, the eye button or a card straight away, without waiting for the
-// server: the list already has each club's figures (lib/club-list.server.ts, same rules as the
-// club page). The open club lives in the URL (`club=<id>`), so Back closes it
-// and the link can be shared. The panel opens straight away from local state;
-// the URL follows through Next's router (router.push / replace / back), never
-// history.pushState / replaceState directly: those leave the router out of
-// step, and the next server call from a sheet can then make Next fall back to
-// a full page load (HMM-481; same fix as Announcements, HMM-337).
-// Pause/Reactivate use the shared ClubStatusConfirm (club page's server actions, unchanged).
+// from a row, the eye button or a card, with no server round trip: the list
+// already has each club's figures (lib/club-list.server.ts, same rules as the
+// club page). The open club lives in the URL (`club=<id>`, set with
+// history.pushState, which Next keeps in sync), so Back closes it and the link
+// can be shared. Pause/Reactivate use the shared ClubStatusConfirm (club page's server actions, unchanged).
 
 import Link from 'next/link'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import {
-  createContext, useContext, useEffect, useId, useRef, useState,
+  createContext, useCallback, useContext, useEffect, useId, useRef, useState,
   type KeyboardEvent, type MouseEvent, type ReactNode,
 } from 'react'
 import { ClubStatusConfirm, SECONDARY_BTN, STATUS_BTN } from './club-status-confirm'
@@ -42,43 +38,27 @@ const EXPAND = <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
 const ALERT = <><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 17h.01" /></>
 
 export function ClubQuickViewProvider({ clubs, children }: { clubs: ClubListRow[]; children: ReactNode }) {
-  const router = useRouter()
-  const pathname = usePathname()
   const searchParams = useSearchParams()
-  const urlId = searchParams.get('club')
-  // The open club, ahead of the URL while the router catches up. When the URL
-  // changes from outside (Back/Forward, a link, the Edit sheet), follow it.
-  const [clubId, setClubId] = useState(urlId)
-  const [seenId, setSeenId] = useState(urlId)
-  if (urlId !== seenId) {
-    setSeenId(urlId)
-    setClubId(urlId)
-  }
+  const clubId = searchParams.get('club')
   const club = clubId ? clubs.find(c => c.id === clubId) ?? null : null
   const opener = useRef<HTMLElement | null>(null)
   const pushed = useRef(false)
-  const href = (id: string | null) => withQuickView(`${pathname}?${searchParams.toString()}`, id)
 
-  const open = (id: string, from?: HTMLElement | null) => {
+  const open = useCallback((id: string, from?: HTMLElement | null) => {
     opener.current = from ?? (document.activeElement as HTMLElement | null)
     pushed.current = true
-    setClubId(id)
-    router.push(href(id), { scroll: false })
-  }
+    window.history.pushState(null, '', withQuickView(window.location.pathname + window.location.search, id))
+  }, [])
 
-  const close = () => {
-    setClubId(null)
-    // Opened here and the URL already shows it: step back so Back/Forward stay
-    // tidy. Opened from a shared link, or closed before the router caught up:
-    // drop the param instead (a step back then would leave the page).
-    if (pushed.current && urlId === clubId) {
+  const close = useCallback(() => {
+    // Opened here: step back so Back/Forward stay tidy. Opened from a shared link: drop the param.
+    if (pushed.current) {
       pushed.current = false
-      router.back()
+      window.history.back()
     } else {
-      pushed.current = false
-      router.replace(href(null), { scroll: false })
+      window.history.replaceState(null, '', withQuickView(window.location.pathname + window.location.search, null))
     }
-  }
+  }, [])
 
   // When the panel closes (× / Esc / scrim / Back), return focus to what opened it.
   const wasOpen = useRef(false)
