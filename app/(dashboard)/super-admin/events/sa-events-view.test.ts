@@ -207,3 +207,15 @@ describe('no promise that people are told (there is no notification feature)', (
     }
   })
 })
+
+describe('address changes go through the Next router (rule of 9 Dec, fix F4)', () => {
+  it('no Events file calls window.history.pushState / replaceState', async () => {
+    const { readdirSync, readFileSync } = await import('node:fs')
+    const dir = 'app/(dashboard)/super-admin/events'
+    const files = (readdirSync(dir, { recursive: true, encoding: 'utf8' }) as string[]).filter(f => /\.tsx?$/.test(f) && !f.endsWith('.test.ts'))
+    expect(files.length).toBeGreaterThan(5)
+    for (const f of files) {
+      expect(readFileSync(`${dir}/${f}`, 'utf8'), f).not.toMatch(/history\.(push|replace)State/)
+    }
+  })
+})
