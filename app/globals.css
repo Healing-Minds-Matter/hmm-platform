@@ -20,7 +20,7 @@
   --hmm-ink: #0F172A;
   --hmm-ink-2: #475569;
   --hmm-muted: #64748B;
-  --hmm-placeholder: #A3AEBE;
+  --hmm-placeholder: #5C6A80; /* ≥4.5:1 (WCAG AA) on surface, page, subtle and glass fields */
   --hmm-navy: #022C51;
   --hmm-navy-soft: rgba(2, 44, 81, .08);
   --hmm-link: #003495;
@@ -74,7 +74,7 @@
   --hmm-ink: #F1F5F9;
   --hmm-ink-2: #CBD5E1;
   --hmm-muted: #94A3B8;
-  --hmm-placeholder: #64748B;
+  --hmm-placeholder: #8290A5; /* ≥4.5:1 (WCAG AA) on surface, page, subtle and glass fields */
   --hmm-navy: #C7D7EA;
   --hmm-navy-soft: rgba(159, 184, 210, .14);
   --hmm-link: #9DB6F2;
