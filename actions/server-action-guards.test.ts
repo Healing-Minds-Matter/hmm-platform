@@ -101,7 +101,7 @@ beforeEach(() => {
 })
 
 describe('Clubs: create and edit are Super Admin only', () => {
-  const newClub = { club_code: 'ZZ-STEP20', name: 'ZZ Step 20 Club', location: 'Colombo' }
+  const newClub = { club_code: 'ZZ-STEP20', name: 'ZZ Step 20 Club', location: 'Colombo', district: 'Colombo' }
   const edit = { club_id: CLUB_A, name: 'ZZ Renamed', location: 'Kandy' }
 
   it.each([['a Champion', CHAMPION], ['a Gatekeeper', GATEKEEPER]])('refuses %s creating a club, before any database call', async (_label, who) => {
@@ -153,7 +153,7 @@ describe('Dashboards: each only for its own role', () => {
   it.each([['a Champion', CHAMPION], ['a Gatekeeper', GATEKEEPER], ['a signed-out caller', null]])(
     'gives %s nothing from the Super Admin dashboard, without reading anything', async (_label, who) => {
       h.caller = who
-      expect(await getDashboardData()).toMatchObject({ activeGatekeepersPerClub: [], totalActiveChampions: 0, upcomingEvents: { total: 0, events: [] } })
+      expect(await getDashboardData()).toMatchObject({ totalActiveChampions: 0, upcomingEvents: { total: 0, events: [] } })
       expect(await getOnboardingProgress('this_month')).toEqual({ items: [], momChangePct: null })
       expect(await getUpcomingEvents('next_7_days')).toEqual({ total: 0, events: [] })
       expect(h.calls).toEqual([])

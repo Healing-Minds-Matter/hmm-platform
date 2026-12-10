@@ -1,65 +1,27 @@
 import Link from 'next/link'
-import { ScrollTable } from '@/components/scroll-table'
+import type { CSSProperties } from 'react'
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { fetchAllRows } from '@/lib/fetch-all-rows'
 import { loadCertSummary } from '@/lib/cert-summary.server'
-import { certifiedFigures } from '@/lib/cert-summary'
-import { ClubStatusToggle } from './club-status-toggle'
-import { eventTypeLabel, eventTypeStyle, EVENT_TYPE_OPTIONS } from '@/app/(dashboard)/super-admin/events/event-type'
-// Event dates/times are shown in Sri Lanka time (see lib/org-date.ts).
-import { ORG_TIME_ZONE } from '@/lib/org-date'
+import { clubPlace } from '@/lib/club-list'
+import { clubFigures, filterEvents, filterRoster, pageOf, parseClubPageParams } from '@/lib/club-page'
+import { EVENT_TYPE_OPTIONS } from '@/app/(dashboard)/super-admin/events/event-type'
 import { EVENT_CLUBS_EMBED, isEventForClub } from '@/lib/event-clubs'
+import {
+  BreakdownBar, ContactLine, EventsTable, Figure, FigureCard, Gauge, I, Icon, Note, PanelSection, RosterTable,
+  btn, fmt, initials,
+} from '@/components/hmm/club-page-parts'
+import { StatusPill } from '../club-quick-view'
+import { ClubStatusControl } from './club-status-control'
+import { ClubTabs } from './club-tabs'
+
+// Super Admin club page (portal redesign, Dec 2026; design: the prototype's
+// full club page). Same data and rules as before the redesign: lib/club-page.ts
+// works out the figures, roster badges, filters and paging. Shared pieces are
+// in components/hmm/club-page-parts.tsx (the champion page uses them too).
 
 export const metadata = { title: 'Club Details — HMM Super Admin' }
-
-const PAGE_SIZE = 10
-
-type Tab = 'roster' | 'events'
-
-
-function getInitials(name: string): string {
-  return name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()
-}
-
-function formatEventDate(iso: string) {
-  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: ORG_TIME_ZONE })
-}
-
-function formatShortDate(iso: string) {
-  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: ORG_TIME_ZONE })
-}
-
-function formatTime(iso: string) {
-  return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: ORG_TIME_ZONE })
-}
-
-function formatTimeRange(startsAt: string, endsAt: string | null) {
-  return endsAt ? `${formatTime(startsAt)} – ${formatTime(endsAt)}` : formatTime(startsAt)
-}
-
-function KpiCard({
-  label, iconSrc, value, caption,
-}: {
-  label: string
-  iconSrc: string
-  value: string | number
-  caption: string
-}) {
-  return (
-    <div className="flex flex-col justify-between rounded-2xl bg-white p-5">
-      <div className="flex items-center justify-between">
-        <p className="text-[15px] font-bold text-[#0F172A]">{label}</p>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={iconSrc} alt="" width={32} height={32} className="flex-shrink-0" />
-      </div>
-      <div className="mt-3 flex flex-col gap-1">
-        <p className="text-2xl font-bold leading-tight text-[#0F172A]">{value}</p>
-        <p className="text-xs leading-tight text-[#64748B]">{caption}</p>
-      </div>
-    </div>
-  )
-}
 
 export default async function ClubDetailPage({
   params,
@@ -69,451 +31,212 @@ export default async function ClubDetailPage({
   searchParams: Promise<{ tab?: string; gkQ?: string; evQ?: string; evType?: string; page?: string }>
 }) {
   const { id } = await params
-  const sp = await searchParams
-  const tab: Tab = sp.tab === 'events' ? 'events' : 'roster'
-  const gkQ    = (sp.gkQ ?? '').trim()
-  const evQ    = (sp.evQ ?? '').trim()
-  const evType = sp.evType ?? ''
-  const requestedPage = Math.max(1, parseInt(sp.page ?? '1', 10) || 1)
-
+  const sp = parseClubPageParams(await searchParams)
   const supabase = await createClient()
 
   const { data: club } = await supabase
     .from('clubs')
-    .select('id, club_code, name, location, description, is_active, created_at')
+    .select('id, club_code, name, location, district, description, is_active, created_at, contact_email, contact_phone')
     .eq('id', id)
     .single()
 
   if (!club) notFound()
 
-  const [{ data: champions }, gatekeepers, { data: events }] = await Promise.all([
-    supabase
-      .from('profiles')
-      .select('id, full_name, email, is_active')
-      .eq('club_id', id)
-      .eq('role', 'champion')
-      .order('full_name'),
+  const [{ data: champions }, gatekeepers, { data: events }, certs] = await Promise.all([
+    supabase.from('profiles').select('id, full_name, email, is_active').eq('club_id', id).eq('role', 'champion').order('full_name'),
     // Read in batches so nobody past 1,000 is left out (HMM-442).
-    fetchAllRows<{ id: string; full_name: string; email: string; is_active: boolean }>((from, to) => supabase
-      .from('profiles')
-      .select('id, full_name, email, is_active')
-      .eq('club_id', id)
-      .eq('role', 'gatekeeper')
-      .order('full_name')
-      .order('id')
-      .range(from, to)),
+    fetchAllRows<{ id: string; full_name: string; email: string; phone: string | null; is_active: boolean }>((from, to) => supabase
+      .from('profiles').select('id, full_name, email, phone, is_active').eq('club_id', id).eq('role', 'gatekeeper')
+      .order('full_name').order('id').range(from, to)),
     supabase
       .from('events')
       .select(`id, title, type, type_description, starts_at, ends_at, venue, max_participants, is_cancelled, ${EVENT_CLUBS_EMBED}`)
       .eq('is_cancelled', false)
       .order('starts_at', { ascending: true }),
+    loadCertSummary(supabase),
   ])
 
-  const championList   = champions ?? []
-  const gatekeeperList = gatekeepers ?? []
+  const championList = champions ?? []
+  const gatekeeperList = gatekeepers
   // Events linked to this club, plus events open to all clubs.
-  const eventList      = (events ?? []).filter(e => isEventForClub(e, id))
+  const eventList = (events ?? []).filter(e => isEventForClub(e, id))
+  const f = clubFigures({ champions: championList, gatekeepers: gatekeeperList, byHolder: certs.byHolder, events: eventList })
+  const noActiveChampion = club.is_active && f.champions.active === 0
+  const place = clubPlace(club.district)
 
-  // ── KPI computations ──────────────────────────────────────────────────────
-  const activeGatekeepers   = gatekeeperList.filter(g => g.is_active)
-  const inactiveGatekeepers = gatekeeperList.filter(g => !g.is_active)
-  const activeChampions     = championList.filter(c => c.is_active)
-
-  const now      = new Date()
-  // Active champions + gatekeepers in this club; certified = holds at least one current
-  // certificate, of any type, that is valid or expiring soon (status rules of Story 10.0).
-  const certPool = [...championList, ...gatekeeperList].filter(p => p.is_active)
-  const { certified: certifiedCount, expiringSoon: expiringSoonCount } = certifiedFigures((await loadCertSummary(supabase)).byHolder, certPool.map(p => p.id))
-  const certifiedPct = certPool.length > 0 ? Math.round((certifiedCount / certPool.length) * 100) : 0
-
-  const upcomingEvents = eventList.filter(e => new Date(e.starts_at) > now) // eventList already sorted ascending
-  const nextEvent = upcomingEvents[0]
-
-  const noActiveChampion = club.is_active && activeChampions.length === 0
-
-  // ── Filtering ──────────────────────────────────────────────────────────────
-  const gkFiltered = gkQ
-    ? gatekeeperList.filter(g =>
-        g.full_name.toLowerCase().includes(gkQ.toLowerCase()) ||
-        g.email.toLowerCase().includes(gkQ.toLowerCase()))
-    : gatekeeperList
-
-  const evFiltered = eventList.filter(e => {
-    const matchesQ = !evQ ||
-      e.title.toLowerCase().includes(evQ.toLowerCase()) ||
-      (e.venue ?? '').toLowerCase().includes(evQ.toLowerCase())
-    const matchesType = !evType || e.type === evType
-    return matchesQ && matchesType
-  })
-
-  // ── Pagination (only for the active tab; tiny datasets today, so pagination
-  // controls render only when they're actually needed) ──────────────────────
-  const activeTotal  = tab === 'events' ? evFiltered.length : gkFiltered.length
-  const pageCount    = Math.max(1, Math.ceil(activeTotal / PAGE_SIZE))
-  const currentPage  = Math.min(requestedPage, pageCount)
-  const pageStart    = (currentPage - 1) * PAGE_SIZE
-
-  const gkPage = gkFiltered.slice(pageStart, pageStart + PAGE_SIZE)
-  const evPage = evFiltered.slice(pageStart, pageStart + PAGE_SIZE)
-
-  function buildHref(overrides: Record<string, string | undefined>) {
-    const merged: Record<string, string | undefined> = {
-      tab, gkQ, evQ, evType, page: String(currentPage), ...overrides,
-    }
-    const params = new URLSearchParams()
-    Object.entries(merged).forEach(([k, v]) => { if (v) params.set(k, v) })
-    const qs = params.toString()
-    return qs ? `?${qs}` : '?'
-  }
+  const roster = pageOf(filterRoster(gatekeeperList, sp.gkQ), sp.page)
+  const evts = pageOf(filterEvents(eventList, sp.evQ, sp.evType), sp.page)
+  const typeOptions = [
+    { value: '', label: 'All event types', count: eventList.length, separator: true },
+    ...EVENT_TYPE_OPTIONS.map(o => ({ ...o, count: eventList.filter(e => e.type === o.value).length })),
+  ]
+  const share = (n: number) => (f.cert.people ? `${(n / f.cert.people) * 100}%` : '0%')
+  const gkPct = f.gatekeepers.total ? Math.round((f.gatekeepers.active / f.gatekeepers.total) * 100) : null
 
   return (
-    <div className="flex flex-col gap-6 p-6 max-sm:p-4 font-[family-name:var(--font-inter)]">
+    // data-hmm-page: redesigned page, so the portal background shows through.
+    <div data-hmm-page className="flex flex-col gap-5 p-6 max-sm:p-4">
 
-      {/* Breadcrumb */}
-      <nav className="flex items-center gap-2 text-xs">
-        <Link href="/super-admin/clubs" className="text-[#64748B] hover:text-[#022C51]">Clubs</Link>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/icons/chevron-right-breadcrumb.svg" alt="" className="h-[7px] w-[4px]" />
-        <span className="font-medium text-[#022C51]">{club.name}</span>
-      </nav>
-
-      {/* Header identity */}
-      <div className="flex items-center justify-between gap-6 rounded-2xl bg-white p-6 max-lg:flex-wrap max-sm:p-4">
-        <div className="flex min-w-0 flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-[30px] font-bold tracking-[-0.75px] text-[#0F172A]">{club.name}</h1>
-            <span className="rounded-md bg-[#F1F5F9] px-2.5 py-0.5 text-xs font-medium text-[#64748B]">
-              #{club.club_code ?? '—'}
-            </span>
-            {club.is_active ? (
-              <span className="flex items-center gap-1.5 rounded-full bg-[#E6FFE7] px-2.5 py-0.5 text-xs font-semibold text-[#0D8275]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
-                Active
-              </span>
-            ) : (
-              <span className="flex items-center gap-1.5 rounded-full bg-[#F1F5F9] px-2.5 py-0.5 text-xs font-semibold text-[#64748B]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#94A3B8]" />
-                Inactive
-              </span>
-            )}
+      {/* ── Header ── */}
+      <section className="hmm-rise flex flex-wrap items-end gap-4">
+        <div className="min-w-0 flex-[1_1_320px]">
+          <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[12.5px] text-hmm-muted">
+            <Link href="/super-admin/clubs" className="inline-flex flex-none items-center gap-1 rounded font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">
+              <Icon className="h-3.5 w-3.5">{I.back}</Icon>Clubs
+            </Link>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page" className="truncate text-hmm-ink-2">{club.name}</span>
+          </nav>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2.5">
+            <h1 className="min-w-0 break-words font-[family-name:var(--font-jakarta)]! text-[28px] font-extrabold! tracking-[-0.02em]! text-hmm-ink max-sm:text-[24px]">{club.name}</h1>
+            <StatusPill active={club.is_active} />
           </div>
-          <div className="flex items-center gap-1.5">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/icons/location-pin.svg" alt="" className="h-[13.6px] w-[11.05px] flex-shrink-0" />
-            <p className="text-xs text-[#475569]">{club.location}</p>
-          </div>
-          {club.description && (
-            <p className="text-xs text-[#64748B]">{club.description}</p>
-          )}
         </div>
-        <div className="flex flex-shrink-0 items-center gap-2">
+        <div className="ml-auto flex flex-wrap gap-2.5 max-sm:ml-0 max-sm:w-full">
           <Link
             href={`/super-admin/clubs/${id}/edit`}
-            className="flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-4 py-2.5 text-xs font-semibold text-[#475569] shadow-sm hover:bg-gray-50"
+            className={`${btn} border border-hmm-line-strong bg-hmm-glass-strong text-hmm-ink hover:bg-hmm-subtle max-sm:flex-1`}
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/icons/pencil.svg" alt="" className="h-3 w-3" />
-            Edit Club Details
+            <Icon>{I.edit}</Icon>Edit club
           </Link>
-          <ClubStatusToggle clubId={id} isActive={club.is_active} />
+          <ClubStatusControl club={club} champions={f.champions.active} gatekeepers={f.gatekeepers.active} />
         </div>
-      </div>
+      </section>
 
-      {/* KPI cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <KpiCard
-          label="Total Gatekeepers"
-          iconSrc="/icons/kpi-gatekeepers.svg"
-          value={gatekeeperList.length}
-          caption={`${activeGatekeepers.length} active, ${inactiveGatekeepers.length} inactive`}
-        />
-        <KpiCard
-          label="Assigned Champions"
-          iconSrc="/icons/kpi-champions.svg"
-          value={activeChampions.length}
-          caption="Assigned to manage this club"
-        />
-        <KpiCard
-          label="Certification Rate"
-          iconSrc="/icons/kpi-certification.svg"
-          value={`${certifiedPct}%`}
-          caption={`${certifiedCount} certified, ${expiringSoonCount} expiring soon`}
-        />
-        <KpiCard
-          label="Upcoming Events"
-          iconSrc="/icons/kpi-events.svg"
-          value={upcomingEvents.length}
-          caption={nextEvent ? `Next: ${formatShortDate(nextEvent.starts_at)} (${nextEvent.title})` : 'No upcoming events'}
-        />
-      </div>
-
-      {/* Assigned Champions */}
-      <div className="rounded-2xl bg-white p-6 shadow-[0px_1px_1px_rgba(0,0,0,0.05)]">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="font-[family-name:var(--font-jakarta)] text-lg font-bold text-[#0F172A]">Assigned Champions</h2>
-            <p className="text-xs text-[#64748B]">Champions responsible for coordinating this club&apos;s Gatekeepers.</p>
-          </div>
-          <Link
-            href={`/super-admin/champions?club=${id}`}
-            className="flex items-center gap-1 text-xs font-semibold tracking-[0.24px] text-[#012C51] hover:underline"
-          >
-            Manage Champions
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/icons/arrow-right-small.svg" alt="" className="h-3 w-3" />
-          </Link>
+      {!club.is_active && (
+        <div role="note" className="hmm-rise flex items-start gap-2.5 rounded-xl border border-hmm-warn/40 bg-hmm-warn-soft px-4 py-3 text-[13px] text-hmm-ink">
+          <Icon className="mt-0.5 h-4 w-4 flex-none text-hmm-amber-ink">{I.warn}</Icon>
+          <span>This club is paused. Its members can&apos;t use the portal until it&apos;s reactivated. Records are kept.</span>
         </div>
+      )}
 
-        {noActiveChampion && (
-          <div className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-700">
-            This club has no active Champion.
-          </div>
-        )}
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(280px,320px)_minmax(0,1fr)]">
 
-        {championList.length === 0 ? (
-          <p className="text-sm text-gray-400">No champions assigned to this club.</p>
-        ) : (
-          <div className="flex flex-wrap gap-4">
-            {championList.map(c => (
-              <Link
-                key={c.id}
-                href={`/super-admin/champions/${c.id}`}
-                className="flex min-w-[240px] flex-1 items-center gap-3.5 rounded-xl bg-[#F8FAFC] p-4 transition-colors hover:bg-[#F1F5F9]"
-              >
-                <div className="relative flex-shrink-0">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#012C51] text-sm font-bold text-white">
-                    {getInitials(c.full_name)}
-                  </div>
-                  <span
-                    className={`absolute bottom-0 right-0 h-3 w-3 rounded-full ring-2 ring-white ${
-                      c.is_active ? 'bg-[#16A34A]' : 'bg-[#94A3B8]'
-                    }`}
-                  />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-bold tracking-[0.24px] text-[#0F172A]">{c.full_name}</p>
-                  <div className="mt-1 flex items-center justify-between gap-2">
-                    <p className="truncate text-[11px] text-[#64748B]">{c.email}</p>
-                    <span className={`flex-shrink-0 text-[11px] font-semibold ${c.is_active ? 'text-[#16A34A]' : 'text-[#94A3B8]'}`}>
-                      {c.is_active ? 'Active' : 'Inactive'}
-                    </span>
-                  </div>
-                </div>
-              </Link>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Gatekeeper Roster / Club Events */}
-      <div className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-[0px_1px_2px_rgba(0,0,0,0.05)]">
-        <div className="flex items-center gap-2 border-b border-[#E2E8F0] bg-[#F9F9F9] px-6 pt-3">
-          <Link
-            href={buildHref({ tab: 'roster', gkQ: undefined, evQ: undefined, evType: undefined, page: undefined })}
-            className={`px-4 py-3 text-xs tracking-[0.24px] ${
-              tab === 'roster'
-                ? 'border-b-2 border-[#012C51] font-bold text-[#012C51]'
-                : 'font-medium text-[#475569]'
-            }`}
-          >
-            Gatekeeper Roster ({gatekeeperList.length})
-          </Link>
-          <Link
-            href={buildHref({ tab: 'events', gkQ: undefined, evQ: undefined, evType: undefined, page: undefined })}
-            className={`px-4 py-3 text-xs tracking-[0.24px] ${
-              tab === 'events'
-                ? 'border-b-2 border-[#012C51] font-bold text-[#012C51]'
-                : 'font-medium text-[#475569]'
-            }`}
-          >
-            Club Events ({eventList.length})
-          </Link>
-        </div>
-
-        {/* Search & filters */}
-        <div className="border-b border-[#E2E8F0] px-5 py-5">
-          {tab === 'roster' ? (
-            <form method="GET" className="flex flex-wrap items-center gap-3">
-              <input type="hidden" name="tab" value="roster" />
-              <div className="relative min-w-[240px] max-w-md flex-1">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/icons/search-small.svg" alt="" className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2" />
-                <input
-                  type="text"
-                  name="gkQ"
-                  defaultValue={gkQ}
-                  placeholder="Search gatekeepers by name or email…"
-                  className="w-full rounded-lg border border-transparent bg-[#F9F9F9] py-2.5 pl-9 pr-4 text-[13px] text-[#0F172A] placeholder:text-[#64748B] focus:border-[#F5A623]/40 focus:outline-none focus:ring-2 focus:ring-[#F5A623]/40"
-                />
-              </div>
-              <button type="submit" className="rounded-lg border border-[#E2E8F0] bg-white px-4 py-2.5 text-xs font-semibold text-[#475569] hover:bg-gray-50">
-                Search
-              </button>
-            </form>
-          ) : (
-            <form method="GET" className="flex flex-wrap items-center gap-3">
-              <input type="hidden" name="tab" value="events" />
-              <div className="relative min-w-[240px] max-w-md flex-1">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/icons/search-small.svg" alt="" className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2" />
-                <input
-                  type="text"
-                  name="evQ"
-                  defaultValue={evQ}
-                  placeholder="Search events by title or venue…"
-                  className="w-full rounded-lg border border-transparent bg-[#F9F9F9] py-2.5 pl-9 pr-4 text-[13px] text-[#0F172A] placeholder:text-[#64748B] focus:border-[#F5A623]/40 focus:outline-none focus:ring-2 focus:ring-[#F5A623]/40"
-                />
-              </div>
-              <select
-                name="evType"
-                defaultValue={evType}
-                className="rounded-lg border border-transparent bg-[#F9F9F9] px-3.5 py-2.5 text-[13px] text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#F5A623]/40"
-              >
-                <option value="">All event types</option>
-                {EVENT_TYPE_OPTIONS.map(o => (
-                  <option key={o.value} value={o.value}>{o.label}</option>
-                ))}
-              </select>
-              <button type="submit" className="rounded-lg border border-[#E2E8F0] bg-white px-4 py-2.5 text-xs font-semibold text-[#475569] hover:bg-gray-50">
-                Search
-              </button>
-            </form>
-          )}
-        </div>
-
-        {/* Table */}
-        {tab === 'roster' ? (
-          gkPage.length === 0 ? (
-            <p className="p-6 text-sm text-gray-400">
-              {gkQ ? 'No gatekeepers match your search.' : 'No gatekeepers assigned to this club.'}
-            </p>
-          ) : (
-            <ScrollTable label="Gatekeepers" minWidth={640} className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-[#F1F5F9]">
-                <thead>
-                  <tr className="bg-[#F9F9F9] text-left text-[11px] font-bold uppercase tracking-[0.55px] text-[#64748B]">
-                    <th className="px-6 py-3.5">Name</th>
-                    <th className="px-6 py-3.5">Email</th>
-                    <th className="px-6 py-3.5">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#F1F5F9]">
-                  {gkPage.map(g => (
-                    <tr key={g.id} className="hover:bg-gray-50">
-                      {/* Sheet row 19: Super Admins can open every Gatekeeper's profile. */}
-                      <td className="px-6 py-4 text-sm font-medium text-[#0F172A]">
-                        <Link href={`/super-admin/gatekeepers/${g.id}`} className="rounded hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#265BA2]">{g.full_name}</Link>
-                      </td>
-                      <td className="px-6 py-4 text-sm text-[#475569]">{g.email}</td>
-                      <td className="px-6 py-4">
-                        <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                          g.is_active ? 'bg-[#E6FFE7] text-[#0D8275]' : 'bg-[#F1F5F9] text-[#64748B]'
-                        }`}>
-                          <span className={`h-1.5 w-1.5 rounded-full ${g.is_active ? 'bg-[#10B981]' : 'bg-[#94A3B8]'}`} />
-                          {g.is_active ? 'Active' : 'Inactive'}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </ScrollTable>
-          )
-        ) : (
-          evPage.length === 0 ? (
-            <p className="p-6 text-sm text-gray-400">
-              {evQ || evType ? 'No events match your search.' : 'No events scheduled for this club.'}
-            </p>
-          ) : (
-            <ScrollTable label="Events" minWidth={640} className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-[#F1F5F9]">
-                <thead>
-                  <tr className="bg-[#F9F9F9] text-left text-[11px] font-bold uppercase tracking-[0.55px] text-[#64748B]">
-                    <th className="px-6 py-3.5">Event Name &amp; Category</th>
-                    <th className="px-6 py-3.5">Date &amp; Time</th>
-                    <th className="px-6 py-3.5">Venue</th>
-                    <th className="px-6 py-3.5">Max Participants</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#F1F5F9]">
-                  {evPage.map(e => {
-                    const style = eventTypeStyle(e.type)
-                    return (
-                      <tr key={e.id} className="hover:bg-gray-50">
-                        <td className="px-6 py-4">
-                          <p className="text-sm font-semibold text-[#0F172A]">{e.title}</p>
-                          <span className={`mt-1.5 inline-flex flex-shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${style.badge}`}>
-                            {eventTypeLabel(e.type, e.type_description)}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4">
-                          <p className="text-sm text-[#0F172A]">{formatEventDate(e.starts_at)}</p>
-                          <div className="mt-1 flex items-center gap-1.5 text-[11px] text-[#475569]">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src="/icons/clock-small.svg" alt="" className="h-3 w-3" />
-                            {formatTimeRange(e.starts_at, e.ends_at)}
-                          </div>
-                        </td>
-                        <td className="px-6 py-4">
-                          <div className="flex items-center gap-1.5 text-sm text-[#0F172A]">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src="/icons/location-pin.svg" alt="" className="h-3 w-2.5 flex-shrink-0" />
-                            {e.venue}
-                          </div>
-                        </td>
-                        <td className="px-6 py-4 text-sm text-[#475569]">{e.max_participants ?? 'Not specified'}</td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </ScrollTable>
-          )
-        )}
-
-        {/* Pagination */}
-        {pageCount > 1 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E8F0] px-6 py-4">
-            <p className="text-[10px] text-[#8492A6]">
-              Showing {pageStart + 1} to {Math.min(pageStart + PAGE_SIZE, activeTotal)} of {activeTotal} {tab === 'events' ? 'Events' : 'Gatekeepers'}
-            </p>
-            <div className="flex items-center gap-1.5">
-              <Link
-                href={buildHref({ page: String(Math.max(1, currentPage - 1)) })}
-                aria-disabled={currentPage === 1}
-                className={`rounded px-3 py-1.5 text-[10px] font-semibold ${
-                  currentPage === 1
-                    ? 'pointer-events-none bg-[#F1F5F9] text-[#475569] opacity-50'
-                    : 'bg-[#F1F5F9] text-[#475569] hover:bg-gray-200'
-                }`}
-              >
-                Previous
-              </Link>
-              {Array.from({ length: pageCount }, (_, i) => i + 1).map(p => (
-                <Link
-                  key={p}
-                  href={buildHref({ page: String(p) })}
-                  className={`flex h-[26px] w-[26px] items-center justify-center rounded text-[10px] font-semibold ${
-                    p === currentPage ? 'bg-[#012C51] text-white' : 'text-[#475569] hover:bg-gray-100'
-                  }`}
-                >
-                  {p}
-                </Link>
-              ))}
-              <Link
-                href={buildHref({ page: String(Math.min(pageCount, currentPage + 1)) })}
-                aria-disabled={currentPage === pageCount}
-                className={`rounded px-3 py-1.5 text-[10px] font-semibold ${
-                  currentPage === pageCount
-                    ? 'pointer-events-none bg-[#F1F5F9] text-[#475569] opacity-50'
-                    : 'bg-[#F1F5F9] text-[#475569] hover:bg-gray-200'
-                }`}
-              >
-                Next
-              </Link>
+        {/* ── Left panel ── */}
+        <aside className="hmm-card hmm-rise flex min-w-0 flex-col divide-y divide-hmm-line hover:transform-none!" style={{ '--d': '60ms' } as CSSProperties} aria-label="Club details">
+          <div className="flex items-center gap-3 p-[18px]">
+            <span aria-hidden="true" className={`grid h-12 w-12 flex-none place-items-center rounded-[14px] text-[15px] font-bold ${club.is_active ? 'bg-hmm-amber-tint text-hmm-amber-ink' : 'bg-hmm-subtle text-hmm-muted'}`}>
+              {initials(club.name)}
+            </span>
+            <div className="min-w-0">
+              <b className="block truncate text-[14.5px] font-semibold text-hmm-ink">{club.name}</b>
+              <span className="mt-1 inline-block rounded-md bg-hmm-subtle px-2 py-0.5 font-mono text-[11.5px] text-hmm-ink-2">#{club.club_code ?? '—'}</span>
             </div>
           </div>
-        )}
+
+          <PanelSection title="Contact">
+            <ContactLine icon={I.pin} label="Address">{club.location || '—'}</ContactLine>
+            <ContactLine icon={I.map} label="District">{place ?? 'No district set'}</ContactLine>
+            <ContactLine icon={I.mail} label="Email">{club.contact_email ? <span className="block truncate" title={club.contact_email}>{club.contact_email}</span> : '—'}</ContactLine>
+            <ContactLine icon={I.phone} label="Phone">{club.contact_phone || '—'}</ContactLine>
+          </PanelSection>
+
+          <PanelSection
+            title="Assigned champions"
+            action={
+              <Link href={`/super-admin/champions?club=${id}`} className="inline-flex items-center gap-1 rounded text-[12px] font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">
+                Manage<span className="sr-only"> champions</span><Icon className="h-3.5 w-3.5">{I.arrow}</Icon>
+              </Link>
+            }
+          >
+            {noActiveChampion && (
+              <div className="flex items-start gap-2 rounded-lg border border-hmm-warn/40 bg-hmm-warn-soft px-3 py-2 text-[12.5px] font-semibold text-hmm-amber-ink">
+                <Icon className="mt-px h-4 w-4 flex-none">{I.warn}</Icon>This club has no active Champion.
+              </div>
+            )}
+            {championList.length === 0 ? (
+              <p className="text-[12.5px] text-hmm-muted">No champions assigned to this club.</p>
+            ) : (
+              <ul className="flex flex-col gap-1">
+                {championList.map(c => (
+                  <li key={c.id}>
+                    <Link
+                      href={`/super-admin/champions/${c.id}`}
+                      className={`flex items-center gap-2.5 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus ${c.is_active ? '' : 'opacity-60'}`}
+                    >
+                      <span aria-hidden="true" className={`grid h-8 w-8 flex-none place-items-center rounded-full text-[11.5px] font-bold ${c.is_active ? 'bg-hmm-navy-soft text-hmm-navy' : 'bg-hmm-subtle text-hmm-muted'}`}>{initials(c.full_name)}</span>
+                      <span className="flex min-w-0 flex-col">
+                        <b className="truncate text-[13px] font-semibold text-hmm-ink">{c.full_name}</b>
+                        <small className="truncate text-[11.5px] text-hmm-muted">{c.email}{c.is_active ? '' : ' · Inactive'}</small>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </PanelSection>
+
+          <PanelSection title="Certifications">
+            {f.cert.people === 0 ? (
+              <p className="text-[12.5px] text-hmm-muted">No data yet</p>
+            ) : (
+              <div className="flex flex-col gap-2.5">
+                <BreakdownBar label="Valid" value={f.cert.valid} of={f.cert.people} tone="bg-hmm-chart-ok" />
+                <BreakdownBar label="Expiring in 90 days" value={f.cert.expiringSoon} of={f.cert.people} tone="bg-hmm-amber" />
+                <BreakdownBar label="Not certified" value={f.cert.notCertified} of={f.cert.people} tone="bg-hmm-chart-err" />
+                <p className="text-[11.5px] text-hmm-muted">Active champions and gatekeepers, any certification type.</p>
+              </div>
+            )}
+          </PanelSection>
+
+          {club.description && (
+            <PanelSection title="About">
+              <p className="whitespace-pre-line break-words text-[13px] text-hmm-ink-2">{club.description}</p>
+            </PanelSection>
+          )}
+        </aside>
+
+        {/* ── Right column ── */}
+        <div className="flex min-w-0 flex-col gap-5">
+          <section aria-label="Key figures" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <FigureCard icon={I.gk} label="Gatekeepers" delay={100}>
+              <Figure value={String(f.gatekeepers.total)} unit="total" />
+              <Gauge pct={gkPct} />
+              <Note>{f.gatekeepers.active} active · {f.gatekeepers.inactive} inactive</Note>
+            </FigureCard>
+
+            <FigureCard icon={I.cert} label="Certified" delay={150}>
+              <Figure value={f.cert.pct === null ? '–' : `${f.cert.pct}%`} unit="certified" />
+              <div
+                role="img"
+                aria-label={`${f.cert.valid} valid, ${f.cert.expiringSoon} expiring within 90 days, ${f.cert.notCertified} not certified`}
+                className="col-span-2 flex h-2 gap-0.5 overflow-hidden rounded-full bg-hmm-subtle"
+              >
+                {f.cert.people > 0 && (
+                  <>
+                    <span className="h-full bg-hmm-chart-ok" style={{ width: share(f.cert.valid) }} />
+                    <span className="h-full bg-hmm-amber" style={{ width: share(f.cert.expiringSoon) }} />
+                    <span className="h-full bg-hmm-chart-err" style={{ width: share(f.cert.notCertified) }} />
+                  </>
+                )}
+              </div>
+              <Note>{f.cert.certified} certified · {f.cert.expiringSoon} expiring soon</Note>
+            </FigureCard>
+
+            <FigureCard icon={I.ev} label="Events" delay={200}>
+              <Figure value={String(f.events.upcoming)} unit="upcoming" />
+              {f.events.next && (
+                <span aria-hidden="true" className="col-start-2 row-start-1 flex h-12 w-12 flex-col items-center justify-center self-start rounded-xl border border-hmm-line bg-hmm-glass-strong leading-none">
+                  <small className="text-[10px] font-semibold uppercase tracking-[0.06em] text-hmm-amber-ink">{fmt(f.events.next.starts_at, { month: 'short' })}</small>
+                  <b className="mt-0.5 text-[18px] font-extrabold text-hmm-ink">{fmt(f.events.next.starts_at, { day: 'numeric' })}</b>
+                </span>
+              )}
+              <Note>
+                {f.events.next
+                  ? <>Next: {fmt(f.events.next.starts_at, { month: 'short', day: 'numeric' })} · <span className="text-hmm-ink-2">{f.events.next.title}</span></>
+                  : 'No upcoming events'}
+              </Note>
+            </FigureCard>
+          </section>
+
+          <section className="hmm-card hmm-rise min-w-0 hover:transform-none!" style={{ '--d': '250ms' } as CSSProperties} aria-label="Gatekeepers and events">
+            <ClubTabs basePath={`/super-admin/clubs/${id}`} params={sp} rosterCount={gatekeeperList.length} eventCount={eventList.length} typeOptions={typeOptions}>
+              {sp.tab === 'roster'
+                ? <RosterTable basePath={`/super-admin/clubs/${id}`} sp={sp} page={roster} byHolder={certs.byHolder} />
+                : <EventsTable basePath={`/super-admin/clubs/${id}`} sp={sp} page={evts} />}
+            </ClubTabs>
+          </section>
+        </div>
       </div>
     </div>
   )

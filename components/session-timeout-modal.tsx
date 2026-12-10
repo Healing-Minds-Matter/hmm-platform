@@ -50,32 +50,35 @@ export function SessionTimeoutModal({ secondsLeft, onStayActive }: Props) {
   const s = (secondsLeft % 60).toString().padStart(2, '0')
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+    <div className="hmm-fade fixed inset-0 z-[200] flex items-center justify-center bg-hmm-scrim p-4 backdrop-blur-[4px]">
       <div
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="session-timeout-title"
         aria-describedby="session-timeout-desc"
-        className="w-full max-w-sm mx-4 rounded-2xl bg-white p-8 shadow-2xl text-center"
+        className="hmm-pop w-full max-w-[400px] rounded-[20px] border border-hmm-line bg-hmm-surface p-6 text-center text-hmm-ink shadow-hmm-lg font-[family-name:var(--font-inter)]"
       >
-        <div aria-hidden className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-amber-100 text-2xl">
-          ⏱
+        <div aria-hidden="true" className="mx-auto mb-3.5 grid h-[52px] w-[52px] place-items-center rounded-full bg-hmm-amber-tint text-hmm-amber-ink">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7v5l3 2" />
+          </svg>
         </div>
-        <h2 id="session-timeout-title" className="mb-2 text-lg font-semibold text-gray-900">
+        <h2 id="session-timeout-title" className="mb-1.5 font-[family-name:var(--font-inter)] text-[18px] font-bold leading-[1.3] tracking-normal">
           Session expiring soon
         </h2>
-        <p id="session-timeout-desc" className="mb-6 text-sm text-gray-500">
+        <p id="session-timeout-desc" className="mb-5 text-[13.5px] leading-[1.55] text-hmm-ink-2">
           You&apos;ll be signed out in{' '}
-          <span className="font-semibold text-amber-600">
+          <b className="font-semibold tabular-nums text-hmm-amber-ink">
             {m}:{s}
-          </span>{' '}
+          </b>{' '}
           because you haven&apos;t been active.
         </p>
         <button
           ref={buttonRef}
           type="button"
           onClick={onStayActive}
-          className="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+          className="h-[42px] w-full rounded-xl bg-hmm-amber text-[13.5px] font-semibold text-hmm-on-amber transition-colors hover:bg-hmm-amber-hover focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus"
         >
           Stay signed in
         </button>

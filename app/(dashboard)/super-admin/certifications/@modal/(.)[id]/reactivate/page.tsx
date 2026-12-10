@@ -8,5 +8,5 @@ export default async function Modal({ params }: { params: Promise<{ id: string }
   const { id } = await params
   const { type, impact } = await loadTypeForForm(id)
   if (type.status !== 'retired') redirect(`/super-admin/certifications/${id}`)
-  return <RouteModal><ReactivateForm type={type} stopped={impact.stopped} today={todayDateString()} inModal /></RouteModal>
+  return <RouteModal maxWidth={480}><ReactivateForm type={type} stopped={impact.stopped} today={todayDateString()} inModal /></RouteModal>
 }

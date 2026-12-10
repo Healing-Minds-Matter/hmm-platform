@@ -25,8 +25,8 @@ export default async function ReactivateChampionPage({ params }: { params: Promi
   if (!champion) notFound()
   if (champion.is_active) {
     return (
-      <div className="p-8 max-sm:p-4">
-        <p className="text-sm text-gray-600">This champion is already active.</p>
+      <div data-hmm-page className="p-6 max-sm:p-4">
+        <p className="text-sm text-hmm-ink-2">This champion is already active.</p>
       </div>
     )
   }
@@ -35,12 +35,15 @@ export default async function ReactivateChampionPage({ params }: { params: Promi
   const currentClub = champion.clubs as any
 
   return (
-    <div className="flex justify-center p-8 max-sm:p-4">
-      <ReactivateChampionForm
-        champion={{ id: champion.id, full_name: champion.full_name, email: champion.email, club_id: champion.club_id }}
-        currentClub={currentClub}
-        activeClubs={clubs ?? []}
-      />
+    // Opened directly (not from the champion page): the same panel, as a card.
+    <div data-hmm-page className="p-6 max-sm:p-4">
+      <div className="mx-auto h-[min(900px,calc(100dvh-120px))] max-w-[500px] overflow-hidden rounded-2xl">
+        <ReactivateChampionForm
+          champion={{ id: champion.id, full_name: champion.full_name, email: champion.email, club_id: champion.club_id }}
+          currentClub={currentClub}
+          activeClubs={clubs ?? []}
+        />
+      </div>
     </div>
   )
 }

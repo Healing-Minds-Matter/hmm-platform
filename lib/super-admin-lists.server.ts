@@ -1,8 +1,8 @@
 import 'server-only'
-// The Super Admin Clubs, Champions and Gatekeepers lists: how each one's
-// search and filters become a database query. The list pages (one page of
-// rows) and the CSV exports (every matching row, HMM-164) both use these, so
-// a download always holds exactly what the list shows across all its pages.
+// The Super Admin Gatekeepers list's search and filters as a database query,
+// for the CSV export (every matching row, HMM-164). The same rules as the
+// list page. (Clubs and Champions are filtered in memory on the redesigned
+// pages: lib/club-list.ts and lib/champion-list.ts.)
 
 import { createClient } from '@/lib/supabase/server'
 import { loadCertSummary, type CertSummary } from '@/lib/cert-summary.server'
@@ -26,44 +26,6 @@ type Filterable = {
 }
 const asFilterable = <Q>(query: Q) => query as unknown as Filterable
 const asQuery = <Q>(query: Filterable) => query as unknown as Q
-
-// ── Clubs ────────────────────────────────────────────────────────────────────
-export type ClubListFilters = { q?: string; status?: string }
-
-/** Filters a query on `clubs`. */
-export function applyClubFilters<Q>(start: Q, f: ClubListFilters): Q {
-  let query = asFilterable(start)
-  if (f.q) query = query.ilike('name', `%${f.q}%`)
-  if (f.status === 'active') query = query.eq('is_active', true)
-  if (f.status === 'inactive') query = query.eq('is_active', false)
-  return asQuery<Q>(query)
-}
-
-// ── Champions ────────────────────────────────────────────────────────────────
-export type ChampionListFilters = { q?: string; club?: string; status?: string; cert?: string; cstatus?: string }
-
-// Certification filters (Story 10.12 Sc01) narrow the list to matching ids
-// before paging. Only Champions' certificates are read for that, never
-// everyone's (HMM-457). `ids` is null when no certification filter is set.
-export async function championCertFilter(supabase: ServerClient, f: ChampionListFilters): Promise<{ ids: string[] | null; summary: CertSummary | null }> {
-  if (!f.cert && !f.cstatus) return { ids: null, summary: null }
-  const { data: all, error } = await supabase.from('profiles').select('id').eq('role', 'champion')
-  if (error) throw new Error(`Could not read Champions: ${error.message}`)
-  const championIds = (all ?? []).map((r: { id: string }) => r.id)
-  const summary = await loadCertSummary(supabase, championIds)
-  return { ids: championIds.filter(id => matchesCertFilter(summary.byHolder.get(id) ?? [], f.cert, f.cstatus)), summary }
-}
-
-/** Filters a query on `profiles` to the Champions the list shows. `certIds` from championCertFilter. */
-export function applyChampionFilters<Q>(start: Q, f: ChampionListFilters, certIds: string[] | null): Q {
-  let query = asFilterable(start).eq('role', 'champion')
-  if (f.q) query = query.ilike('full_name', `%${f.q}%`)
-  if (f.club) query = query.eq('club_id', f.club)
-  if (f.status === 'active') query = query.eq('is_active', true)
-  if (f.status === 'inactive') query = query.eq('is_active', false)
-  if (certIds) query = query.in('id', certIds.length ? certIds : [NO_MATCH_ID])
-  return asQuery<Q>(query)
-}
 
 // ── Gatekeepers ──────────────────────────────────────────────────────────────
 export type GatekeeperListFilters = { q?: string; club?: string; status?: string; champion?: string; cert?: string; cstatus?: string }

@@ -10,15 +10,18 @@
 
 import { requireRole, type Caller } from '@/lib/auth/guards.server'
 import { writeAuditLog } from '@/lib/audit'
-import { fetchAllRows, inBatches } from '@/lib/fetch-all-rows'
-import { loadClubFigures, certifiedPct, type ClubFigures } from '@/lib/club-figures'
+import { fetchAllRows } from '@/lib/fetch-all-rows'
+import { loadClubFigures } from '@/lib/club-figures'
+import { certifiedPct as clubCertifiedPct, filterClubs, parseClubListParams, sortClubs } from '@/lib/club-list'
+import { loadClubListRows, loadClubs } from '@/lib/club-list.server'
+import { filterChampions, parseChampionListParams } from '@/lib/champion-list'
+import { championClubIds, loadChampionListRows, loadChampions } from '@/lib/champion-list.server'
+import { parseGatekeeperListParams } from '@/lib/gatekeeper-list'
 import { loadCertSummary } from '@/lib/cert-summary.server'
 import { personCertStatus } from '@/lib/cert-summary'
 import { todayDateString } from '@/lib/org-date'
 import {
-  applyChampionFilters, applyClubFilters, applyGatekeeperFilters, championCertFilter, championClubId,
-  hasGatekeeperCertFilters, matchesGatekeeperCertFilters,
-  type ChampionListFilters, type ClubListFilters, type GatekeeperListFilters,
+  applyGatekeeperFilters, championClubId, hasGatekeeperCertFilters, matchesGatekeeperCertFilters, type GatekeeperListFilters,
 } from '@/lib/super-admin-lists.server'
 import {
   championsCsvRows, certificationsCell, cleanExportFilters, clubsCsvRows, exportFileName, gatekeepersCsvRows, isExportList,
@@ -32,66 +35,60 @@ export type ExportListResult =
 const EXPORT_FAILED = 'The download could not be prepared. Please try again.'
 
 type Supabase = Caller['supabase']
-// Rows are read newest first with id breaking ties, as on the list pages (sheet
-// row 16); the id also keeps batches from skipping or repeating a row.
 
-async function figuresFor(supabase: Supabase, clubIds: string[]): Promise<Map<string, ClubFigures>> {
-  const maps = await Promise.all(inBatches(clubIds).map(ids => loadClubFigures(supabase, ids)))
-  return new Map(maps.flatMap(m => [...m]))
+// Clubs and Champions (portal redesign, Dec 2026): the redesigned lists load
+// every club / Champion and filter and sort them in memory (lib/club-list.ts,
+// lib/champion-list.ts). The export loads them the same way and applies the
+// very same rules, so the file holds exactly the list on screen, every page.
+
+async function clubsExport(supabase: Supabase, f: Record<string, string>): Promise<CsvRows> {
+  const params = parseClubListParams(f)
+  const clubs = await loadClubs(supabase)
+  const all = await loadClubListRows(supabase, clubs, await loadClubFigures(supabase, clubs.map(c => c.id)))
+  return clubsCsvRows(sortClubs(filterClubs(all, params), params.sort).map(r => ({
+    name: r.name,
+    club_code: r.club_code,
+    location: r.location,
+    district: r.district,
+    is_active: r.is_active,
+    gatekeepers: r.gatekeepers,
+    champions: r.champions.join('; '),
+    certified_pct: clubCertifiedPct(r),
+  })))
 }
 
+async function championsExport(supabase: Supabase, f: Record<string, string>): Promise<CsvRows> {
+  const params = parseChampionListParams(f)
+  const base = await loadChampions(supabase)
+  const { rows } = await loadChampionListRows(supabase, base, await loadClubFigures(supabase, championClubIds(base)))
+  return championsCsvRows(filterChampions(rows, params).map(r => ({
+    full_name: r.full_name,
+    email: r.email,
+    phone: r.phone,
+    title: r.title,
+    club_name: r.club?.name ?? '—',
+    gatekeepers: r.gatekeepers,
+    is_active: r.is_active,
+  })))
+}
+
+// Gatekeepers: the list asks the database for one page at a time (HMM-442),
+// so the export runs the same filters in the database and reads every row in
+// batches, newest first with id breaking ties (sheet row 16).
 /** Active Champions' names by club, "A; B" when a club has more than one. */
-async function championNamesByClub(supabase: Supabase, clubIds?: string[]): Promise<Map<string, string>> {
-  const read = (ids?: string[]) => fetchAllRows<{ id: string; full_name: string; club_id: string | null }>((from, to) => {
-    let q = supabase.from('profiles').select('id, full_name, club_id').eq('role', 'champion').eq('is_active', true)
-    if (ids) q = q.in('club_id', ids)
-    return q.order('full_name').order('id').range(from, to)
-  })
-  const rows = clubIds ? (await Promise.all(inBatches(clubIds).map(read))).flat() : await read()
+async function championNamesByClub(supabase: Supabase): Promise<Map<string, string>> {
+  const rows = await fetchAllRows<{ id: string; full_name: string; club_id: string | null }>((from, to) =>
+    supabase.from('profiles').select('id, full_name, club_id').eq('role', 'champion').eq('is_active', true)
+      .order('full_name').order('id').range(from, to))
   const byClub = new Map<string, string[]>()
   for (const r of rows) if (r.club_id) byClub.set(r.club_id, [...(byClub.get(r.club_id) ?? []), r.full_name])
   return new Map([...byClub].map(([club, names]) => [club, names.join('; ')]))
 }
 
-async function clubsExport(supabase: Supabase, f: ClubListFilters): Promise<CsvRows> {
-  type Row = { id: string; club_code: string | null; name: string; location: string; is_active: boolean }
-  const clubs = await fetchAllRows<Row>((from, to) =>
-    applyClubFilters(supabase.from('clubs').select('id, club_code, name, location, is_active'), f).order('created_at', { ascending: false }).order('id').range(from, to))
-  const ids = clubs.map(c => c.id)
-  const [champions, figures] = await Promise.all([championNamesByClub(supabase, ids), figuresFor(supabase, ids)])
-  return clubsCsvRows(clubs.map(c => ({
-    name: c.name,
-    club_code: c.club_code,
-    location: c.location,
-    is_active: c.is_active,
-    gatekeepers: figures.get(c.id)?.gatekeepers ?? 0,
-    champions: champions.get(c.id) ?? '',
-    certified_pct: certifiedPct(figures.get(c.id)),
-  })))
-}
-
-async function championsExport(supabase: Supabase, f: ChampionListFilters): Promise<CsvRows> {
-  type Row = { id: string; full_name: string; email: string; phone: string | null; title: string | null; is_active: boolean; club_id: string | null; // A many-to-one join comes back as one object; Supabase's types without a
-    // generated schema call it a list, so both are handled.
-    clubs: { name: string } | { name: string }[] | null }
-  const { ids: certIds } = await championCertFilter(supabase, f)
-  const champions = await fetchAllRows<Row>((from, to) =>
-    applyChampionFilters(supabase.from('profiles').select('id, full_name, email, phone, title, is_active, club_id, clubs!profiles_club_id_fkey(name)'), f, certIds)
-      .order('created_at', { ascending: false }).order('id').range(from, to))
-  const clubIds = [...new Set(champions.map(c => c.club_id).filter((id): id is string => !!id))]
-  const figures = await figuresFor(supabase, clubIds)
-  return championsCsvRows(champions.map(c => ({
-    full_name: c.full_name,
-    email: c.email,
-    phone: c.phone,
-    title: c.title,
-    club_name: (Array.isArray(c.clubs) ? c.clubs[0]?.name : c.clubs?.name) ?? '—',
-    gatekeepers: c.club_id ? (figures.get(c.club_id)?.gatekeepers ?? 0) : 0,
-    is_active: c.is_active,
-  })))
-}
-
-async function gatekeepersExport(supabase: Supabase, f: GatekeeperListFilters): Promise<CsvRows> {
+async function gatekeepersExport(supabase: Supabase, raw: Record<string, string>): Promise<CsvRows> {
+  // Read the filters exactly as the page does (an unknown status is ignored).
+  const p = parseGatekeeperListParams(raw)
+  const f: GatekeeperListFilters = { q: p.q, club: p.club, status: p.status, champion: p.champion, cert: p.cert, cstatus: p.cstatus }
   type Row = { id: string; full_name: string; email: string; phone: string | null; gatekeeper_code: string | null; is_active: boolean; club_id: string | null }
   // The Champion filter uses the same active-Champion list as the page.
   const { data: activeChampions, error: champError } = f.champion

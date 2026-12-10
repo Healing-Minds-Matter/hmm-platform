@@ -6,7 +6,7 @@ export default async function InterceptedNewGatekeeperPage() {
   const supabase = await createClient()
   const [{ data: clubs }, { data: champions }, certTypes] = await Promise.all([
     supabase.from('clubs').select('id, name, club_code').eq('is_active', true).order('name'),
-    supabase.from('profiles').select('id, full_name, club_id').eq('role', 'champion').eq('is_active', true),
+    supabase.from('profiles').select('id, full_name, club_id').eq('role', 'champion').eq('is_active', true).order('full_name'),
     awardableTypes(supabase),
   ])
 

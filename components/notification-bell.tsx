@@ -47,45 +47,60 @@ export function NotificationBell({ notifications, unread }: { notifications: Bel
     router.refresh()
   }
 
+  const newCount = notifications.filter(n => !n.read || seen.has(n.id)).length
+
   return (
     <div ref={ref} className="relative">
       <button
         type="button"
         onClick={toggle}
         aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
+        aria-haspopup="dialog"
         aria-expanded={open}
-        className="relative flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-gray-50"
+        className="relative grid h-[38px] w-[38px] place-items-center rounded-[10px] text-hmm-ink-2 transition-colors hover:bg-hmm-subtle hover:text-hmm-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus"
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/icons/notification-bell.svg" alt="" width={11} height={15} />
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="h-[19px] w-[19px]">
+          <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+          <path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" />
+        </svg>
         {unread > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#DC2626] px-1 text-[10px] font-bold leading-none text-white shadow-[0_0_0_2px_white]">
-            {unread > 99 ? '99+' : unread}
-          </span>
+          <span aria-hidden="true" className="absolute right-2.5 top-[9px] h-[7px] w-[7px] rounded-full border-2 border-hmm-page bg-hmm-err box-content motion-safe:animate-pulse" />
         )}
       </button>
 
       {open && (
-        <div className="absolute right-0 top-10 z-40 w-[360px] max-w-[calc(100vw-2rem)] max-sm:fixed max-sm:inset-x-4 max-sm:top-16 max-sm:w-auto max-sm:max-w-none overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-[0_10px_30px_-8px_rgba(15,23,42,0.25)]">
-          <div className="border-b border-[#E2E8F0] px-4 py-3 text-[13px] font-bold text-[#0F172A]">Notifications</div>
+        <div
+          role="dialog"
+          aria-label="Notifications"
+          className="hmm-pop absolute right-0 top-[calc(100%+10px)] z-50 w-[min(380px,calc(100vw-24px))] max-sm:fixed max-sm:inset-x-4 max-sm:top-16 max-sm:w-auto overflow-hidden rounded-2xl border border-hmm-line bg-hmm-surface text-left text-hmm-ink shadow-hmm-lg"
+        >
+          <div className="flex items-center gap-2.5 px-4 pb-2.5 pt-3.5">
+            <b className="text-[15px] font-bold leading-[1.2]">Notifications</b>
+            {newCount > 0 && (
+              <span className="rounded-full bg-hmm-amber-tint px-2 py-0.5 text-[11.5px] font-semibold text-hmm-amber-ink">{newCount} new</span>
+            )}
+          </div>
           {notifications.length === 0 ? (
-            <p className="px-4 py-6 text-center text-[13px] text-[#64748B]">No notifications yet.</p>
+            <p className="px-4 py-7 text-center text-[13px] text-hmm-muted">You’re all caught up.</p>
           ) : (
-            <ul className="max-h-[420px] overflow-y-auto">
+            <ul className="max-h-[min(420px,60vh)] overflow-y-auto px-1.5 pb-1.5">
               {notifications.map(n => {
                 const isNew = !n.read || seen.has(n.id)
                 const body = (
-                  <div className={`flex gap-3 px-4 py-3 ${isNew ? 'bg-[#F8FAFF]' : ''}`}>
-                    <span className={`mt-1.5 h-2 w-2 flex-shrink-0 rounded-full ${isNew ? 'bg-[#265BA2]' : 'bg-transparent'}`} />
+                  <div className="grid grid-cols-[1fr_8px] items-start gap-2.5 rounded-xl p-2.5">
                     <div className="min-w-0">
-                      <p className="text-[13px] leading-[18px] text-[#0F172A]">{n.body}</p>
-                      <p className="mt-1 text-[11px] text-[#64748B]">{timeAgo(n.created_at)}</p>
+                      <p className={`text-[13px] leading-[1.45] ${isNew ? 'text-hmm-ink' : 'text-hmm-muted'}`}>{n.body}</p>
+                      <p className="mt-0.5 text-[11.5px] text-hmm-muted">{timeAgo(n.created_at)}</p>
                     </div>
+                    <span aria-hidden="true" className={`mt-1.5 h-2 w-2 rounded-full ${isNew ? 'bg-hmm-amber' : 'invisible'}`} />
+                    {isNew && <span className="sr-only">New</span>}
                   </div>
                 )
                 return (
-                  <li key={n.id} className="border-b border-[#F1F5F9] last:border-0">
-                    {n.href ? <Link href={n.href} onClick={() => setOpen(false)} className="block hover:bg-[#F1F5F9]">{body}</Link> : body}
+                  <li key={n.id}>
+                    {n.href ? (
+                      <Link href={n.href} onClick={() => setOpen(false)} className="block rounded-xl hover:bg-hmm-subtle focus:outline-none focus-visible:bg-hmm-subtle">{body}</Link>
+                    ) : body}
                   </li>
                 )
               })}

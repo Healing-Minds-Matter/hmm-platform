@@ -26,6 +26,7 @@ export function ModalOverlay({
   ariaLabel,
   returnFocusRef,
   backdropClassName = DEFAULT_BACKDROP,
+  variant = 'center',
 }: {
   onClose: () => void
   children: React.ReactNode
@@ -36,6 +37,10 @@ export function ModalOverlay({
   returnFocusRef?: React.RefObject<HTMLElement | null>
   /** Backdrop colour and z-index classes; defaults to the grey blur at z-50. */
   backdropClassName?: string
+  /** 'sheet': a full-height panel that slides in from the right (redesigned
+   *  pages, e.g. Create / Edit club). maxWidth is then the panel's width.
+   *  The sheet keeps its own backdrop; backdropClassName is for 'center'. */
+  variant?: 'center' | 'sheet'
 }) {
   const cardRef = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
@@ -136,7 +141,9 @@ export function ModalOverlay({
   const name = dialog.own ? dialog.name : null
   return (
     <div
-      className={`fixed inset-0 flex items-center justify-center overflow-y-auto p-4 ${backdropClassName}`}
+      className={variant === 'sheet'
+        ? 'fixed inset-0 z-50 flex justify-end bg-[rgba(2,12,27,.45)] backdrop-blur-[2px]'
+        : `fixed inset-0 flex items-center justify-center overflow-y-auto p-4 ${backdropClassName}`}
       onClick={onClose}
     >
       <div
@@ -150,7 +157,9 @@ export function ModalOverlay({
         // min-w-0: the card is a flex item, so without it anything inside that
         // won't shrink (e.g. Android Chrome's date boxes) widens the pop-up past
         // the screen (HMM-446).
-        className="w-full min-w-0 outline-none"
+        className={variant === 'sheet'
+          ? 'h-full w-full min-w-0 animate-[hmm-sheet-in_.25s_cubic-bezier(.2,.8,.2,1)] outline-none motion-reduce:animate-none'
+          : 'w-full min-w-0 outline-none'}
         style={{ maxWidth }}
       >
         {children}

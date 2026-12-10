@@ -5,5 +5,5 @@ import { TypeForm } from '../../../type-form'
 export default async function Modal({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const { type, issued } = await loadTypeForForm(id)
-  return <RouteModal><TypeForm type={type} issued={issued} inModal /></RouteModal>
+  return <RouteModal variant="sheet" maxWidth={560}><TypeForm type={type} issued={issued} inModal /></RouteModal>
 }

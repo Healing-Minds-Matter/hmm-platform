@@ -1,5 +1,8 @@
 'use client'
 
+// Used only by the Champion portal now (it imports it from here). Super
+// Admins use reactivate-gatekeeper-sheet.tsx (portal redesign, Dec 2026).
+
 import { useActionState, useEffect } from 'react'
 import { useSubmitWithoutReset } from '@/hooks/use-submit-without-reset'
 import { useRouter } from 'next/navigation'

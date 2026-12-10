@@ -1,19 +1,34 @@
 'use client'
 
+// Edit Resource, as a side sheet with sections (portal redesign, Dec 2026,
+// HMM-340; design: the prototype's edit sheet). Same fields, names, labels
+// and messages as before, and the same rules:
+// - Which footer button is used decides the status (updateResourceAction):
+//   draft: Save as Draft / Publish; published: Move to Draft / Save Changes.
+// - The publication date message spells out what saving will do
+//   (publication-message.ts), and moving a live resource to a future date
+//   asks for confirmation first. Publishing a draft whose date has passed
+//   moves it to today, on the server.
+
 import { useActionState, useEffect, useRef, useState, type FormEvent } from 'react'
-import { useResourceSubmit } from '@/hooks/use-resource-submit'
 import { useRouter } from 'next/navigation'
+import { useResourceSubmit } from '@/hooks/use-resource-submit'
 import { updateResourceAction, type ResourceActionState } from '@/actions/resources'
 import { categoryOptions, type ResourceCategory } from '@/lib/resource-categories'
 import { FormErrorsProvider, useFormErrors } from '@/hooks/use-form-errors'
 import { FieldError } from '@/components/field-error'
 import { ModalOverlay } from '@/components/modal-overlay'
+import { SHEET_FORM, SheetBody, SheetFooter, SheetSection } from '@/components/hmm/side-sheet'
 import { formLevelError } from '@/lib/form-errors'
 import { todayDateString } from '@/lib/org-date'
 import { RESOURCE_FILE_RULES } from '@/lib/resource-file-types'
 import { formatPublicationDate, needsRescheduleConfirmation, publicationMessage } from './publication-message'
+import { BASE, isExternalUrl, resourceStatus } from './resource-list'
+import { PRIMARY, RI, SECONDARY, StatusPill, Svg, typeIcon } from './resource-parts'
+import { TypeChooser, UploadHelp } from './resource-form-parts'
+import { ERR_DARK, FIELD_LABEL, HELP, INPUT, REQ, SheetHead, TEXTAREA } from './resource-sheet'
 
-interface ResourceValues {
+export interface ResourceValues {
   id: string
   title: string
   description: string | null
@@ -26,26 +41,31 @@ interface ResourceValues {
   status: string
 }
 
-const inputClass = 'mt-1.5 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-[13.5px] text-[#0F172A] focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[#1E4BB8]'
-const labelClass = 'block text-[13px] font-medium text-[#0F172A]'
+const MESSAGE_TONE = {
+  info: 'border-hmm-line bg-hmm-navy-soft text-hmm-ink',
+  warning: 'border-hmm-amber/50 bg-hmm-amber-tint text-hmm-ink',
+  error: 'border-hmm-err/40 bg-hmm-err-soft text-hmm-ink',
+} as const
 
-// Edit-only — Create goes through CreateResourceForm (matches the real
-// Figma "Create New Resource" modal). No Figma edit-modal design exists, so
-// this keeps its own simpler field layout — only the surrounding chrome
-// (header/close/footer) matches the app's shared modal-card convention.
-export function EditResourceForm({ resource, categories, onClose }: { resource: ResourceValues; categories: ResourceCategory[]; onClose?: () => void }) {
+export function EditResourceForm({ resource, categories, onClose, onSaved }: {
+  resource: ResourceValues
+  categories: ResourceCategory[]
+  onClose?: () => void
+  /** After a successful save; defaults to onClose. */
+  onSaved?: () => void
+}) {
   const router = useRouter()
-  const close = onClose ?? (() => router.push('/super-admin/resources'))
+  const close = onClose ?? (() => router.push(`${BASE}/${resource.id}`))
   const [state, formAction, isPending] = useActionState<ResourceActionState, FormData>(updateResourceAction, null)
   const { submit, uploading, uploadError } = useResourceSubmit(formAction)
   const errorMessage = uploadError ?? formLevelError(state)
   const [type, setType] = useState(resource.type)
   const isDraft = resource.status === 'draft'
   const today = todayDateString()
-  const statusLabel = isDraft ? 'Draft' : resource.publication_date > today ? 'Scheduled' : 'Published'
+  const external = isExternalUrl(resource.content_url)
 
   // A draft's stored date is only a placeholder (the column can't be empty),
-  // so its box starts empty — the real date is set when publishing.
+  // so its box starts empty: the real date is set when publishing.
   const [pubDate, setPubDate] = useState(isDraft ? '' : resource.publication_date)
   const pubMessage = publicationMessage(isDraft, resource.publication_date, pubDate, today)
 
@@ -80,304 +100,180 @@ export function EditResourceForm({ resource, categories, onClose }: { resource: 
   }
 
   useEffect(() => {
-    if (state?.success) close()
+    if (state?.success) (onSaved ?? close)()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state])
 
   return (
-    <div className="mx-auto flex max-h-[90vh] w-full max-w-[560px] flex-col overflow-hidden rounded-2xl bg-white shadow-[0_25px_50px_-12px_rgba(0,0,0,0.25)] font-[family-name:var(--font-inter)]">
-      <div className="flex items-start justify-between gap-4 px-6 pb-4 pt-6">
-        <div className="flex items-center gap-2">
-          <h1 className="text-[18px] font-bold leading-[24px] text-[#0F172A]">Edit Resource</h1>
-          <span
-            className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tracking-[0.44px] ${
-              statusLabel === 'Draft' ? 'bg-[#FEF3C7] text-[#92400E]'
-              : statusLabel === 'Scheduled' ? 'bg-[#EFF4FF] text-[#1E4BB8]'
-              : 'bg-[#E6FFE7] text-[#16A34A]'
-            }`}
-          >
-            {statusLabel}
-          </span>
-        </div>
-        <button
-          type="button"
-          onClick={close}
-          aria-label="Close"
-          className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-[#64748B] transition-colors hover:bg-[#F1F5F9]"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icons/x-close.svg" alt="" width={11.67} height={11.67} />
-        </button>
-      </div>
-
-      <form ref={el => { formRef.current = el; bindForm(el) }} noValidate onSubmit={e => checkThen(handleSubmit)(e)} className="flex flex-1 flex-col overflow-hidden">
-      <FormErrorsProvider value={fe}>
-        <input type="hidden" name="resource_id" value={resource.id} />
-
-        <div className="flex flex-1 flex-col gap-5 overflow-y-auto bg-[#F8FAFC] p-6">
-          {errorMessage && (
-            <div className="rounded-lg bg-red-50 p-3 text-[13px] text-red-700" role="alert">
-              {errorMessage}
-            </div>
-          )}
-
-          <div>
-            <label htmlFor="title" className={labelClass}>
-              Title <span className="text-[#DC2626]">*</span>
-            </label>
-            <input
-              id="title"
-              name="title"
-              type="text"
-              required
-              defaultValue={resource.title}
-              className={inputClass}
-            />
-            <FieldError name="title" />
-          </div>
-
-          <div>
-            <label htmlFor="description" className={labelClass}>
-              Description
-            </label>
-            <textarea
-              id="description"
-              name="description"
-              rows={2}
-              defaultValue={resource.description ?? ''}
-              className={inputClass}
-            />
-            <FieldError name="description" />
-          </div>
-
-          <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
-            <div>
-              <label htmlFor="type" className={labelClass}>
-                Type <span className="text-[#DC2626]">*</span>
-              </label>
-              <select
-                id="type"
-                name="type"
-                required
-                value={type}
-                onChange={e => setType(e.target.value)}
-                className={inputClass}
-              >
-                <option value="video">Video</option>
-                <option value="article">Article</option>
-                <option value="document">Document</option>
-              </select>
-              <FieldError name="type" />
-            </div>
-            <div>
-              <label htmlFor="category_id" className={labelClass}>
-                Category <span className="text-[#DC2626]">*</span>
-              </label>
-              <select
-                id="category_id"
-                name="category_id"
-                required
-                defaultValue={resource.category_id ?? ''}
-                className={inputClass}
-              >
-                <option value="" disabled>Select a category</option>
-                {/* Active categories (Resources > Categories, sheet row 26). This
-                    resource's own category stays listed if it has since been
-                    deactivated; the server allows it only while unchanged. */}
-                {categoryOptions(categories, resource.category_id).map(c => (
-                  <option key={c.id} value={c.id}>{c.name}{c.is_active ? '' : ' (deactivated)'}</option>
-                ))}
-              </select>
-              <FieldError name="category_id" />
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="publication_date" className={labelClass}>
-              Publication Date {!isDraft && <span className="text-[#DC2626]">*</span>}
-            </label>
-            <input
-              id="publication_date"
-              name="publication_date"
-              type="date"
-              required={!isDraft}
-              value={pubDate}
-              onChange={e => {
-                setPubDate(e.target.value)
-                // Same wording as the message below, instead of the browser's own.
-                const message = publicationMessage(isDraft, resource.publication_date, e.target.value, today)
-                e.currentTarget.setCustomValidity(message?.tone === 'error' ? message.text : '')
-              }}
-              className={inputClass}
-            />
-            <FieldError name="publication_date" />
-            {/* Spells out what saving will do to the resource's visibility,
-                updated as the date changes (see publication-message.ts). */}
-            {pubMessage && (
-              <p
-                role={pubMessage.tone === 'info' ? undefined : 'alert'}
-                className={`mt-1.5 rounded-lg px-3 py-2 text-[12px] leading-[18px] ${
-                  pubMessage.tone === 'warning' ? 'bg-amber-50 text-[#92400E]'
-                  : pubMessage.tone === 'error' ? 'bg-red-50 text-[#DC2626]'
-                  : 'bg-[#EFF4FF] text-[#1E4BB8]'
-                }`}
-              >
-                {pubMessage.tone === 'warning' && '⚠ '}{pubMessage.text}
-              </p>
+    <>
+      <SheetHead
+        icon={typeIcon(type)}
+        title="Edit Resource"
+        sub="Update the content, category or publication date."
+        extra={<StatusPill status={resourceStatus(resource, today)} />}
+        onClose={close}
+      />
+      <form ref={el => { formRef.current = el; bindForm(el) }} noValidate onSubmit={e => checkThen(handleSubmit)(e)} className={SHEET_FORM}>
+        <FormErrorsProvider value={fe}>
+          <input type="hidden" name="resource_id" value={resource.id} />
+          <SheetBody>
+            {errorMessage && (
+              <p role="alert" className="m-0 rounded-xl border border-hmm-err/40 bg-hmm-err-soft px-3.5 py-3 text-[13px] text-hmm-ink">{errorMessage}</p>
             )}
-            {isDraft && !pubDate && (
-              <p className="mt-1 text-[11px] text-[#94A3B8]">Or choose a future date to schedule it.</p>
-            )}
-          </div>
 
-          {type === 'article' ? (
-            <>
+            <SheetSection title="Resource type">
+              <TypeChooser value={type} onChange={setType} />
+              <FieldError name="type" className={ERR_DARK} />
+            </SheetSection>
+
+            <SheetSection title="Details">
               <div>
-                <label htmlFor="content_text" className={labelClass}>
-                  Article Content
-                </label>
-                <textarea
-                  id="content_text"
-                  name="content_text"
-                  rows={6}
-                  defaultValue={resource.content_text ?? ''}
-                  className={inputClass}
-                />
-                <FieldError name="content_text" />
+                <label htmlFor="title" className={FIELD_LABEL}>Title{REQ}</label>
+                <input id="title" name="title" type="text" required defaultValue={resource.title} className={INPUT} />
+                <FieldError name="title" className={ERR_DARK} />
               </div>
               <div>
-                <label htmlFor="content_url" className={labelClass}>
-                  External Link
-                </label>
-                <input
-                  id="content_url"
-                  name="content_url"
-                  type="url"
-                  placeholder="https://…"
-                  defaultValue={resource.content_url && /^https?:\/\//i.test(resource.content_url) ? resource.content_url : ''}
-                  className={inputClass}
-                />
-                <FieldError name="content_url" />
-                <p className="mt-1.5 text-[12px] text-[#64748B]">
-                  Provide article content, an external link, or both.
-                </p>
+                <label htmlFor="category_id" className={FIELD_LABEL}>Category{REQ}</label>
+                <select id="category_id" name="category_id" required defaultValue={resource.category_id ?? ''} className={`${INPUT} pr-8`}>
+                  <option value="" disabled>Select a category</option>
+                  {/* Active categories, plus this resource's own one if it has since
+                      been deactivated; the server allows that only while unchanged. */}
+                  {categoryOptions(categories, resource.category_id).map(c => (
+                    <option key={c.id} value={c.id}>{c.name}{c.is_active ? '' : ' (deactivated)'}</option>
+                  ))}
+                </select>
+                <FieldError name="category_id" className={ERR_DARK} />
               </div>
-            </>
-          ) : (
-            <>
               <div>
-                <label htmlFor="file" className={labelClass}>
-                  Upload File
-                </label>
+                <label htmlFor="publication_date" className={FIELD_LABEL}>Publication Date{!isDraft && REQ}</label>
                 <input
-                  id="file"
-                  name="file"
-                  type="file"
-                  accept={(type === 'video' ? RESOURCE_FILE_RULES.video : RESOURCE_FILE_RULES.document).accept}
-                  className={inputClass}
+                  id="publication_date"
+                  name="publication_date"
+                  type="date"
+                  required={!isDraft}
+                  value={pubDate}
+                  onChange={e => {
+                    setPubDate(e.target.value)
+                    // Same wording as the message below, instead of the browser's own.
+                    const message = publicationMessage(isDraft, resource.publication_date, e.target.value, today)
+                    e.currentTarget.setCustomValidity(message?.tone === 'error' ? message.text : '')
+                  }}
+                  className={`${INPUT} [color-scheme:light] [.hmm-dark_&]:[color-scheme:dark]`}
                 />
-                <FieldError name="file" />
-                <p className="mt-1.5 text-[12px] text-[#64748B]">
-                  Supports {(type === 'video' ? RESOURCE_FILE_RULES.video : RESOURCE_FILE_RULES.document).label} (Max 50MB).
-                </p>
-                {resource.content_url && !/^https?:\/\//i.test(resource.content_url) && (
-                  <p className="mt-1.5 text-[12px] text-[#64748B]">
-                    A file is already attached. Uploading a new one replaces it.
+                <FieldError name="publication_date" className={ERR_DARK} />
+                {/* Spells out what saving will do to the resource's visibility (publication-message.ts). */}
+                {pubMessage && (
+                  <p
+                    role={pubMessage.tone === 'info' ? undefined : 'alert'}
+                    className={`m-0 mt-2 flex items-start gap-2 rounded-xl border px-3 py-2 text-[12.5px] leading-[18px] ${MESSAGE_TONE[pubMessage.tone]}`}
+                  >
+                    <Svg className={`mt-px h-4 w-4 flex-none ${pubMessage.tone === 'error' ? 'text-hmm-err' : pubMessage.tone === 'warning' ? 'text-hmm-amber-ink' : 'text-hmm-navy'}`}>
+                      {pubMessage.tone === 'info' ? RI.info : RI.warn}
+                    </Svg>
+                    <span>{pubMessage.text}</span>
                   </p>
                 )}
+                {isDraft && !pubDate && <p className={HELP}>Or choose a future date to schedule it.</p>}
               </div>
-              <div>
-                <label htmlFor="content_url" className={labelClass}>
-                  External URL
-                </label>
-                <input
-                  id="content_url"
-                  name="content_url"
-                  type="url"
-                  placeholder="https://…"
-                  defaultValue={resource.content_url && /^https?:\/\//i.test(resource.content_url) ? resource.content_url : ''}
-                  className={inputClass}
-                />
-                <FieldError name="content_url" />
-                <p className="mt-1.5 text-[12px] text-[#64748B]">
-                  Upload a file or link to an external URL (e.g. YouTube).
-                </p>
-              </div>
-            </>
-          )}
-        </div>
+            </SheetSection>
 
-        <div className="flex items-center justify-end gap-2.5 border-t border-[#E2E8F0] px-6 py-4">
-          <button
-            type="button"
-            onClick={close}
-            className="flex h-10 items-center rounded-lg bg-[#F1F5F9] px-4 text-[13px] font-medium text-[#0F172A] transition-colors hover:bg-[#E2E8F0]"
-          >
-            Cancel
-          </button>
-          {/* Draft: Save as Draft / Publish. Published: Move to Draft / Save
-              Changes. Which button is used decides the status (see
-              updateResourceAction) — saving alone never publishes a draft. */}
-          <button
-            type="submit"
-            name="intent"
-            value="draft"
-            disabled={uploading || isPending}
-            className="flex h-10 items-center rounded-lg bg-[#F1F5F9] px-4 text-[13px] font-medium text-[#0F172A] transition-colors hover:bg-[#E2E8F0] disabled:opacity-60"
-          >
-            {isDraft ? 'Save as Draft' : 'Move to Draft'}
-          </button>
-          <button
-            ref={publishButtonRef}
-            type="submit"
-            name="intent"
-            value="publish"
-            disabled={uploading || isPending}
-            className="flex h-10 items-center rounded-lg bg-[#F4AC1E] px-5 text-[13px] font-semibold text-on-amber shadow-[0_1px_1px_rgba(0,0,0,0.05)] transition-colors hover:bg-[#E09B0F] disabled:opacity-60"
-          >
-            {uploading ? 'Uploading file…' : isPending ? 'Saving…' : isDraft ? 'Publish' : 'Save Changes'}
-          </button>
-        </div>
-      </FormErrorsProvider>
+            <SheetSection title="Content">
+              {type === 'article' ? (
+                <>
+                  <div>
+                    <label htmlFor="content_text" className={FIELD_LABEL}>Article Content</label>
+                    <textarea id="content_text" name="content_text" rows={6} defaultValue={resource.content_text ?? ''} className={TEXTAREA} />
+                    <FieldError name="content_text" className={ERR_DARK} />
+                  </div>
+                  <div>
+                    <label htmlFor="content_url" className={FIELD_LABEL}>External Link</label>
+                    <input id="content_url" name="content_url" type="url" placeholder="https://…" defaultValue={external ? resource.content_url! : ''} className={INPUT} />
+                    <FieldError name="content_url" className={ERR_DARK} />
+                    <p className={HELP}>Provide article content, an external link, or both.</p>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div>
+                    <label htmlFor="file" className={FIELD_LABEL}>Upload File</label>
+                    <input
+                      id="file"
+                      name="file"
+                      type="file"
+                      accept={(type === 'video' ? RESOURCE_FILE_RULES.video : RESOURCE_FILE_RULES.document).accept}
+                      className={`${CONTROL_FILE}`}
+                    />
+                    <FieldError name="file" className={ERR_DARK} />
+                    <UploadHelp type={type} />
+                    {resource.content_url && !external && (
+                      <p className={HELP}>A file is already attached. Uploading a new one replaces it.</p>
+                    )}
+                  </div>
+                  <div>
+                    <label htmlFor="content_url" className={FIELD_LABEL}>External URL</label>
+                    <input id="content_url" name="content_url" type="url" placeholder="https://…" defaultValue={external ? resource.content_url! : ''} className={INPUT} />
+                    <FieldError name="content_url" className={ERR_DARK} />
+                    <p className={HELP}>Upload a file or link to an external URL (e.g. YouTube).</p>
+                  </div>
+                </>
+              )}
+              <div>
+                <label htmlFor="description" className={FIELD_LABEL}>Description</label>
+                <textarea id="description" name="description" rows={3} defaultValue={resource.description ?? ''} className={TEXTAREA} />
+                <FieldError name="description" className={ERR_DARK} />
+              </div>
+            </SheetSection>
+          </SheetBody>
+
+          <SheetFooter>
+            <button type="button" onClick={close} className={`${SECONDARY} mr-auto max-sm:mr-0`}>Cancel</button>
+            <button type="submit" name="intent" value="draft" disabled={uploading || isPending} className={SECONDARY}>
+              {isDraft ? 'Save as Draft' : 'Move to Draft'}
+            </button>
+            <button ref={publishButtonRef} type="submit" name="intent" value="publish" disabled={uploading || isPending} className={PRIMARY}>
+              <Svg>{RI.upload}</Svg>
+              {uploading ? 'Uploading file…' : isPending ? 'Saving…' : isDraft ? 'Publish' : 'Save Changes'}
+            </button>
+          </SheetFooter>
+        </FormErrorsProvider>
       </form>
 
       {confirmOpen && (
-        // Shared pop-up (HMM-456): focus stays inside, Esc or a click outside
-        // = Cancel, and focus returns to Publish / Save Changes. Sits above
-        // the Edit Resource pop-up (z-[60]) with the same black backdrop.
+        // Focus stays inside, Esc or a click outside = Cancel, and focus
+        // returns to Save Changes. Sits above the sheet (z-[60]).
         <ModalOverlay
           onClose={() => setConfirmOpen(false)}
-          maxWidth={420}
+          maxWidth={440}
           backdropClassName="z-[60] bg-black/40"
           returnFocusRef={publishButtonRef}
         >
-          <div className="w-full max-w-[420px] rounded-2xl bg-white p-6 shadow-[0_25px_50px_-12px_rgba(0,0,0,0.25)]">
-            <h2 id="reschedule-confirm-title" className="text-[16px] font-bold text-[#0F172A]">
-              Hide this resource until {formatPublicationDate(pubDate)}?
-            </h2>
-            <p className="mt-2 text-[13px] leading-5 text-[#475569]">
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="reschedule-confirm-title"
+            aria-describedby="reschedule-confirm-text"
+            className="hmm-pop flex flex-col gap-4 rounded-[20px] border border-hmm-line bg-hmm-surface p-6 font-[family-name:var(--font-inter)] text-hmm-ink shadow-hmm-lg max-sm:p-5 [&_button:focus-visible]:outline-solid"
+          >
+            <div className="flex items-start gap-3">
+              <span aria-hidden="true" className="grid h-10 w-10 flex-none place-items-center rounded-xl bg-hmm-amber-tint text-hmm-amber-ink"><Svg className="h-5 w-5">{RI.warn}</Svg></span>
+              <h2 id="reschedule-confirm-title" className="m-0 min-w-0 flex-1 self-center break-words font-[family-name:var(--font-inter)]! text-[17px] font-bold! tracking-[-0.01em]!">
+                Hide this resource until {formatPublicationDate(pubDate)}?
+              </h2>
+            </div>
+            <p id="reschedule-confirm-text" className="m-0 text-[13.5px] text-hmm-ink-2">
               It&apos;s currently visible to Champions and Gatekeepers. If you continue, they won&apos;t see it
               until {formatPublicationDate(pubDate)}.
             </p>
-            <div className="mt-5 flex justify-end gap-2.5">
-              <button
-                type="button"
-                onClick={() => setConfirmOpen(false)}
-                className="flex h-10 items-center rounded-lg bg-[#F1F5F9] px-4 text-[13px] font-medium text-[#0F172A] transition-colors hover:bg-[#E2E8F0]"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={confirmReschedule}
-                className="flex h-10 items-center rounded-lg bg-[#F4AC1E] px-5 text-[13px] font-semibold text-on-amber transition-colors hover:bg-[#E09B0F]"
-              >
-                Yes, reschedule
-              </button>
+            <div className="flex flex-wrap justify-end gap-2.5 max-sm:[&>button]:flex-1">
+              <button type="button" autoFocus onClick={() => setConfirmOpen(false)} className={SECONDARY}>Cancel</button>
+              <button type="button" onClick={confirmReschedule} className={PRIMARY}>Yes, reschedule</button>
             </div>
           </div>
         </ModalOverlay>
       )}
-    </div>
+    </>
   )
 }
+
+// The native file picker, in the field look (its button takes the hmm colours).
+const CONTROL_FILE = 'block w-full rounded-xl border border-hmm-line-strong bg-hmm-surface px-2 py-2 text-[13px] text-hmm-ink-2 file:mr-3 file:rounded-lg file:border-0 file:bg-hmm-subtle file:px-3 file:py-1.5 file:text-[13px] file:font-semibold file:text-hmm-ink focus:outline-2 focus:outline-solid focus:outline-hmm-focus aria-invalid:border-hmm-err'

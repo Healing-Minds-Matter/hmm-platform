@@ -1,8 +1,10 @@
 import { createClient } from '@/lib/supabase/server'
-import { NewExceptionForm } from './new-exception-form'
+import { NewExceptionPageForm } from './new-exception-page-form'
 
-export const metadata = { title: 'Grant Individual Exception — HMM Super Admin' }
+export const metadata = { title: 'Add Individual Exception — HMM Super Admin' }
 
+// Opened directly (a link in a new tab, or a refresh): the same form as the
+// sheet, in a card on the page.
 export default async function NewExceptionPage() {
   const supabase = await createClient()
 
@@ -21,9 +23,5 @@ export default async function NewExceptionPage() {
       .order('display_order'),
   ])
 
-  return (
-    <div className="flex justify-center p-8 max-sm:p-4">
-      <NewExceptionForm users={users ?? []} permissions={permissions ?? []} />
-    </div>
-  )
+  return <NewExceptionPageForm users={users ?? []} permissions={permissions ?? []} />
 }
