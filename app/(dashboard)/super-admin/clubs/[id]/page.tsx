@@ -81,7 +81,7 @@ export default async function ClubDetailPage({
       <section className="hmm-rise flex flex-wrap items-end gap-4">
         <div className="min-w-0 flex-[1_1_320px]">
           <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[12.5px] text-hmm-muted">
-            <Link href="/super-admin/clubs" className="inline-flex flex-none items-center gap-1 rounded font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">
+            <Link href="/super-admin/clubs" className="inline-flex flex-none items-center gap-1 rounded font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus">
               <Icon className="h-3.5 w-3.5">{I.back}</Icon>Clubs
             </Link>
             <span aria-hidden="true">/</span>
@@ -134,7 +134,7 @@ export default async function ClubDetailPage({
           <PanelSection
             title="Assigned champions"
             action={
-              <Link href={`/super-admin/champions?club=${id}`} className="inline-flex items-center gap-1 rounded text-[12px] font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">
+              <Link href={`/super-admin/champions?club=${id}`} className="inline-flex items-center gap-1 rounded text-[12px] font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus">
                 Manage<span className="sr-only"> champions</span><Icon className="h-3.5 w-3.5">{I.arrow}</Icon>
               </Link>
             }
@@ -152,7 +152,7 @@ export default async function ClubDetailPage({
                   <li key={c.id}>
                     <Link
                       href={`/super-admin/champions/${c.id}`}
-                      className={`flex items-center gap-2.5 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus ${c.is_active ? '' : 'opacity-60'}`}
+                      className={`flex items-center gap-2.5 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus ${c.is_active ? '' : 'opacity-60'}`}
                     >
                       <span aria-hidden="true" className={`grid h-8 w-8 flex-none place-items-center rounded-full text-[11.5px] font-bold ${c.is_active ? 'bg-hmm-navy-soft text-hmm-navy' : 'bg-hmm-subtle text-hmm-muted'}`}>{initials(c.full_name)}</span>
                       <span className="flex min-w-0 flex-col">

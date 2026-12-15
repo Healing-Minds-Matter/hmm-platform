@@ -104,7 +104,7 @@ export function ListDropdown({
         aria-label={`${label}: ${current?.label ?? ''}`}
         onClick={() => (open ? close(false) : show())}
         onKeyDown={onButtonKey}
-        className={`inline-flex h-[38px] w-full items-center gap-2 whitespace-nowrap rounded-[10px] border pl-3 pr-2.5 text-[13.5px] text-hmm-ink transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-hmm-focus ${
+        className={`inline-flex h-[38px] w-full items-center gap-2 whitespace-nowrap rounded-[10px] border pl-3 pr-2.5 text-[13.5px] text-hmm-ink transition-colors focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-hmm-focus ${
           open ? 'border-hmm-amber shadow-[0_0_0_3px_var(--hmm-amber-tint)]' : highlight ? 'border-hmm-amber/45 bg-hmm-amber-tint' : 'border-hmm-line-strong bg-hmm-glass-strong hover:border-hmm-ink-2'
         }`}
       >

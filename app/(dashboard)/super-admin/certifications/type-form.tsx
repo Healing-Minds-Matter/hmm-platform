@@ -157,7 +157,7 @@ export function TypeForm({ type, issued, today, inModal = false }: {
                             type="button"
                             aria-pressed={unit === u.value}
                             onClick={() => setUnit(u.value)}
-                            className={`flex-1 rounded-lg px-3 text-[13px] transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus ${
+                            className={`flex-1 rounded-lg px-3 text-[13px] transition-colors focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus ${
                               unit === u.value ? 'bg-hmm-amber-tint font-semibold text-hmm-amber-ink' : 'font-medium text-hmm-ink-2 hover:text-hmm-ink'
                             }`}
                           >

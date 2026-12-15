@@ -79,7 +79,7 @@ const LOOK = {
     head: 'text-[11px] font-semibold uppercase tracking-[0.08em] text-hmm-muted',
     // Phones/tablets: the pinned first column takes the theme's solid background (as on the club page).
     table: 'relative overflow-x-auto max-lg:[&_thead_tr>*:first-child]:bg-hmm-surface! max-lg:[&_tbody_tr>*:first-child]:bg-hmm-surface! max-lg:[&_tr>*:first-child]:shadow-[1px_0_0_var(--hmm-line)]!',
-    add: 'inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] bg-hmm-amber px-4 text-[13px] font-semibold text-hmm-on-amber shadow-[0_6px_18px_-8px_rgba(244,172,30,.8)] transition-colors hover:bg-hmm-amber-hover focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus',
+    add: 'inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] bg-hmm-amber px-4 text-[13px] font-semibold text-hmm-on-amber shadow-[0_6px_18px_-8px_rgba(244,172,30,.8)] transition-colors hover:bg-hmm-amber-hover focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus',
   },
 } as const
 type Look = (typeof LOOK)[CertTheme]

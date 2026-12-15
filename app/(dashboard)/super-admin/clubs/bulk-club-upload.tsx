@@ -88,7 +88,7 @@ function BulkClubSteps({ onClose, onRestart }: { onClose: () => void; onRestart:
                     type="button"
                     onClick={onRestart}
                     aria-label="Remove file"
-                    className="grid h-8 w-8 flex-none place-items-center rounded-lg text-hmm-ink-2 transition-colors hover:bg-hmm-glass-strong focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus"
+                    className="grid h-8 w-8 flex-none place-items-center rounded-lg text-hmm-ink-2 transition-colors hover:bg-hmm-glass-strong focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus"
                   >
                     <Icon className="h-4 w-4">{SI.x}</Icon>
                   </button>

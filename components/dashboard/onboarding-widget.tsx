@@ -90,7 +90,7 @@ export function OnboardingWidget({
                 aria-pressed={filter === f.id}
                 onClick={() => handleFilter(f.id)}
                 disabled={isPending}
-                className={`whitespace-nowrap rounded-[7px] px-2.5 py-[5px] text-[12.5px] transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus disabled:cursor-progress ${
+                className={`whitespace-nowrap rounded-[7px] px-2.5 py-[5px] text-[12.5px] transition-colors focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus disabled:cursor-progress ${
                   filter === f.id ? 'bg-hmm-glass-strong font-semibold text-hmm-ink shadow-hmm' : 'font-medium text-hmm-ink-2 hover:text-hmm-ink'
                 }`}
               >
@@ -149,7 +149,7 @@ export function OnboardingWidget({
           <button
             type="button"
             onClick={() => setShowAll(true)}
-            className="mt-3.5 self-start rounded text-[12.5px] font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus"
+            className="mt-3.5 self-start rounded text-[12.5px] font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus"
           >
             View all {data.length} clubs →
           </button>

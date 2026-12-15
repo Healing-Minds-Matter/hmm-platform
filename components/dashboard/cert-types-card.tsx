@@ -34,7 +34,7 @@ export async function CertTypesCard() {
         </div>
         <Link
           href="/super-admin/certifications"
-          className="flex-none rounded text-[12.5px] font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus"
+          className="flex-none rounded text-[12.5px] font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus"
         >
           Manage types →
         </Link>

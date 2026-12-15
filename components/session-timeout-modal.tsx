@@ -78,7 +78,7 @@ export function SessionTimeoutModal({ secondsLeft, onStayActive }: Props) {
           ref={buttonRef}
           type="button"
           onClick={onStayActive}
-          className="h-[42px] w-full rounded-xl bg-hmm-amber text-[13.5px] font-semibold text-hmm-on-amber transition-colors hover:bg-hmm-amber-hover focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus"
+          className="h-[42px] w-full rounded-xl bg-hmm-amber text-[13.5px] font-semibold text-hmm-on-amber transition-colors hover:bg-hmm-amber-hover focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus"
         >
           Stay signed in
         </button>

@@ -68,7 +68,7 @@ export function ClubToolbar({ params, districts, clubCount }: {
             type="button"
             aria-pressed={params.status === s.value}
             onClick={() => params.status !== s.value && go({ status: s.value })}
-            className={`whitespace-nowrap rounded-[7px] px-2.5 py-[5px] text-[12.5px] transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus ${
+            className={`whitespace-nowrap rounded-[7px] px-2.5 py-[5px] text-[12.5px] transition-colors focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus ${
               params.status === s.value ? 'bg-hmm-glass-strong font-semibold text-hmm-ink shadow-[var(--hmm-shadow)]' : 'font-medium text-hmm-ink-2 hover:text-hmm-ink'
             }`}
           >
@@ -105,7 +105,7 @@ export function ClubToolbar({ params, districts, clubCount }: {
             aria-label={v.label}
             title={v.label}
             onClick={() => params.view !== v.value && go({ view: v.value, page: params.page })}
-            className={`grid h-[30px] w-[34px] place-items-center rounded-[7px] transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus ${
+            className={`grid h-[30px] w-[34px] place-items-center rounded-[7px] transition-colors focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus ${
               params.view === v.value ? 'bg-hmm-glass-strong text-hmm-ink shadow-[var(--hmm-shadow)]' : 'text-hmm-muted hover:text-hmm-ink'
             }`}
           >

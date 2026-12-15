@@ -115,7 +115,7 @@ function ModePicker({ value, onChange }: { value: Mode; onChange: (m: Mode) => v
             aria-checked={on}
             tabIndex={on ? 0 : -1}
             onClick={() => onChange(m.value)}
-            className={`flex min-w-0 items-center gap-2.5 rounded-xl border p-3 text-left transition-[border-color,box-shadow] focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus ${on ? 'border-hmm-amber bg-hmm-surface shadow-[0_0_0_3px_var(--hmm-amber-tint)]' : 'border-hmm-glass-line bg-hmm-subtle hover:border-hmm-ink-2'}`}
+            className={`flex min-w-0 items-center gap-2.5 rounded-xl border p-3 text-left transition-[border-color,box-shadow] focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus ${on ? 'border-hmm-amber bg-hmm-surface shadow-[0_0_0_3px_var(--hmm-amber-tint)]' : 'border-hmm-glass-line bg-hmm-subtle hover:border-hmm-ink-2'}`}
           >
             <span className={`grid h-[34px] w-[34px] flex-none place-items-center rounded-[10px] ${on ? 'bg-hmm-amber-tint text-hmm-amber-ink' : 'bg-hmm-subtle text-hmm-ink-2'}`}>
               <Icon className="h-[19px] w-[19px]">{m.icon}</Icon>

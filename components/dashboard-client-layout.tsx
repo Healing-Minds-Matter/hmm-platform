@@ -110,7 +110,7 @@ function SideNavLink({ item, collapsed }: { item: NavItem; collapsed: boolean })
     <Link
       href={item.href}
       aria-current={active ? 'page' : undefined}
-      className={`group relative flex items-center gap-3 whitespace-nowrap rounded-[10px] px-2.5 py-[9px] text-[14px] transition-[background,color,transform] duration-200 focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus ${
+      className={`group relative flex items-center gap-3 whitespace-nowrap rounded-[10px] px-2.5 py-[9px] text-[14px] transition-[background,color,transform] duration-200 focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-hmm-focus ${
         collapsed ? 'justify-center px-0 py-[11px]' : 'hover:translate-x-0.5'
       } ${
         active
@@ -138,7 +138,7 @@ function Brand({ homeHref, portalLabel, collapsed }: { homeHref: string; portalL
   return (
     <Link
       href={homeHref}
-      className={`flex min-w-0 items-center gap-2.5 rounded-lg px-2 py-0.5 focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus ${collapsed ? 'justify-center px-0' : ''}`}
+      className={`flex min-w-0 items-center gap-2.5 rounded-lg px-2 py-0.5 focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus ${collapsed ? 'justify-center px-0' : ''}`}
     >
       <Image
         src="/logo-mark.png"
@@ -216,7 +216,7 @@ function Sidebar({
         aria-label={collapsed ? 'Expand menu' : 'Collapse menu'}
         aria-expanded={!collapsed}
         aria-controls="hmm-sidebar"
-        className="absolute -right-3.5 top-[18px] z-10 grid h-7 w-7 place-items-center rounded-full border border-hmm-line-strong bg-hmm-surface text-hmm-ink-2 hover:text-hmm-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus"
+        className="absolute -right-3.5 top-[18px] z-10 grid h-7 w-7 place-items-center rounded-full border border-hmm-line-strong bg-hmm-surface text-hmm-ink-2 hover:text-hmm-ink focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus"
       >
         <Icon name={collapsed ? 'right' : 'left'} className="h-[15px] w-[15px]" />
       </button>
@@ -230,7 +230,7 @@ function Sidebar({
 // ── Top bar pieces ────────────────────────────────────────────────────────────
 
 const ICON_BTN =
-  'relative grid h-[38px] w-[38px] flex-none place-items-center rounded-[10px] text-hmm-ink-2 transition-colors hover:bg-hmm-subtle hover:text-hmm-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus'
+  'relative grid h-[38px] w-[38px] flex-none place-items-center rounded-[10px] text-hmm-ink-2 transition-colors hover:bg-hmm-subtle hover:text-hmm-ink focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus'
 
 function ThemeToggle({ initialTheme }: { initialTheme: Theme }) {
   const [theme, setTheme] = useState<Theme>(initialTheme)
@@ -258,7 +258,7 @@ function getInitials(name: string): string {
 }
 
 const MENU_ITEM =
-  'flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2.5 text-left text-[13.5px] font-medium transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:bg-hmm-subtle'
+  'flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2.5 text-left text-[13.5px] font-medium transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:bg-hmm-subtle focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-hmm-focus'
 
 function ProfileMenu({ fullName, roleLabel, profileHref, homeHref }: { fullName: string; roleLabel: string; profileHref: string; homeHref: string }) {
   const [open, setOpen] = useState(false)
@@ -292,7 +292,7 @@ function ProfileMenu({ fullName, roleLabel, profileHref, homeHref }: { fullName:
         onClick={() => setOpen(v => !v)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="flex items-center gap-2.5 rounded-xl px-1.5 py-1 text-left transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus"
+        className="flex items-center gap-2.5 rounded-xl px-1.5 py-1 text-left transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus"
       >
         <span className="hidden leading-[1.25] sm:block">
           <span className="block text-[13px] font-semibold text-hmm-ink">{fullName}</span>
@@ -351,7 +351,7 @@ function ProfileMenu({ fullName, roleLabel, profileHref, homeHref }: { fullName:
                 type="button"
                 disabled={isPending}
                 onClick={() => setConfirmLogout(false)}
-                className="h-[42px] flex-1 rounded-xl border border-hmm-line-strong text-[13.5px] font-semibold text-hmm-ink transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus disabled:opacity-60"
+                className="h-[42px] flex-1 rounded-xl border border-hmm-line-strong text-[13.5px] font-semibold text-hmm-ink transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus disabled:opacity-60"
               >
                 Cancel
               </button>
@@ -359,7 +359,7 @@ function ProfileMenu({ fullName, roleLabel, profileHref, homeHref }: { fullName:
                 type="button"
                 disabled={isPending}
                 onClick={() => startTransition(() => logoutAction())}
-                className="h-[42px] flex-1 rounded-xl bg-hmm-err text-[13.5px] font-semibold text-white transition-opacity hover:opacity-90 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus disabled:cursor-progress disabled:opacity-60 [.hmm-dark_&]:text-[#0A1322]"
+                className="h-[42px] flex-1 rounded-xl bg-hmm-err text-[13.5px] font-semibold text-white transition-opacity hover:opacity-90 focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus disabled:cursor-progress disabled:opacity-60 [.hmm-dark_&]:text-[#0A1322]"
               >
                 {isPending ? 'Logging out…' : 'Log out'}
               </button>

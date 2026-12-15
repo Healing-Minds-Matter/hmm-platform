@@ -37,7 +37,7 @@ const STATUS_TEXT: Record<PersonCertStatus, string> = {
   inactive: 'text-hmm-muted',
 }
 
-const openLink = 'mt-1 inline-flex items-center gap-1 rounded text-[12px] font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus'
+const openLink = 'mt-1 inline-flex items-center gap-1 rounded text-[12px] font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus'
 
 function LinkedRecord({ icon, label, warn, children }: { icon: ReactNode; label: string; warn?: boolean; children: ReactNode }) {
   return (
@@ -91,7 +91,7 @@ export default async function GatekeeperDetailPage({ params, searchParams }: { p
       <section className="hmm-rise flex flex-wrap items-end gap-4">
         <div className="min-w-0 flex-[1_1_320px]">
           <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[12.5px] text-hmm-muted">
-            <Link href="/super-admin/gatekeepers" className="inline-flex flex-none items-center gap-1 rounded font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">
+            <Link href="/super-admin/gatekeepers" className="inline-flex flex-none items-center gap-1 rounded font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus">
               <Icon className="h-3.5 w-3.5">{I.back}</Icon>Gatekeepers
             </Link>
             <span aria-hidden="true">/</span>

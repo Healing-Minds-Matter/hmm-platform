@@ -57,7 +57,7 @@ export function NotificationBell({ notifications, unread }: { notifications: Bel
         aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="relative grid h-[38px] w-[38px] place-items-center rounded-[10px] text-hmm-ink-2 transition-colors hover:bg-hmm-subtle hover:text-hmm-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus"
+        className="relative grid h-[38px] w-[38px] place-items-center rounded-[10px] text-hmm-ink-2 transition-colors hover:bg-hmm-subtle hover:text-hmm-ink focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus"
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="h-[19px] w-[19px]">
           <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
@@ -99,7 +99,7 @@ export function NotificationBell({ notifications, unread }: { notifications: Bel
                 return (
                   <li key={n.id}>
                     {n.href ? (
-                      <Link href={n.href} onClick={() => setOpen(false)} className="block rounded-xl hover:bg-hmm-subtle focus:outline-none focus-visible:bg-hmm-subtle">{body}</Link>
+                      <Link href={n.href} onClick={() => setOpen(false)} className="block rounded-xl hover:bg-hmm-subtle focus:outline-none focus-visible:bg-hmm-subtle focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-hmm-focus">{body}</Link>
                     ) : body}
                   </li>
                 )

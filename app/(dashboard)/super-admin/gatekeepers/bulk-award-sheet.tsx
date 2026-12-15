@@ -19,7 +19,7 @@ const SEARCH = <><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></>
 const SHIELD = <><path d="M12 3 5 6v5c0 4.5 3 8.5 7 10 4-1.5 7-5.5 7-10V6l-7-3Z" /><path d="m9 12 2 2 4-4" /></>
 const CHEVRON = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")`
 const SELECT = `${CONTROL} h-[42px] cursor-pointer appearance-none bg-[length:12px] bg-[right_13px_center] bg-no-repeat pl-3 pr-[34px] [&_option]:text-hmm-ink`
-const LINK = 'text-[12.5px] font-semibold text-hmm-link hover:underline disabled:cursor-not-allowed disabled:opacity-50 disabled:no-underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus'
+const LINK = 'text-[12.5px] font-semibold text-hmm-link hover:underline disabled:cursor-not-allowed disabled:opacity-50 disabled:no-underline focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus'
 const FORM_ID = 'bulk-award-form'
 
 const initials = (name: string) => name.trim().split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase()

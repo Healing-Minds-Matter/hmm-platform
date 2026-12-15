@@ -58,7 +58,7 @@ function BulkGatekeeperSteps({ clubs, onClose, onRestart }: { clubs: Club[]; onC
               <code className={code}>phone</code> number. Add certifications afterwards, from each person&apos;s Certifications section.
             </p>
             <details className="text-[12.5px] text-hmm-ink-2">
-              <summary className="cursor-pointer rounded font-semibold text-hmm-link focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">Active club codes and IDs</summary>
+              <summary className="cursor-pointer rounded font-semibold text-hmm-link focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus">Active club codes and IDs</summary>
               <ul className="m-0 mt-2 flex max-h-44 list-none flex-col gap-1 overflow-y-auto rounded-xl border border-hmm-line bg-hmm-subtle p-2.5">
                 {clubs.map(c => (
                   <li key={c.id} className="flex min-w-0 flex-col">
@@ -89,7 +89,7 @@ function BulkGatekeeperSteps({ clubs, onClose, onRestart }: { clubs: Club[]; onC
                     type="button"
                     onClick={onRestart}
                     aria-label="Remove file"
-                    className="grid h-8 w-8 flex-none place-items-center rounded-lg text-hmm-ink-2 transition-colors hover:bg-hmm-glass-strong focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus"
+                    className="grid h-8 w-8 flex-none place-items-center rounded-lg text-hmm-ink-2 transition-colors hover:bg-hmm-glass-strong focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus"
                   >
                     <Icon className="h-4 w-4">{SI.x}</Icon>
                   </button>

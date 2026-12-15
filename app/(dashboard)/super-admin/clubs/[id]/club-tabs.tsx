@@ -84,7 +84,7 @@ function TabsInner({ basePath, params, rosterCount, eventCount, typeOptions, chi
               tabIndex={selected ? 0 : -1}
               onClick={() => goTab(t.id)}
               onKeyDown={e => onKey(e, i)}
-              className={`-mb-px inline-flex items-center gap-2 border-b-2 px-3 py-3 text-[13.5px] transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus ${
+              className={`-mb-px inline-flex items-center gap-2 border-b-2 px-3 py-3 text-[13.5px] transition-colors focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus ${
                 selected ? 'border-hmm-amber font-semibold text-hmm-ink' : 'border-transparent font-medium text-hmm-ink-2 hover:text-hmm-ink'
               }`}
             >

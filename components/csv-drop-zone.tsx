@@ -56,7 +56,7 @@ export function CsvDropZone({ fileName, onFile, look = 'classic' }: {
         }}
         onClick={() => inputRef.current?.click()}
         className={look === 'sheet'
-          ? `flex cursor-pointer items-center gap-3.5 rounded-[14px] border-[1.5px] border-dashed p-4 text-left transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus hover:border-hmm-amber hover:bg-hmm-amber-tint ${
+          ? `flex cursor-pointer items-center gap-3.5 rounded-[14px] border-[1.5px] border-dashed p-4 text-left transition-colors focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus hover:border-hmm-amber hover:bg-hmm-amber-tint ${
             isDragging ? 'border-hmm-amber bg-hmm-amber-tint' : 'border-hmm-line-strong'
           }`
           : `flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl p-6 text-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4BB8] ${
