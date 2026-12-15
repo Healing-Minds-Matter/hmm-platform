@@ -44,6 +44,7 @@ export function SaHelp({ manual, supportEmail }: { manual: HelpManual; supportEm
   // Answers the user opened or closed, by "section/article". The rest follow the default.
   const [toggled, setToggled] = useState<Record<string, boolean>>({})
   const searchRef = useRef<HTMLInputElement>(null)
+  const layoutRef = useRef<HTMLDivElement>(null)
   const searchId = useId()
 
   const searching = query.trim() !== ''
@@ -56,6 +57,12 @@ export function SaHelp({ manual, supportEmail }: { manual: HelpManual; supportEm
     window.addEventListener('hashchange', read)
     return () => window.removeEventListener('hashchange', read)
   }, [manual])
+
+  // A search from further down the page starts at the first match (70: under the top bar).
+  useEffect(() => {
+    const layout = layoutRef.current
+    if (query && layout && layout.getBoundingClientRect().top < 70) layout.scrollIntoView({ block: 'start' })
+  }, [query])
 
   function search(value: string) {
     setQuery(value)
@@ -77,8 +84,8 @@ export function SaHelp({ manual, supportEmail }: { manual: HelpManual; supportEm
         intro="The Super Admin user manual. Search it, or open the section for the page you’re on."
       />
 
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[270px_minmax(0,1fr)]">
-        <aside aria-label="Search and topics" className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-3">
+      <div ref={layoutRef} className="grid scroll-mt-3 grid-cols-1 items-start gap-4 lg:grid-cols-[270px_minmax(0,1fr)]">
+        <aside aria-label="Search and topics" className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-3 lg:max-h-[calc(100dvh-96px)] lg:overflow-y-auto lg:overscroll-contain">
           <div className={`${CARD} p-[18px] max-sm:p-4`}>
             <label htmlFor={searchId} className="mb-2 block text-[13px] font-semibold text-hmm-ink">Search help</label>
             <div className="flex h-10 items-center gap-2 rounded-[10px] border border-hmm-line-strong bg-hmm-glass-strong px-3 text-hmm-ink-2 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-hmm-focus">
@@ -95,7 +102,7 @@ export function SaHelp({ manual, supportEmail }: { manual: HelpManual; supportEm
             </div>
             <p role="status" className="mt-1.5 min-h-[18px] text-[12px] text-hmm-ink-2">{searching ? answerCount(sections) : ''}</p>
 
-            <h2 id="help-topics" className={`${EYEBROW} mb-1.5 mt-2 text-hmm-ink-2!`}>Topics</h2>
+            <h2 id="help-topics" className={`${EYEBROW} mb-1.5 mt-3 text-hmm-ink-2!`}>Topics</h2>
             <nav aria-labelledby="help-topics">
               <ul className="m-0 grid list-none gap-0.5 p-0 max-lg:grid-cols-2">
                 {manual.sections.map(s => {

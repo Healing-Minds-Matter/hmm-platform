@@ -34,6 +34,14 @@ describe('answerCount', () => {
   })
 })
 
+describe('searching the manual', () => {
+  it('"password" finds only answers that mention it', () => {
+    const found = searchManual(SUPER_ADMIN_MANUAL, 'password').flatMap(s => s.articles)
+    expect(found.length).toBeGreaterThan(3)
+    expect(found.filter(a => !/password/i.test(JSON.stringify(a))).map(a => a.id)).toEqual([])
+  })
+})
+
 describe('section links', () => {
   it('every "Open …" link goes to a page that exists', () => {
     for (const s of sections) {

@@ -545,7 +545,7 @@ export const SUPER_ADMIN_MANUAL: HelpManual = {
     {
       id: 'profile',
       title: 'My profile',
-      summary: 'Your details, sign-in email and password.',
+      summary: 'Your own details and how you sign in.',
       paths: ['/super-admin/profile'],
       articles: [
         {
@@ -555,7 +555,7 @@ export const SUPER_ADMIN_MANUAL: HelpManual = {
             'Select your name in the top-right corner, then My profile.',
             'Edit your name, job title, phone, office location or preferred language, then choose Save changes.',
           ],
-          notes: ['Your role shows what your account can do right now.'],
+          notes: ['To change your sign-in email or password, see the next two answers.', 'Your role shows what your account can do right now.'],
         },
         {
           id: 'change-password',
