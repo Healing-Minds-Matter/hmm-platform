@@ -97,7 +97,7 @@ export function CertTabBar({ current, typeCount, reviews }: {
     { key: 'audit', label: 'Audit history', href: `${BASE}/audit`, count: null },
   ]
   return (
-    <nav aria-label="Certifications" className="flex gap-1 overflow-x-auto border-b border-hmm-line px-5 pt-1.5 max-sm:px-3">
+    <nav aria-label="Certifications" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-hmm-line px-5 pt-1.5 max-sm:px-3">
       {tabs.map(t => {
         const selected = t.key === current
         return (
