@@ -4,6 +4,7 @@ import { useActionState, useEffect, useState } from 'react'
 import { FormErrorsProvider, useFormErrors } from '@/hooks/use-form-errors'
 import { FieldError } from '@/components/field-error'
 import { formLevelError } from '@/lib/form-errors'
+import { todayDateString } from '@/lib/org-date'
 import { TypeDescriptionField } from './type-description-field'
 import { useSubmitWithoutReset } from '@/hooks/use-submit-without-reset'
 import { useRouter } from 'next/navigation'
@@ -17,10 +18,6 @@ const TYPE_OPTIONS = [
   { value: 'workshop', label: 'Workshop', caption: 'Clinical & coping labs', dot: EVENT_TYPE_STYLES.workshop.dot },
   { value: 'other', label: 'Other', caption: 'Anything else', dot: EVENT_TYPE_STYLES.other.dot },
 ]
-
-function todayInputValue() {
-  return new Date().toISOString().slice(0, 10)
-}
 
 // Super Admin passes every active club (all clubs, or pick any); a
 // Champion passes ownClub (fixed, read-only).
@@ -132,7 +129,7 @@ export function CreateEventForm({
                   name="event_date"
                   type="date"
                   required
-                  defaultValue={todayInputValue()}
+                  defaultValue={todayDateString()}
                   className="h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-sm text-[#0F172A] focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[#1E4BB8]"
                 />
                 <FieldError name="event_date" />
