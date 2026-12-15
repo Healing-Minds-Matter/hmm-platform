@@ -2,14 +2,13 @@
 
 import { useActionState, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
+import Image from 'next/image'
 import Link from 'next/link'
 import { loginAction } from '@/actions/auth'
 import { FORGOT_PASSWORD_PATH } from '@/lib/portals'
-
-const PORTAL_SUBTITLE = {
-  super_admin: 'For Super Admin',
-  champion: 'For Champion',
-} as const
+import { HI, Icon } from '@/components/hmm/ui'
+import { GREETINGS, portalChip } from '@/components/auth/auth-copy'
+import { AI, ButtonLabel, EyeButton, FieldBox, INPUT, LABEL, LINK, Notice, PRIMARY } from '@/components/auth/auth-ui'
 
 export function LoginForm({ portal }: { portal: 'super_admin' | 'champion' }) {
   const [state, formAction, isPending] = useActionState(loginAction, null)
@@ -26,167 +25,96 @@ export function LoginForm({ portal }: { portal: 'super_admin' | 'champion' }) {
   const hasBanner = resetSuccess || sessionExpired || forcedLogoutMessage || state?.error
 
   return (
-    <div className="w-full font-[family-name:var(--font-inter)]">
-      <div className="flex flex-col gap-[7px]">
-        {/* app/globals.css has a plain (unlayered) `h1 { font-family:
-            var(--font-jakarta); font-weight:700; letter-spacing:-0.035em }`
-            rule for generic page headings elsewhere in the app. Unlayered
-            CSS always beats every Tailwind utility class regardless of
-            source order or specificity, so this <h1> was silently stuck on
-            Jakarta/700/-0.035em no matter what classes were applied here —
-            confirmed live via getComputedStyle (fontFamily read back as
-            Jakarta, fontWeight 700, letterSpacing -1.19px = -0.035em*34px).
-            The `!` modifier forces these three properties to actually win,
-            scoped to just this heading — not touching the shared global
-            rule, which many other real headings across the app depend on
-            (several already have their own tracking values that are
-            currently silently overridden the same way, but fixing that
-            globally is a much bigger, unreviewed change than what was
-            asked for here). */}
-        <h1 className="font-[family-name:var(--font-inter)]! text-[28px] font-black! leading-none tracking-[0.28px]! text-[#012C51] sm:text-[34px] sm:tracking-[0.34px]!">
-          Login
-        </h1>
-        <p className="text-[15px] leading-[1.56] tracking-[0.15px] text-[#67707F] sm:text-[18px] sm:tracking-[0.18px]">
-          {PORTAL_SUBTITLE[portal]}
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col items-center gap-1 text-center">
+        <Image
+          src="/logo-mark.png"
+          alt="Healing Minds Matter"
+          width={56}
+          height={56}
+          priority
+          className="h-14 w-14 rounded-2xl shadow-[0_14px_30px_-12px_rgba(244,172,30,.7)]"
+        />
+        {/* Screen readers hear what the page is for; the greeting is decoration. */}
+        <h1 className="sr-only">Login</h1>
+        <p className="mt-2 text-[28px] font-bold leading-[1.1] tracking-[-0.01em]">Welcome</p>
+        <p className="text-[14.5px] font-semibold leading-[1.3] text-hmm-ink-2">
+          {GREETINGS.map((g, i) => (
+            <span key={g.lang}>{i > 0 && ' · '}<span lang={g.lang}>{g.text}</span></span>
+          ))}
+        </p>
+        <p className="mt-1.5 rounded-full bg-hmm-subtle px-3 py-1 text-[12px] font-semibold uppercase tracking-[0.08em] text-hmm-ink-2">
+          {portalChip(portal)}
         </p>
       </div>
 
       {hasBanner && (
-        <div className="mt-4 flex flex-col gap-3 sm:mt-6">
-          {resetSuccess && (
-            <div className="rounded-lg bg-[#E6FFE7] px-4 py-3 text-sm text-[#16A34A]">
-              Password reset successfully. Please sign in with your new password.
-            </div>
-          )}
-          {sessionExpired && (
-            <div className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-[#D97706]">
-              Your session expired due to inactivity. Please sign in again.
-            </div>
-          )}
-          {forcedLogoutMessage && (
-            <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-[#DC2626]">
-              {forcedLogoutMessage}
-            </div>
-          )}
-          {state?.error && (
-            <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-[#DC2626]" role="alert">
-              {state.error}
-            </div>
-          )}
+        <div className="flex flex-col gap-2.5">
+          {resetSuccess && <Notice tone="ok">Password reset successfully. Please sign in with your new password.</Notice>}
+          {sessionExpired && <Notice tone="warn">Your session expired due to inactivity. Please sign in again.</Notice>}
+          {forcedLogoutMessage && <Notice tone="err">{forcedLogoutMessage}</Notice>}
+          {state?.error && <Notice tone="err" alert>{state.error}</Notice>}
         </div>
       )}
 
-      <form action={formAction} className="mt-8 flex flex-col gap-[60px] sm:mt-10">
+      <form action={formAction} className="flex flex-col gap-3">
         <input type="hidden" name="portal" value={portal} />
-        <div className="flex flex-col gap-[9px]">
-          <div className="flex flex-col gap-[24px]">
-            <div className="flex flex-col gap-2">
-              <label htmlFor="email" className="text-[16px] tracking-[0.16px] text-[#0C1421]">
-                Email
-              </label>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="username"
-                required
-                placeholder="you@healingmindsmatter.org"
-                className="h-12 w-full rounded-lg border border-[#D4D7E3] bg-[#FCFDFF] px-4 text-[16px] tracking-[0.16px] text-[#0C1421] outline-none transition placeholder:text-[#8897AD] focus:border-[#F4AC1E] focus:ring-2 focus:ring-[#F4AC1E]/20"
-              />
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <label htmlFor="password" className="text-[16px] tracking-[0.16px] text-[#0C1421]">
-                Password
-              </label>
-              <div className="relative">
-                {/* Figma's own spec for this field is text-14px, but an
-                    input's REAL font-size (not just its placeholder) has to
-                    stay >=16px or iOS Safari auto-zooms the whole page on
-                    focus (a WebKit accessibility behavior for tiny inputs,
-                    not a bug in this app) — that's what made the field look
-                    like it "changed size on click". Kept the base text at
-                    16px (matching Email) and overrode just the ::placeholder
-                    pseudo-element to 14px, so the placeholder still matches
-                    Figma exactly and real typed characters (which render as
-                    dots anyway) don't need to. */}
-                <input
-                  id="password"
-                  name="password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  required
-                  placeholder="Enter your password"
-                  className="h-12 w-full rounded-lg border border-[#D4D7E3] bg-[#FCFDFF] px-4 pr-11 text-[16px] tracking-[0.16px] text-[#0C1421] outline-none transition placeholder:text-[14px] placeholder:tracking-[0.14px] placeholder:text-[#8897AD] focus:border-[#F4AC1E] focus:ring-2 focus:ring-[#F4AC1E]/20"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(v => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8897AD] hover:text-[#67707F]"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                >
-                  {/* Figma's node 144:56 is literally named "basil:eye-closed-outline"
-                      — a real icon from the Basil Iconify set, 24x24, shown paired
-                      with the masked/dotted password field. The open-eye counterpart
-                      (basil:eye-outline) isn't a separate node in this static mockup
-                      — Figma can only show one interactive state — but it's the same
-                      icon set's real, verified companion icon (fetched from the same
-                      public Iconify registry Figma's own layer name references), not
-                      hand-drawn. Previously this used a differently-shaped, non-square
-                      icon pair forced into a 16px square box (h-4 w-4) with
-                      preserveAspectRatio="none", which stretched it into a distorted
-                      blob — Figma's icon is a clean 24x24 square, so sizing it at its
-                      real dimensions (h-6 w-6) needs no distorting stretch. */}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={showPassword ? '/icons/basil-eye-outline.svg' : '/icons/basil-eye-closed-outline.svg'}
-                    alt=""
-                    className="h-6 w-6"
-                  />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between">
-            <label className="inline-flex cursor-pointer items-center gap-[7px]">
-              <span className="relative inline-block size-[18px] shrink-0">
-                <input
-                  type="checkbox"
-                  name="keep_signed_in"
-                  className="peer absolute inset-0 size-full cursor-pointer opacity-0"
-                />
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="/icons/checkbox-unchecked.svg"
-                  alt=""
-                  className="absolute inset-0 size-full peer-checked:opacity-0"
-                />
-                <span className="absolute inset-0 hidden items-center justify-center rounded-[3px] bg-[#F4AC1E] text-on-amber peer-checked:flex">
-                  <svg viewBox="0 0 12 10" className="h-[7px] w-[9px]" fill="none" aria-hidden="true">
-                    <path d="M1 5L4.5 8.5L11 1" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </span>
-              </span>
-              <span className="text-[14px] tracking-[0.14px] text-[#67707F]">Keep me signed in</span>
-            </label>
-            <Link
-              href={FORGOT_PASSWORD_PATH[portal]}
-              className="text-[14px] font-bold tracking-[0.14px] text-[#265BA2] hover:underline"
-            >
-              Forgot Password?
-            </Link>
-          </div>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="email" className={LABEL}>Email</label>
+          <FieldBox icon={AI.mail}>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              autoComplete="username"
+              required
+              placeholder="you@healingmindsmatter.org"
+              className={INPUT}
+            />
+          </FieldBox>
         </div>
 
-        <button
-          type="submit"
-          disabled={isPending}
-          className="w-full rounded-lg bg-[#F4AC1E] py-4 text-[18px] font-semibold tracking-[0.18px] text-on-amber transition hover:bg-[#e0991a] disabled:opacity-60"
-        >
-          {isPending ? 'Signing in…' : 'Sign in'}
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="password" className={LABEL}>Password</label>
+          <FieldBox icon={AI.lock}>
+            <input
+              id="password"
+              name="password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              required
+              placeholder="Enter your password"
+              className={`${INPUT} pr-12!`}
+            />
+            <EyeButton shown={showPassword} onToggle={() => setShowPassword(v => !v)} />
+          </FieldBox>
+        </div>
+
+        <div className="mt-0.5 flex flex-wrap items-center justify-between gap-3">
+          <label className="inline-flex cursor-pointer items-center gap-2.5 text-[13.5px] text-hmm-ink-2">
+            <span className="relative grid h-5 w-5 flex-none place-items-center">
+              <input
+                type="checkbox"
+                name="keep_signed_in"
+                className="peer absolute inset-0 m-0 h-full w-full cursor-pointer appearance-none rounded-md border-[1.5px] border-hmm-muted outline-none checked:border-hmm-amber checked:bg-hmm-amber focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-hmm-focus"
+              />
+              <Icon className="pointer-events-none relative h-3.5 w-3.5 text-hmm-on-amber opacity-0 peer-checked:opacity-100">{HI.check}</Icon>
+            </span>
+            Keep me signed in
+          </label>
+          <Link href={FORGOT_PASSWORD_PATH[portal]} className={LINK}>Forgot password?</Link>
+        </div>
+
+        <button type="submit" disabled={isPending} className={`mt-2 ${PRIMARY}`}>
+          <ButtonLabel busy={isPending}>{isPending ? 'Signing in…' : 'Sign in'}</ButtonLabel>
         </button>
       </form>
+
+      <div aria-hidden="true" className="flex items-center gap-3 text-[11px] font-semibold tracking-[0.1em] text-hmm-ink-2 before:h-px before:flex-1 before:bg-hmm-line-strong after:h-px after:flex-1 after:bg-hmm-line-strong">OR</div>
+      <p className="flex items-center gap-3.5 rounded-[14px] bg-hmm-subtle px-4 py-3 text-[13.5px] text-hmm-ink-2">
+        <Icon className="h-5 w-5 flex-none text-hmm-teal">{AI.phone}</Icon>
+        <span><b className="font-semibold text-hmm-ink">Gatekeeper?</b> Sign in with the Healing Minds Matter mobile app.</span>
+      </p>
     </div>
   )
 }
