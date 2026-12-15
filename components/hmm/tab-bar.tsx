@@ -49,7 +49,7 @@ export function TabBar({ label, idBase, tabs, value, onChange }: {
 
   return (
     // Scrolls sideways on phones rather than wrapping, so the underline stays on one line.
-    <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto border-b border-hmm-line px-[18px] pt-2 max-sm:px-3">
+    <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-hmm-line px-[18px] pt-2 max-sm:px-3">
       {tabs.map((t, i) => {
         const selected = t.id === value
         return (
