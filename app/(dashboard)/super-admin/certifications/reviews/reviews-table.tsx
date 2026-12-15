@@ -71,7 +71,7 @@ export function ReviewsTable({ filter, rows, tally, perms, today }: {
                 key={f.key}
                 href={f.key === 'waiting' ? BASE : `${BASE}?show=${f.key}`}
                 aria-current={on ? 'page' : undefined}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus ${
+                className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] transition-colors focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus ${
                   on ? 'bg-hmm-surface font-semibold text-hmm-ink shadow-[0_1px_2px_rgba(2,12,27,.12)]' : 'font-medium text-hmm-ink-2 hover:text-hmm-ink'
                 }`}
               >
@@ -122,7 +122,7 @@ export function ReviewsTable({ filter, rows, tally, perms, today }: {
                       </span>
                       <span className="flex min-w-0 flex-col">
                         {r.person
-                          ? <Link href={r.person.href} className="truncate rounded font-semibold text-hmm-ink hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">{r.person.name}</Link>
+                          ? <Link href={r.person.href} className="truncate rounded font-semibold text-hmm-ink hover:underline focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus">{r.person.name}</Link>
                           : <b className="font-semibold">Unknown person</b>}
                         {r.person && <small className="truncate text-[12px] text-hmm-muted">{r.person.role}{r.person.club ? ` · ${r.person.club}` : ''}</small>}
                       </span>
@@ -192,7 +192,7 @@ function ReviewCell({ row: r, perms, onVerify, onDismiss }: {
           <Badge tone="ok" theme="hmm">Verified</Badge>
           {/* A verified one can still be dismissed later (same rule as before). */}
           {perms.reviewRemove && (
-            <button type="button" onClick={onDismiss} className="rounded text-[12px] font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">Dismiss</button>
+            <button type="button" onClick={onDismiss} className="rounded text-[12px] font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus">Dismiss</button>
           )}
         </span>
         <small className="text-[12px] text-hmm-muted">Verified by {r.reviewer ?? 'a reviewer'}</small>
@@ -222,7 +222,7 @@ function AttachmentLink({ id, path }: { id: string; path: string }) {
         setState(url ? 'idle' : 'failed')
         if (url) window.open(url, '_blank', 'noopener')
       }}
-      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded text-[12.5px] font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus"
+      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded text-[12.5px] font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus"
     >
       <Icon className="h-3.5 w-3.5 flex-none">{CLIP}</Icon>
       {{ idle: `Open ${ext}`.trim(), busy: 'Opening…', failed: 'Couldn’t open, retry' }[state]}

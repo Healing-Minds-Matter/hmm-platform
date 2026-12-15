@@ -103,7 +103,7 @@ export default async function CertificationTypePage({ params, searchParams }: {
       <section className="hmm-rise flex flex-wrap items-end gap-4">
         <div className="min-w-0 flex-[1_1_320px]">
           <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[12.5px] text-hmm-muted">
-            <Link href="/super-admin/certifications" className="inline-flex flex-none items-center gap-1 rounded font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">
+            <Link href="/super-admin/certifications" className="inline-flex flex-none items-center gap-1 rounded font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus">
               <Icon className="h-3.5 w-3.5">{I.back}</Icon>Certifications
             </Link>
             <span aria-hidden="true">/</span>

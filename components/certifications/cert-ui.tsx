@@ -185,7 +185,7 @@ export function FormCard({ title, subtitle, onClose, children, theme = 'classic'
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="grid h-[38px] w-[38px] flex-shrink-0 place-items-center rounded-[10px] text-hmm-ink-2 transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus"
+            className="grid h-[38px] w-[38px] flex-shrink-0 place-items-center rounded-[10px] text-hmm-ink-2 transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="h-[19px] w-[19px]"><path d="M6 6l12 12M18 6 6 18" /></svg>
           </button>
@@ -263,7 +263,7 @@ const CLASSIC_KIT: FormKit = {
   line: 'border-[#E2E8F0]',
 }
 
-const HMM_BTN = 'flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] px-4 text-[13px] font-semibold transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus disabled:cursor-not-allowed disabled:opacity-60'
+const HMM_BTN = 'flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] px-4 text-[13px] font-semibold transition-colors focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus disabled:cursor-not-allowed disabled:opacity-60'
 
 const HMM_KIT: FormKit = {
   theme: 'hmm',

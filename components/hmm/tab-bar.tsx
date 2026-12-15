@@ -64,7 +64,7 @@ export function TabBar({ label, idBase, tabs, value, onChange }: {
             tabIndex={selected ? 0 : -1}
             onClick={() => !selected && onChange(t.id)}
             onKeyDown={e => onKey(e, i)}
-            className={`-mb-px inline-flex flex-none items-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-[13.5px] transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus ${
+            className={`-mb-px inline-flex flex-none items-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-[13.5px] transition-colors focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-hmm-focus ${
               selected ? 'border-hmm-amber font-semibold text-hmm-ink' : 'border-transparent font-medium text-hmm-ink-2 hover:text-hmm-ink'
             }`}
           >

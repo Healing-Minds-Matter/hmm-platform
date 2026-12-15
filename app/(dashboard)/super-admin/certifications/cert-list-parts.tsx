@@ -25,7 +25,7 @@ export function CertificationsHeader() {
       <div className="ml-auto flex flex-wrap gap-2.5 max-sm:ml-0 max-sm:w-full max-sm:[&>*]:flex-1">
         <Link
           href={`${BASE}/new`}
-          className="inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] bg-hmm-amber px-4 text-[13.5px] font-semibold text-hmm-on-amber shadow-[0_6px_18px_-8px_rgba(244,172,30,.8)] transition-colors hover:bg-hmm-amber-hover focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus"
+          className="inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] bg-hmm-amber px-4 text-[13.5px] font-semibold text-hmm-on-amber shadow-[0_6px_18px_-8px_rgba(244,172,30,.8)] transition-colors hover:bg-hmm-amber-hover focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus"
         >
           <Icon className="h-[17px] w-[17px]">{PLUS}</Icon>
           New certification type
@@ -76,7 +76,7 @@ export function CertKpis({ types, holding, waiting }: {
         <KpiCard icon={INBOX} label="Waiting for review" delay={120} value={waiting} hot={waiting > 0}>
           Self-reported, from other organisations
           {waiting > 0 && (
-            <> <Link href={`${BASE}/reviews`} className="whitespace-nowrap rounded font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">Review now →</Link></>
+            <> <Link href={`${BASE}/reviews`} className="whitespace-nowrap rounded font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus">Review now →</Link></>
           )}
         </KpiCard>
       )}
@@ -105,7 +105,7 @@ export function CertTabBar({ current, typeCount, reviews }: {
             key={t.key}
             href={t.href}
             aria-current={selected ? 'page' : undefined}
-            className={`-mb-px inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-[13.5px] transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus ${
+            className={`-mb-px inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-[13.5px] transition-colors focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-hmm-focus ${
               selected ? 'border-hmm-amber font-semibold text-hmm-ink' : 'border-transparent font-medium text-hmm-ink-2 hover:text-hmm-ink'
             }`}
           >

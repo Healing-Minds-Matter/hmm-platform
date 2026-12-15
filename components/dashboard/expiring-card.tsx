@@ -29,7 +29,7 @@ export async function ExpiringCard() {
     new Map((clubs ?? []).map(c => [c.id, c.name])),
     todayDateString(),
   )
-  const linkClass = 'rounded font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus'
+  const linkClass = 'rounded font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus'
 
   return (
     <article className="hmm-card hmm-rise flex h-full min-w-0 flex-col px-[22px] py-5 max-sm:p-[18px]" style={{ '--d': '480ms' } as React.CSSProperties}>
@@ -53,7 +53,7 @@ export async function ExpiringCard() {
             <li key={`${i.holderId}-${i.typeName}-${i.expiresOn}`} className="border-hmm-line [&+&]:border-t">
               <Link
                 href={`/super-admin/${i.role === 'champion' ? 'champions' : 'gatekeepers'}/${i.holderId}`}
-                className="group -mx-2 flex items-center gap-3 rounded-[10px] px-2 py-[11px] transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus"
+                className="group -mx-2 flex items-center gap-3 rounded-[10px] px-2 py-[11px] transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus"
               >
                 <span aria-hidden="true" className="grid h-9 w-9 flex-none place-items-center rounded-full border border-hmm-glass-line bg-hmm-navy-soft text-[12.5px] font-semibold text-hmm-navy transition-transform group-hover:scale-105">
                   {initials(i.name)}

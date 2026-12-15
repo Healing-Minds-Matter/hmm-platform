@@ -22,7 +22,7 @@ const PINNED_THEME = [
 
 const th = 'whitespace-nowrap border-b border-hmm-line px-[18px] py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-hmm-muted'
 const td = 'border-b border-hmm-line px-[18px] py-3 align-middle'
-const iconBtn = 'grid h-8 w-8 place-items-center rounded-lg text-hmm-muted transition-colors hover:bg-hmm-subtle hover:text-hmm-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus'
+const iconBtn = 'grid h-8 w-8 place-items-center rounded-lg text-hmm-muted transition-colors hover:bg-hmm-subtle hover:text-hmm-ink focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus'
 
 export function typeStatus(t: CertificationTypeRow): { label: string; tone: Tone; note: string | null } {
   if (t.status === 'retired') return { label: 'Retired', tone: 'grey', note: t.returns_on ? `Returns ${formatCertDate(t.returns_on)}` : null }
@@ -68,7 +68,7 @@ export function TypesList({ types, holders }: { types: CertificationTypeRow[]; h
                       <Icon>{CERT}</Icon>
                     </span>
                     <span className="flex min-w-0 flex-col">
-                      <Link href={href} title={t.name} className={`truncate rounded font-semibold hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus ${off ? 'text-hmm-muted' : 'text-hmm-ink'}`}>
+                      <Link href={href} title={t.name} className={`truncate rounded font-semibold hover:underline focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus ${off ? 'text-hmm-muted' : 'text-hmm-ink'}`}>
                         {t.name}
                       </Link>
                       {(t.created_from_existing || t.issuing_body) && (

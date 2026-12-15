@@ -49,7 +49,7 @@ export function ClubTableModal<Row extends { club_id: string; club_name: string 
   const ariaSort = (key: string) => (key === sortKey ? (asc ? 'ascending' : 'descending') : 'none')
   const arrow = (key: string) => (key === sortKey ? (asc ? ' ↑' : ' ↓') : '')
   const th = 'px-4 py-2.5 text-[11.5px] font-semibold uppercase tracking-[0.06em] text-hmm-muted'
-  const sortButton = 'cursor-pointer rounded hover:text-hmm-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus'
+  const sortButton = 'cursor-pointer rounded hover:text-hmm-ink focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus'
 
   return createPortal(
     <ModalOverlay onClose={onClose} maxWidth={560}>
@@ -60,7 +60,7 @@ export function ClubTableModal<Row extends { club_id: string; club_name: string 
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="grid h-8 w-8 place-items-center rounded-lg text-hmm-muted hover:bg-hmm-subtle hover:text-hmm-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus"
+            className="grid h-8 w-8 place-items-center rounded-lg text-hmm-muted hover:bg-hmm-subtle hover:text-hmm-ink focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true" className="h-4 w-4"><path d="M6 6l12 12M18 6 6 18" /></svg>
           </button>

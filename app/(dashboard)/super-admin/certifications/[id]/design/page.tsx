@@ -33,7 +33,7 @@ export default async function CertificateDesignPage({ params, searchParams }: {
       <div data-hmm-page className="flex flex-col gap-5 p-6 max-sm:p-4">
         <section className="hmm-rise">
           <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[12.5px] text-hmm-muted">
-            <Link href={`/super-admin/certifications/${id}`} className="inline-flex min-w-0 items-center gap-1 rounded font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">
+            <Link href={`/super-admin/certifications/${id}`} className="inline-flex min-w-0 items-center gap-1 rounded font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus">
               <Icon className="h-3.5 w-3.5 flex-none">{I.back}</Icon><span className="truncate">{type.name}</span>
             </Link>
             <span aria-hidden="true">/</span>

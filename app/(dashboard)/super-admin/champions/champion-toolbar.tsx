@@ -70,7 +70,7 @@ export function ChampionToolbar({ params, clubs, types, championCount }: {
             type="button"
             aria-pressed={params.status === s.value}
             onClick={() => params.status !== s.value && go({ status: s.value })}
-            className={`whitespace-nowrap rounded-[7px] px-2.5 py-[5px] text-[12.5px] transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus ${
+            className={`whitespace-nowrap rounded-[7px] px-2.5 py-[5px] text-[12.5px] transition-colors focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus ${
               params.status === s.value ? 'bg-hmm-glass-strong font-semibold text-hmm-ink shadow-[var(--hmm-shadow)]' : 'font-medium text-hmm-ink-2 hover:text-hmm-ink'
             }`}
           >

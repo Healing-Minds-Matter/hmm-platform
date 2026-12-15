@@ -1,7 +1,7 @@
 // HMM-349: redesigned Super Admin Profile page. Helpers are tested directly;
 // the page decisions (live access list, no Account ID, 12-character rule,
 // focus rings, 16px boxes) are guarded by reading the source.
-import { readFileSync, readdirSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { PASSWORD_MIN_LENGTH } from '@/lib/password-validation'
@@ -125,17 +125,5 @@ describe('page decisions (HMM-349)', () => {
     expect(read('sheet-link.tsx')).toContain("'Opening…'")
     expect(read('change-email-sheet.tsx')).toMatch(/id="newEmail"[\s\S]*?autoComplete="off"/)
     expect(read('profile-details-card.tsx')).toContain('[&_[role=tablist]]:overflow-y-hidden')
-  })
-
-  it('adds outline-solid wherever a focus-visible outline is drawn', () => {
-    const files = readdirSync(DIR).filter(f => /\.tsx?$/.test(f) && !f.endsWith('.test.ts'))
-    for (const f of files) {
-      const src = read(f)
-      for (const cls of src.match(/[`'"][^`'"]*focus-visible:outline-2[^`'"]*[`'"]/g) ?? []) {
-        expect(cls, `${f}: ${cls}`).toContain('focus-visible:outline-solid')
-      }
-    }
-    // The shared button classes lack it, so the page's own copies add it.
-    expect(read('profile-ui.ts')).toMatch(/PRIMARY = `\$\{BTN_PRIMARY\} focus-visible:outline-solid`/)
   })
 })

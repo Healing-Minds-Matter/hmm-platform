@@ -42,7 +42,7 @@ function EventRow({ ev }: { ev: EventsData['events'][number] }) {
     <li className="border-hmm-line [&+&]:border-t">
       <Link
         href={eventHref(ev)}
-        className="group -mx-2 flex items-center gap-3 rounded-[10px] px-2 py-[11px] transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus"
+        className="group -mx-2 flex items-center gap-3 rounded-[10px] px-2 py-[11px] transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus"
       >
         <span className="flex h-[46px] w-[42px] flex-none flex-col items-center justify-center rounded-[10px] bg-hmm-amber-tint leading-[1.05] transition-transform group-hover:scale-105">
           <small className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-hmm-muted">{mon}</small>
@@ -92,7 +92,7 @@ export function EventsWidget({ initialData }: { initialData: EventsData }) {
               aria-pressed={filter === f.id}
               onClick={() => setAndFetch(f.id)}
               disabled={isPending}
-              className={`whitespace-nowrap rounded-[7px] px-2.5 py-[5px] text-[12.5px] transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus disabled:cursor-progress ${
+              className={`whitespace-nowrap rounded-[7px] px-2.5 py-[5px] text-[12.5px] transition-colors focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus disabled:cursor-progress ${
                 filter === f.id ? 'bg-hmm-glass-strong font-semibold text-hmm-ink shadow-hmm' : 'font-medium text-hmm-ink-2 hover:text-hmm-ink'
               }`}
             >
@@ -120,7 +120,7 @@ export function EventsWidget({ initialData }: { initialData: EventsData }) {
 
       <div className="mt-3.5 flex flex-wrap justify-between gap-3 border-t border-hmm-line pt-3 text-[12.5px] text-hmm-muted">
         <span><b className="font-semibold text-hmm-ink">{data.total}</b> event{data.total !== 1 ? 's' : ''} in this period</span>
-        <Link href="/super-admin/events" className="rounded font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">
+        <Link href="/super-admin/events" className="rounded font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus">
           View calendar →
         </Link>
       </div>

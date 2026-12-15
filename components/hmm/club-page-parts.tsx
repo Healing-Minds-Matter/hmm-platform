@@ -50,7 +50,7 @@ const BADGE: Record<RosterBadge['tone'], string> = {
   off: 'text-hmm-muted',
 }
 
-export const btn = 'inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] px-3.5 text-[13px] font-semibold transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus'
+export const btn = 'inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] px-3.5 text-[13px] font-semibold transition-colors focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus'
 export const th = 'whitespace-nowrap border-b border-hmm-line px-[18px] py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-hmm-muted'
 export const td = 'border-b border-hmm-line px-[18px] py-3 align-middle'
 // Phones/tablets: tables scroll sideways inside the card with the first column

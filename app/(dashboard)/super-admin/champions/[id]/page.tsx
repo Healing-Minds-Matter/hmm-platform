@@ -101,7 +101,7 @@ export default async function ChampionDetailPage({
       <section className="hmm-rise flex flex-wrap items-end gap-4">
         <div className="min-w-0 flex-[1_1_320px]">
           <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[12.5px] text-hmm-muted">
-            <Link href="/super-admin/champions" className="inline-flex flex-none items-center gap-1 rounded font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">
+            <Link href="/super-admin/champions" className="inline-flex flex-none items-center gap-1 rounded font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus">
               <Icon className="h-3.5 w-3.5">{I.back}</Icon>Champions
             </Link>
             <span aria-hidden="true">/</span>
@@ -160,7 +160,7 @@ export default async function ChampionDetailPage({
           <PanelSection
             title="Assigned club"
             action={club && (
-              <Link href={`/super-admin/clubs/${club.id}`} className="inline-flex items-center gap-1 rounded text-[12px] font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">
+              <Link href={`/super-admin/clubs/${club.id}`} className="inline-flex items-center gap-1 rounded text-[12px] font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus">
                 Open club<Icon className="h-3.5 w-3.5">{I.arrow}</Icon>
               </Link>
             )}

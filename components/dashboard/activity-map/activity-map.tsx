@@ -162,7 +162,7 @@ export function ActivityMap({ data }: { data: ActivityMapData }) {
             <span><i className={s.ramp} style={vars({ '--rc': METRIC_COLOR[metric] })} />Darker shade = higher value · {label(metric)}</span>
             {data.withoutDistrict > 0 && (
               <span>
-                <Link href="/super-admin/clubs" className="rounded font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">
+                <Link href="/super-admin/clubs" className="rounded font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus">
                   {plural(data.withoutDistrict, 'club')} without a district →
                 </Link>
               </span>
@@ -256,7 +256,7 @@ function AllDistricts({ data, metric, onGroup, onHover }: {
     return (
       <div className={`${s.pane} ${s.swap} flex-1`}>
         <p className={s.none}>No club has a district yet, so the map is empty. Set each club&apos;s district on the Clubs page.</p>
-        <Link href="/super-admin/clubs" className="self-start rounded text-[13px] font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">Go to Clubs →</Link>
+        <Link href="/super-admin/clubs" className="self-start rounded text-[13px] font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus">Go to Clubs →</Link>
       </div>
     )
   }
@@ -398,7 +398,7 @@ function ClubDetails({ club, metric, backLabel, onBack }: { club: MapClub; metri
       <div className={s.foot}>
         <Link
           href={`/super-admin/clubs/${club.id}`}
-          className="inline-flex h-9 items-center rounded-[10px] border border-hmm-line-strong bg-hmm-surface px-3.5 text-[13px] font-semibold text-hmm-ink transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus"
+          className="inline-flex h-9 items-center rounded-[10px] border border-hmm-line-strong bg-hmm-surface px-3.5 text-[13px] font-semibold text-hmm-ink transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus"
         >
           View club →
         </Link>

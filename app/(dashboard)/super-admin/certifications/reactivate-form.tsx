@@ -53,7 +53,7 @@ export function ReactivateForm({ type, stopped, today, inModal = false }: {
               <code className="font-mono">{type.code}</code> · retired on {formatCertDate(type.retire_on)}
             </p>
           </div>
-          <button type="button" onClick={close} aria-label="Close" className="grid h-9 w-9 flex-none place-items-center rounded-[10px] text-hmm-ink-2 transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">
+          <button type="button" onClick={close} aria-label="Close" className="grid h-9 w-9 flex-none place-items-center rounded-[10px] text-hmm-ink-2 transition-colors hover:bg-hmm-subtle focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus">
             <Icon className="h-[18px] w-[18px]">{SI.x}</Icon>
           </button>
         </div>

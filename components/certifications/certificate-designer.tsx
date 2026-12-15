@@ -61,7 +61,7 @@ function Seg<T extends string | boolean>({ label, value, options, onChange }: {
     <div role="group" aria-label={label} className="inline-flex gap-0.5 rounded-[10px] bg-hmm-subtle p-[3px]">
       {options.map(([v, text]) => (
         <button key={String(v)} type="button" aria-pressed={value === v} onClick={() => onChange(v)}
-          className={`whitespace-nowrap rounded-[7px] px-2.5 py-[5px] text-[12.5px] transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus ${
+          className={`whitespace-nowrap rounded-[7px] px-2.5 py-[5px] text-[12.5px] transition-colors focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus ${
             value === v ? 'bg-hmm-glass-strong font-semibold text-hmm-ink shadow-[0_1px_3px_rgba(0,0,0,.12)]' : 'font-medium text-hmm-ink-2 hover:text-hmm-ink'
           }`}>
           {text}
@@ -198,7 +198,7 @@ export function CertificateDesigner({ typeId, typeName, lifetime, start, startLa
       <section className="hmm-rise flex flex-wrap items-end gap-4">
         <div className="min-w-0 flex-[1_1_320px]">
           <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[12.5px] text-hmm-muted">
-            <Link href={typeHref} className="inline-flex min-w-0 items-center gap-1 rounded font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">
+            <Link href={typeHref} className="inline-flex min-w-0 items-center gap-1 rounded font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus">
               <Icon className="h-3.5 w-3.5 flex-none">{I.back}</Icon><span className="truncate">{typeName}</span>
             </Link>
             <span aria-hidden="true">/</span>
@@ -237,7 +237,7 @@ export function CertificateDesigner({ typeId, typeName, lifetime, start, startLa
               <div className="grid grid-cols-3 gap-2">
                 {LAYOUTS.map(l => (
                   <button key={l.id} type="button" aria-pressed={design.layout === l.id} onClick={() => set({ layout: l.id })}
-                    className={`flex flex-col items-center gap-1.5 rounded-[10px] border p-2 text-center text-[12px] font-semibold transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus ${tag(design.layout === l.id)}`}>
+                    className={`flex flex-col items-center gap-1.5 rounded-[10px] border p-2 text-center text-[12px] font-semibold transition-colors focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus ${tag(design.layout === l.id)}`}>
                     <span className="block rounded-[3px] border border-hmm-line bg-hmm-subtle" style={l.id === 'portrait' ? { width: 26, height: 36 } : { width: 46, height: 32 }} />
                     {l.label}
                   </button>
@@ -281,7 +281,7 @@ export function CertificateDesigner({ typeId, typeName, lifetime, start, startLa
             <div className="flex flex-wrap gap-1.5" role="group" aria-labelledby="boxes-label">
               {design.items.map(i => (
                 <button key={i.id} type="button" aria-pressed={i.id === selected} onClick={() => setSelected(i.id)}
-                  className={`inline-flex max-w-full items-center gap-1.5 rounded-lg border px-2 py-1 text-[12px] transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus ${tag(i.id === selected)} ${i.id === selected ? 'font-semibold' : ''}`}>
+                  className={`inline-flex max-w-full items-center gap-1.5 rounded-lg border px-2 py-1 text-[12px] transition-colors focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus ${tag(i.id === selected)} ${i.id === selected ? 'font-semibold' : ''}`}>
                   <Icon className="h-3.5 w-3.5 flex-none">{i.kind === 'image' ? ICON.image : ICON.text}</Icon>
                   <span className="truncate">{boxLabel(i)}</span>
                 </button>
@@ -355,7 +355,7 @@ function ItemEditor({ item, update, onReplace, onDelete }: {
   const head = (title: string, del: string) => (
     <div className="flex items-center justify-between gap-2">
       <b className="text-[13px] font-semibold text-hmm-ink">{title}</b>
-      <button type="button" onClick={onDelete} className="rounded text-[12.5px] font-semibold text-hmm-err hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">{del}</button>
+      <button type="button" onClick={onDelete} className="rounded text-[12.5px] font-semibold text-hmm-err hover:underline focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus">{del}</button>
     </div>
   )
   const box = 'flex flex-col gap-3 rounded-xl border border-hmm-line bg-hmm-subtle p-3.5'
@@ -401,7 +401,7 @@ function ItemEditor({ item, update, onReplace, onDelete }: {
           <span className="mr-0.5 text-[11.5px] text-hmm-muted">Insert:</span>
           {PLACEHOLDERS.map(k => (
             <button key={k} type="button" onClick={() => insert(`{${k}}`)}
-              className="rounded-md border border-hmm-line-strong bg-hmm-surface px-1.5 py-0.5 font-mono text-[10.5px] text-hmm-ink-2 transition-colors hover:border-hmm-amber hover:text-hmm-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">
+              className="rounded-md border border-hmm-line-strong bg-hmm-surface px-1.5 py-0.5 font-mono text-[10.5px] text-hmm-ink-2 transition-colors hover:border-hmm-amber hover:text-hmm-ink focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus">
               {`{${k}}`}
             </button>
           ))}

@@ -10,7 +10,7 @@
 import { useState, useTransition } from 'react'
 import { deactivateClubAction, reactivateClubAction } from '@/actions/clubs'
 
-export const STATUS_BTN = 'inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] px-3.5 text-[13px] font-semibold transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus disabled:opacity-50'
+export const STATUS_BTN = 'inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] px-3.5 text-[13px] font-semibold transition-colors focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus disabled:opacity-50'
 export const SECONDARY_BTN = `${STATUS_BTN} border border-hmm-line-strong bg-hmm-glass-strong text-hmm-ink hover:bg-hmm-subtle`
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`

@@ -82,7 +82,7 @@ export function SegmentedFilter<T extends string>({ label, options, value, onCha
           type="button"
           aria-pressed={o.value === value}
           onClick={() => o.value !== value && onChange(o.value)}
-          className={`flex-1 whitespace-nowrap rounded-[7px] px-2.5 py-[5px] text-[12.5px] transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus ${
+          className={`flex-1 whitespace-nowrap rounded-[7px] px-2.5 py-[5px] text-[12.5px] transition-colors focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus ${
             o.value === value ? 'bg-hmm-glass-strong font-semibold text-hmm-ink shadow-[var(--hmm-shadow)]' : 'font-medium text-hmm-ink-2 hover:text-hmm-ink'
           }`}
         >
@@ -106,13 +106,13 @@ export function FilterChips({ chips, onClearAll }: { chips: FilterChip[]; onClea
           type="button"
           onClick={c.onRemove}
           aria-label={`Remove filter ${c.label}`}
-          className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-hmm-amber-tint px-2.5 py-1 text-[12.5px] font-semibold text-hmm-amber-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus"
+          className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-hmm-amber-tint px-2.5 py-1 text-[12.5px] font-semibold text-hmm-amber-ink focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus"
         >
           <span className="truncate">{c.label}</span><span aria-hidden="true" className="text-[14px] leading-none">×</span>
         </button>
       ))}
       {onClearAll && (
-        <button type="button" onClick={onClearAll} className="rounded text-[12.5px] font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus">
+        <button type="button" onClick={onClearAll} className="rounded text-[12.5px] font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus">
           Clear all
         </button>
       )}

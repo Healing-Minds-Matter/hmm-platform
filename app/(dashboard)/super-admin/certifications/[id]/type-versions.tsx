@@ -27,7 +27,7 @@ const IMAGE = <><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9"
 
 const th = 'whitespace-nowrap border-b border-hmm-line px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-hmm-muted'
 const td = 'border-b border-hmm-line px-4 py-3 align-middle'
-const iconBtn = 'grid h-8 w-8 place-items-center rounded-lg text-hmm-muted transition-colors hover:bg-hmm-subtle hover:text-hmm-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-hmm-focus disabled:opacity-50'
+const iconBtn = 'grid h-8 w-8 place-items-center rounded-lg text-hmm-muted transition-colors hover:bg-hmm-subtle hover:text-hmm-ink focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus disabled:opacity-50'
 const savedOn = (v: VersionRow) => formatCertDate(isoToOrgDateTime(v.created_at).date)
 const editHref = (typeId: string, version: number, current: number | undefined) =>
   version === current ? `/super-admin/certifications/${typeId}/design` : `/super-admin/certifications/${typeId}/design?from=${version}`
