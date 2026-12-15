@@ -360,7 +360,7 @@ export const SUPER_ADMIN_MANUAL: HelpManual = {
           id: 'calendar-views',
           title: 'Calendar views',
           notes: [
-            'Use View to switch between Month, Week, Quarter, Year and Agenda. Today brings you back to the current date.',
+            'Use View to switch between Month, Week, Quarter, Year and List. Today brings you back to the current date.',
             'Search by event or venue, or filter by event type and club.',
           ],
         },
@@ -440,7 +440,7 @@ export const SUPER_ADMIN_MANUAL: HelpManual = {
             'Write a title and the message. The buttons above the message add bold, italics, lists and links.',
             'Choose who sees it: Everyone, Champions, Gatekeepers or Specific clubs.',
             'Choose a priority: Standard, Mandatory or Urgent.',
-            'Choose Publish, or Save as draft to finish later.',
+            'Choose Publish, or Save draft to finish later.',
           ],
         },
         {
