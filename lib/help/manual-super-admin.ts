@@ -91,7 +91,7 @@ export const SUPER_ADMIN_MANUAL: HelpManual = {
           id: 'dashboard-map',
           title: 'Use the map',
           steps: [
-            'Choose what the map shows: certified Gatekeepers, active Gatekeepers, certificates expiring in 90 days, or events in the next 30 days. A darker district has a higher figure.',
+            'Choose what the map shows: Certified gatekeepers, Active gatekeepers, Expiring certifications (within 90 days) or Upcoming events (next 30 days). A darker district has a higher figure.',
             'Select a district to see its clubs, then View club to open one.',
             'Choose All districts to go back.',
           ],
