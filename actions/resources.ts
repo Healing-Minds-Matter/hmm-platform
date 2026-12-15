@@ -177,9 +177,9 @@ export async function createResourceAction(
 
   const fields = readCommonFields(formData)
   // The Create New Resource modal (Figma node 54:17908) has no publication-date
-  // field — default to today, same as the real moment of creation/publication.
+  // field — default to today in Sri Lanka, the day of creation/publication.
   // The older full-page create form still sends an explicit date, which wins.
-  if (!fields.publicationDate) fields.publicationDate = new Date().toISOString().slice(0, 10)
+  if (!fields.publicationDate) fields.publicationDate = todayDateString()
 
   const fail = async (error: string, field?: string): Promise<ResourceActionState> => {
     await discardUpload(fields.uploadedPath)
