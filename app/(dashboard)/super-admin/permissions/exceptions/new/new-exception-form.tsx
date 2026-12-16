@@ -112,7 +112,7 @@ export function NewExceptionForm({ users, permissions, roleDefaults, onClose }: 
                         onChange={() => toggle(p.key)}
                         className="mt-0.5 h-4 w-4 flex-none accent-[var(--hmm-amber)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus"
                       />
-                      <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3">
+                      <span className="flex min-w-0 flex-1 items-baseline justify-between gap-x-3 max-sm:flex-col">
                         <span>{p.label}</span>
                         {hint && <small className="whitespace-nowrap text-[12px] text-hmm-ink-2">{hint}</small>}
                       </span>
