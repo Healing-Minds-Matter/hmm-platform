@@ -8,14 +8,10 @@ import { FieldError } from '@/components/field-error'
 import { formLevelError } from '@/lib/form-errors'
 import { permissionCategoryTitle } from '@/lib/access-list'
 import { SHEET_FORM, SheetBody, SheetFooter, SheetSection } from '@/components/hmm/side-sheet'
-import { CONTROL, HI, Icon, LABEL } from '@/components/hmm/ui'
+import { HI, Icon, LABEL } from '@/components/hmm/ui'
+import { roleDefaultHint, type PersonOption, type RoleDefault } from '@/lib/permission-form-view'
 import { BTN_P, BTN_S } from '../../perm-ui'
-
-interface UserOption {
-  id: string
-  full_name: string
-  role: string
-}
+import { PersonPicker } from '../../person-picker'
 
 export interface PermissionOption {
   key: string
@@ -30,13 +26,20 @@ const ERR_FIELD = 'mt-0! text-hmm-err!'
 // 60: one person, several permissions at once, ticked by module. Super-Admin-
 // only permissions are left out: they can't be given to anyone else, and no
 // Champion or Gatekeeper has them to deny.
-export function NewExceptionForm({ users, permissions, onClose }: { users: UserOption[]; permissions: PermissionOption[]; onClose: () => void }) {
+export function NewExceptionForm({ users, permissions, roleDefaults, onClose }: {
+  users: PersonOption[]
+  permissions: PermissionOption[]
+  /** For the "Role default" hints only (HMM-479). Null when they couldn't be loaded: no hints. */
+  roleDefaults: RoleDefault[] | null
+  onClose: () => void
+}) {
   const [state, formAction, isPending] = useActionState(grantIndividualExceptionAction, null)
   const submit = useSubmitWithoutReset(formAction)
   const fe = useFormErrors(state)
   const { bindForm, onSubmit: checkThen } = fe
   const [allow, setAllow] = useState(true)
   const [chosen, setChosen] = useState<string[]>([])
+  const [userId, setUserId] = useState('')
 
   // Everything saved: close. Otherwise stay and show what was skipped or refused.
   const [seen, setSeen] = useState(state)
@@ -48,8 +51,7 @@ export function NewExceptionForm({ users, permissions, onClose }: { users: UserO
   const grantable = permissions.filter(p => p.restricted_to !== 'super_admin')
   const categories = [...new Set(grantable.map(p => p.category))]
   const toggle = (key: string) => setChosen(c => (c.includes(key) ? c.filter(k => k !== key) : [...c, key]))
-  const champions = users.filter(u => u.role === 'champion')
-  const gatekeepers = users.filter(u => u.role === 'gatekeeper')
+  const role = users.find(u => u.id === userId)?.role
 
   return (
     <form ref={bindForm} noValidate onSubmit={checkThen(submit)} className={SHEET_FORM}>
@@ -68,12 +70,7 @@ export function NewExceptionForm({ users, permissions, onClose }: { users: UserO
 
           <SheetSection title="Who and what">
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="user_id" className={LABEL}>Person <span className="text-hmm-err">*</span></label>
-              <select id="user_id" name="user_id" required defaultValue="" className={`${CONTROL} h-10 px-3`}>
-                <option value="">Select a Champion or Gatekeeper…</option>
-                {champions.length > 0 && <optgroup label="Champions">{champions.map(u => <option key={u.id} value={u.id}>{u.full_name}</option>)}</optgroup>}
-                {gatekeepers.length > 0 && <optgroup label="Gatekeepers">{gatekeepers.map(u => <option key={u.id} value={u.id}>{u.full_name}</option>)}</optgroup>}
-              </select>
+              <PersonPicker name="user_id" label="Person" placeholder="Select a Champion or Gatekeeper…" people={users} value={userId} onChange={setUserId} />
               <FieldError name="user_id" className={ERR_FIELD} />
               {users.length === 0 && <p className="m-0 text-[12px] text-hmm-muted">No active Champions or Gatekeepers exist yet.</p>}
             </div>
@@ -103,7 +100,9 @@ export function NewExceptionForm({ users, permissions, onClose }: { users: UserO
               {categories.map(cat => (
                 <div key={cat} role="group" aria-labelledby={`cat-${cat.replace(/[^a-z0-9]+/gi, '-')}`}>
                   <p id={`cat-${cat.replace(/[^a-z0-9]+/gi, '-')}`} className="m-0 mb-1 text-[12px] font-semibold text-hmm-ink-2">{permissionCategoryTitle(cat)}</p>
-                  {grantable.filter(p => p.category === cat).map(p => (
+                  {grantable.filter(p => p.category === cat).map(p => {
+                    const hint = roleDefaultHint(roleDefaults, role, p.key)
+                    return (
                     <label key={p.key} className="flex cursor-pointer items-start gap-2.5 rounded-lg py-1 text-[13px] text-hmm-ink">
                       <input
                         type="checkbox"
@@ -113,9 +112,13 @@ export function NewExceptionForm({ users, permissions, onClose }: { users: UserO
                         onChange={() => toggle(p.key)}
                         className="mt-0.5 h-4 w-4 flex-none accent-[var(--hmm-amber)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus"
                       />
-                      {p.label}
+                      <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3">
+                        <span>{p.label}</span>
+                        {hint && <small className="whitespace-nowrap text-[12px] text-hmm-muted">{hint}</small>}
+                      </span>
                     </label>
-                  ))}
+                    )
+                  })}
                 </div>
               ))}
               {categories.length === 0 && <p className="m-0 text-[13px] text-hmm-muted">No permissions can be given as exceptions.</p>}

@@ -8,7 +8,7 @@ export const metadata = { title: 'Add Individual Exception — HMM Super Admin' 
 export default async function NewExceptionPage() {
   const supabase = await createClient()
 
-  const [{ data: users }, { data: permissions }] = await Promise.all([
+  const [{ data: users }, { data: permissions }, { data: roleDefaults }] = await Promise.all([
     supabase
       .from('profiles')
       .select('id, full_name, role')
@@ -21,7 +21,9 @@ export default async function NewExceptionPage() {
       .select('key, label, category, restricted_to')
       .order('category')
       .order('display_order'),
+    // Read-only, for the "Role default" hints (HMM-479); the same rows as the Role defaults tab.
+    supabase.from('permissions').select('role, permission, is_enabled').in('role', ['champion', 'gatekeeper']),
   ])
 
-  return <NewExceptionPageForm users={users ?? []} permissions={permissions ?? []} />
+  return <NewExceptionPageForm users={users ?? []} permissions={permissions ?? []} roleDefaults={roleDefaults} />
 }

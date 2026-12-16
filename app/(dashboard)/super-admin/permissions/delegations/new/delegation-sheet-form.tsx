@@ -1,6 +1,6 @@
 'use client'
 
-import { useActionState, useEffect } from 'react'
+import { useActionState, useEffect, useState } from 'react'
 import { useSubmitWithoutReset } from '@/hooks/use-submit-without-reset'
 import { createDelegationAction } from '@/actions/permissions'
 import { FormErrorsProvider, useFormErrors } from '@/hooks/use-form-errors'
@@ -8,35 +8,26 @@ import { FieldError } from '@/components/field-error'
 import { formLevelError } from '@/lib/form-errors'
 import { SHEET_FORM, SheetBody, SheetFooter, SheetSection } from '@/components/hmm/side-sheet'
 import { CONTROL, HI, Icon, LABEL } from '@/components/hmm/ui'
-import { BTN_P, BTN_S, P } from '../../perm-ui'
-
-interface UserOption {
-  id: string
-  full_name: string
-  role: string
-}
+import { delegationSummary, type PersonOption } from '@/lib/permission-form-view'
+import { Avatar, BTN_P, BTN_S, P } from '../../perm-ui'
+import { PersonPicker } from '../../person-picker'
 
 const ERR_FIELD = 'mt-0! text-hmm-err!'
 
-function PersonSelect({ id, label, users }: { id: string; label: string; users: UserOption[] }) {
-  const champions = users.filter(u => u.role === 'champion')
-  const gatekeepers = users.filter(u => u.role === 'gatekeeper')
-  return (
-    <select id={id} name={id} required defaultValue="" className={`${CONTROL} h-10 px-3`}>
-      <option value="">{label}</option>
-      {champions.length > 0 && <optgroup label="Champions">{champions.map(u => <option key={u.id} value={u.id}>{u.full_name}</option>)}</optgroup>}
-      {gatekeepers.length > 0 && <optgroup label="Gatekeepers">{gatekeepers.map(u => <option key={u.id} value={u.id}>{u.full_name}</option>)}</optgroup>}
-    </select>
-  )
-}
-
 // Create delegation (portal redesign, HMM-346), shown in a side sheet. The
 // Profile page's pop-up still uses the classic NewDelegationForm.
-export function DelegationSheetForm({ users, onClose }: { users: UserOption[]; onClose: () => void }) {
+export function DelegationSheetForm({ users, onClose }: { users: PersonOption[]; onClose: () => void }) {
   const [state, formAction, isPending] = useActionState(createDelegationAction, null)
   const fe = useFormErrors(state)
   const { bindForm, onSubmit: checkThen } = fe
   const submit = useSubmitWithoutReset(formAction)
+  const [delegatorId, setDelegatorId] = useState('')
+  const [delegateId, setDelegateId] = useState('')
+  const [startsAt, setStartsAt] = useState('')
+  const [endsAt, setEndsAt] = useState('')
+  const delegator = users.find(u => u.id === delegatorId) ?? null
+  const delegate = users.find(u => u.id === delegateId) ?? null
+  const summary = delegationSummary(delegator, delegate, startsAt, endsAt)
 
   useEffect(() => {
     if (state?.success) onClose()
@@ -54,14 +45,12 @@ export function DelegationSheetForm({ users, onClose }: { users: UserOption[]; o
           )}
           <SheetSection title="Who">
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="delegator_id" className={LABEL}>Delegator <span className="text-hmm-err">*</span></label>
-              <PersonSelect id="delegator_id" label="Whose access is being shared…" users={users} />
+              <PersonPicker name="delegator_id" label="Delegator" placeholder="Whose access is being shared…" people={users} value={delegatorId} onChange={setDelegatorId} />
               <FieldError name="delegator_id" className={ERR_FIELD} />
               <p className="m-0 text-[12px] text-hmm-muted">Usually a Champion going on leave.</p>
             </div>
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="delegate_id" className={LABEL}>Delegate <span className="text-hmm-err">*</span></label>
-              <PersonSelect id="delegate_id" label="Who borrows it…" users={users} />
+              <PersonPicker name="delegate_id" label="Delegate" placeholder="Who borrows it…" people={users} value={delegateId} onChange={setDelegateId} />
               <FieldError name="delegate_id" className={ERR_FIELD} />
               <p className="m-0 text-[12px] text-hmm-muted">The delegate keeps their own access and also gains the delegator’s full access for the dates below.</p>
             </div>
@@ -71,17 +60,28 @@ export function DelegationSheetForm({ users, onClose }: { users: UserOption[]; o
             <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="starts_at" className={LABEL}>Starts <span className="text-hmm-err">*</span></label>
-                <input id="starts_at" name="starts_at" type="date" required className={`${CONTROL} h-10 px-3`} />
+                <input id="starts_at" name="starts_at" type="date" required value={startsAt} onChange={e => setStartsAt(e.target.value)} className={`${CONTROL} h-10 px-3`} />
                 <FieldError name="starts_at" className={ERR_FIELD} />
               </div>
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="ends_at" className={LABEL}>Ends <span className="text-hmm-err">*</span></label>
-                <input id="ends_at" name="ends_at" type="date" required className={`${CONTROL} h-10 px-3`} />
+                <input id="ends_at" name="ends_at" type="date" required value={endsAt} onChange={e => setEndsAt(e.target.value)} className={`${CONTROL} h-10 px-3`} />
                 <FieldError name="ends_at" className={ERR_FIELD} />
               </div>
             </div>
             <p className="m-0 text-[12px] text-hmm-muted">Sri Lanka days: from the start of the first day to the end of the last.</p>
           </SheetSection>
+          {/* Always on the page, so screen readers announce the sentence when it appears. */}
+          <div role="status" className={summary ? 'flex flex-wrap items-center gap-2 rounded-[14px] border border-hmm-amber/30 bg-hmm-amber-tint px-4 py-3.5' : 'sr-only'}>
+            {summary && (
+              <>
+                <Avatar name={delegator?.full_name} small />
+                <Icon className="h-4 w-4 flex-none text-hmm-amber-ink">{P.arrow}</Icon>
+                <Avatar name={delegate?.full_name} small />
+                <p className="m-0 mt-1 w-full break-words text-[13px] leading-normal text-hmm-ink">{summary}</p>
+              </>
+            )}
+          </div>
           <p className="m-0 flex gap-2.5 text-[12.5px] text-hmm-ink-2">
             <Icon className="mt-0.5 h-4 w-4 flex-none text-hmm-muted">{P.info}</Icon>
             <span>The delegation ends automatically on the end date, or straight away if the delegator is deactivated. Every change is recorded in Audit history.</span>
