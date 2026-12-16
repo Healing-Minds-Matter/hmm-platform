@@ -18,7 +18,7 @@ export function GroupMemberAddForm({ groupId, availableUsers }: { groupId: strin
 
   return (
     <form
-      action={(fd) => startTransition(() => addGroupMemberAction(fd))}
+      action={(fd) => startTransition(async () => { await addGroupMemberAction(fd) })}
       className="flex gap-2"
     >
       <input type="hidden" name="group_id" value={groupId} />
