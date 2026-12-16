@@ -17,5 +17,11 @@ export default async function InterceptedNewExceptionPage() {
     .order('category')
     .order('display_order')
 
-  return <NewExceptionModal users={users ?? []} permissions={permissions ?? []} />
+  // Read-only, for the "Role default" hints (HMM-479); the same rows as the Role defaults tab.
+  const { data: roleDefaults } = await supabase
+    .from('permissions')
+    .select('role, permission, is_enabled')
+    .in('role', ['champion', 'gatekeeper'])
+
+  return <NewExceptionModal users={users ?? []} permissions={permissions ?? []} roleDefaults={roleDefaults} />
 }
