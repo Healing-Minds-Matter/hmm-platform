@@ -25,7 +25,7 @@ export function GroupArchiveButton({ groupId }: { groupId: string }) {
         Members lose any permission that came only from this group, reverting to their role
         default (or another group they still belong to).
       </p>
-      <form action={(fd) => startTransition(() => archiveGroupAction(fd))} className="flex flex-shrink-0 gap-2">
+      <form action={(fd) => startTransition(async () => { await archiveGroupAction(fd) })} className="flex flex-shrink-0 gap-2">
         <input type="hidden" name="group_id" value={groupId} />
         <button
           type="submit"

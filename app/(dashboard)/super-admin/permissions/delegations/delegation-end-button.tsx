@@ -21,7 +21,7 @@ export function DelegationEndButton({ delegationId }: { delegationId: string }) 
 
   return (
     <form
-      action={(fd) => startTransition(() => endDelegationAction(fd))}
+      action={(fd) => startTransition(async () => { await endDelegationAction(fd) })}
       className="flex items-center justify-end gap-1.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-2 py-1.5"
     >
       <input type="hidden" name="delegation_id" value={delegationId} />

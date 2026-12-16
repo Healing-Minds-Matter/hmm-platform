@@ -29,7 +29,7 @@ export function ExceptionRevokeButton({
 
   return (
     <form
-      action={(fd) => startTransition(() => revokeIndividualExceptionAction(fd))}
+      action={(fd) => startTransition(async () => { await revokeIndividualExceptionAction(fd) })}
       className="flex items-center justify-end gap-1.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-2 py-1.5"
     >
       <input type="hidden" name="override_id" value={overrideId} />

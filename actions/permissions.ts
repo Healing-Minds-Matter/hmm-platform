@@ -10,6 +10,13 @@ import { orgDayEndIso, orgDayStartIso } from '@/lib/org-date'
 
 export type PermissionActionState = { error?: string } | null
 
+/**
+ * HMM-497: whether a change was saved. The page must be able to tell, so every
+ * failure says why in plain English (never the database's own text) and only
+ * a confirmed save (or a setting that was already in place) is a success.
+ */
+export type PermissionSaveResult = { error: string } | { success: true }
+
 // Review Finding 9: every action here checks the caller first (an active
 // Super Admin with a verified session), then makes the change with the
 // caller's own client, so the database rules apply too. The server writes no
@@ -22,15 +29,7 @@ const isUuid = (v: unknown): v is string => typeof v === 'string' && UUID_RE.tes
 const PERMISSION_KEY_RE = /^[a-z0-9_.]{1,80}$/
 const isPermissionKey = (v: unknown): v is string => typeof v === 'string' && PERMISSION_KEY_RE.test(v)
 
-/** The caller, or null (after redirecting a signed-out caller to sign in). */
-async function permissionManager(): Promise<Caller | null> {
-  const guard = await requirePermissionManager()
-  if (guard.ok) return guard.caller
-  if (guard.reason === 'unauthenticated') redirect(await loginPath())
-  return null
-}
-
-/** For actions that return a message: the caller, or the guard's message. */
+/** The caller, or the guard's message (after redirecting a signed-out caller to sign in). */
 async function permissionManagerOrError(): Promise<Caller | { error: string }> {
   const guard = await requirePermissionManager()
   if (guard.ok) return guard.caller
@@ -76,6 +75,9 @@ export async function updateRoleDefaultAction(formData: FormData): Promise<Permi
 }
 
 const SAVE_FAILED = 'Couldn’t save the change. Please try again.'
+const BAD_REQUEST = 'Something was wrong with that request. Refresh the page and try again.'
+// The save ran but matched no row: someone else got there first, or it never existed.
+const REFRESH = 'Refresh the page to see the latest.'
 
 // ── Story 9.2: Individual Permission Exception ─────────────────────────────
 
@@ -145,19 +147,21 @@ export async function grantIndividualExceptionAction(
   return { success: true, summary, allSaved: !plan.skipped.length && !plan.refused.length && !failed.length }
 }
 
-export async function revokeIndividualExceptionAction(formData: FormData) {
+export async function revokeIndividualExceptionAction(formData: FormData): Promise<PermissionSaveResult> {
   const overrideId = formData.get('override_id')
-  if (!isUuid(overrideId)) return
+  if (!isUuid(overrideId)) return { error: BAD_REQUEST }
 
-  const caller = await permissionManager()
-  if (!caller) return
+  const caller = await permissionManagerOrError()
+  if ('error' in caller) return caller
 
   // Who and which permission come from the row itself (audited by the
   // database), not from the request.
-  const { error } = await caller.supabase.from('role_overrides').delete().eq('id', overrideId)
-  if (error) return
+  const { data: removed, error } = await caller.supabase.from('role_overrides').delete().eq('id', overrideId).select('id')
+  if (error) return { error: SAVE_FAILED }
+  if (!removed?.length) return { error: `This exception has already been removed. ${REFRESH}` }
 
   revalidatePath('/super-admin/permissions/exceptions')
+  return { success: true }
 }
 
 // ── Story 9.3: Permission Groups ────────────────────────────────────────────
@@ -192,87 +196,99 @@ export async function createGroupAction(
   redirect(`/super-admin/permissions/groups/${group.id}`)
 }
 
-export async function archiveGroupAction(formData: FormData) {
+// Goes back to the Groups tab once archived, so it only ever returns a failure.
+export async function archiveGroupAction(formData: FormData): Promise<PermissionSaveResult> {
   const groupId = formData.get('group_id')
-  if (!isUuid(groupId)) return
+  if (!isUuid(groupId)) return { error: BAD_REQUEST }
 
-  const caller = await permissionManager()
-  if (!caller) return
+  const caller = await permissionManagerOrError()
+  if ('error' in caller) return caller
 
-  const { error } = await caller.supabase.from('permission_groups').update({ is_active: false }).eq('id', groupId).eq('is_active', true)
-  if (error) return
+  const { data: archived, error } = await caller.supabase.from('permission_groups').update({ is_active: false }).eq('id', groupId).eq('is_active', true).select('id')
+  if (error) return { error: SAVE_FAILED }
+  if (!archived?.length) return { error: `This group has already been archived. ${REFRESH}` }
 
   revalidatePath('/super-admin/permissions/groups')
   redirect('/super-admin/permissions/groups')
 }
 
-export async function addGroupMemberAction(formData: FormData) {
+export async function addGroupMemberAction(formData: FormData): Promise<PermissionSaveResult> {
   const groupId = formData.get('group_id')
   const userId = formData.get('user_id')
-  if (!isUuid(groupId) || !isUuid(userId)) return
+  if (!isUuid(groupId) || !isUuid(userId)) return { error: BAD_REQUEST }
 
-  const caller = await permissionManager()
-  if (!caller) return
+  const caller = await permissionManagerOrError()
+  if ('error' in caller) return caller
 
   const { error } = await caller.supabase
     .from('group_members')
     .insert({ group_id: groupId, user_id: userId, added_by: caller.id })
-  if (error) return
+  if (error?.code === '23505') return { error: `This person is already in the group. ${REFRESH}` }
+  if (error) return { error: SAVE_FAILED }
 
   revalidatePath(`/super-admin/permissions/groups/${groupId}`)
+  return { success: true }
 }
 
-export async function removeGroupMemberAction(formData: FormData) {
+export async function removeGroupMemberAction(formData: FormData): Promise<PermissionSaveResult> {
   const groupId = formData.get('group_id')
   const userId = formData.get('user_id')
-  if (!isUuid(groupId) || !isUuid(userId)) return
+  if (!isUuid(groupId) || !isUuid(userId)) return { error: BAD_REQUEST }
 
-  const caller = await permissionManager()
-  if (!caller) return
+  const caller = await permissionManagerOrError()
+  if ('error' in caller) return caller
 
-  const { error } = await caller.supabase
+  const { data: removed, error } = await caller.supabase
     .from('group_members')
     .delete()
     .eq('group_id', groupId)
     .eq('user_id', userId)
-  if (error) return
+    .select('id')
+  if (error) return { error: SAVE_FAILED }
+  if (!removed?.length) return { error: `This person is no longer in the group. ${REFRESH}` }
 
   revalidatePath(`/super-admin/permissions/groups/${groupId}`)
+  return { success: true }
 }
 
 // setting = 'allow' | 'deny' | 'unset'
-export async function setGroupPermissionAction(formData: FormData) {
+export async function setGroupPermissionAction(formData: FormData): Promise<PermissionSaveResult> {
   const groupId = formData.get('group_id')
   const permission = formData.get('permission')
   const setting = formData.get('setting')
-  if (!isUuid(groupId) || !isPermissionKey(permission)) return
-  if (setting !== 'allow' && setting !== 'deny' && setting !== 'unset') return
+  if (!isUuid(groupId) || !isPermissionKey(permission)) return { error: BAD_REQUEST }
+  if (setting !== 'allow' && setting !== 'deny' && setting !== 'unset') return { error: BAD_REQUEST }
 
-  const caller = await permissionManager()
-  if (!caller) return
+  const caller = await permissionManagerOrError()
+  if ('error' in caller) return caller
   const supabase = caller.supabase
 
-  const { data: existing } = await supabase
+  const { data: existing, error: readError } = await supabase
     .from('group_permissions')
     .select('id, is_enabled')
     .eq('group_id', groupId)
     .eq('permission', permission)
     .maybeSingle()
+  if (readError) return { error: SAVE_FAILED }
 
   if (setting === 'unset') {
-    if (!existing) return // nothing to change
-    await supabase.from('group_permissions').delete().eq('id', existing.id)
+    if (!existing) return { success: true } // already not set
+    const { data: removed, error } = await supabase.from('group_permissions').delete().eq('id', existing.id).select('id')
+    if (error) return { error: SAVE_FAILED }
+    if (!removed?.length) return { error: `This setting was changed by someone else. ${REFRESH}` }
   } else {
-    if (existing && existing.is_enabled === (setting === 'allow')) return // nothing to change
-    await supabase
+    if (existing && existing.is_enabled === (setting === 'allow')) return { success: true } // already at that setting
+    const { error } = await supabase
       .from('group_permissions')
       .upsert(
         { group_id: groupId, permission, is_enabled: setting === 'allow', updated_by: caller.id },
         { onConflict: 'group_id,permission' }
       )
+    if (error) return { error: SAVE_FAILED }
   }
 
   revalidatePath(`/super-admin/permissions/groups/${groupId}`)
+  return { success: true }
 }
 
 // ── Permissions dashboard: quick user lookup widget ─────────────────────────
@@ -361,20 +377,23 @@ export async function createDelegationAction(
   return { success: true }
 }
 
-export async function endDelegationAction(formData: FormData) {
+export async function endDelegationAction(formData: FormData): Promise<PermissionSaveResult> {
   const delegationId = formData.get('delegation_id')
-  if (!isUuid(delegationId)) return
+  if (!isUuid(delegationId)) return { error: BAD_REQUEST }
 
-  const caller = await permissionManager()
-  if (!caller) return
+  const caller = await permissionManagerOrError()
+  if ('error' in caller) return caller
 
   // Only a delegation that hasn't already ended; ending it again changes nothing.
-  const { error } = await caller.supabase
+  const { data: ended, error } = await caller.supabase
     .from('role_delegations')
     .update({ ended_early_at: new Date().toISOString(), ended_reason: 'manual' })
     .eq('id', delegationId)
     .is('ended_early_at', null)
-  if (error) return
+    .select('id')
+  if (error) return { error: SAVE_FAILED }
+  if (!ended?.length) return { error: `This delegation has already ended. ${REFRESH}` }
 
   revalidatePath('/super-admin/permissions/delegations')
+  return { success: true }
 }

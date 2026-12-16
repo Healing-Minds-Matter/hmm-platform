@@ -12,6 +12,8 @@ export type FakeDb = {
   rpcs: Record<string, RpcHandler>
   /** Make writes to a table fail, as a database rule (trigger, constraint) would. */
   writeErrors: Record<string, { message: string; code?: string }>
+  /** Make reads of a table fail, as a lost connection would. */
+  readErrors?: Record<string, { message: string; code?: string }>
   /** The session's MFA assurance level (Review Finding 8). Default: verified (aal2). */
   aal?: 'aal1' | 'aal2'
 }
@@ -38,7 +40,7 @@ export function fakeClient(db: FakeDb, client: string, userId: string | null = n
               : kind === 'lt' ? r[c] != null && String(r[c]) < String(v) : true)
 
     const run = () => {
-      const refused = op !== 'select' ? db.writeErrors[table] : undefined
+      const refused = op !== 'select' ? db.writeErrors[table] : db.readErrors?.[table]
       if (refused) return { data: null, error: refused }
       if (op === 'upsert') {
         // INSERT … ON CONFLICT (conflictCols) DO UPDATE
@@ -61,7 +63,7 @@ export function fakeClient(db: FakeDb, client: string, userId: string | null = n
       if (op === 'delete') {
         db.tables[table] = rows().filter(r => !hit.includes(r))
         db.writes.push({ client, table, op, values: {}, filters: [...filters] })
-        return { data: null, error: null }
+        return { data: returning ? hit.map(r => ({ ...r })) : null, error: null }
       }
       return { data: hit.map(r => ({ ...r })), error: null }
     }
