@@ -217,25 +217,59 @@ export function formData(fields: Record<string, string>): FormData {
   return fd
 }
 
+/** The short messages shown once a change is saved (HMM-496). */
+export const SAVED = {
+  exceptionGranted: 'Exception granted',
+  exceptionRevoked: 'Exception revoked',
+  delegationCreated: 'Delegation created',
+  delegationEnded: 'Delegation ended early',
+  groupCreated: 'Group created',
+  groupArchived: 'Group archived',
+  memberAdded: 'Member added',
+  memberRemoved: 'Member removed',
+  groupPermissionChanged: 'Group permission changed',
+} as const
+
+export function roleDefaultSaved(role: Role, on: boolean): string {
+  return `${on ? 'Allowed' : 'Turned off'} for all ${roleNamePlural(role)} by default`
+}
+
 /**
- * The onConfirm for a ConfirmDialog: runs the server action with these
- * fields. An action that answers { error } keeps the dialog open with the
- * message; a thrown error (no connection) shows a plain message.
+ * Runs a server action with these fields. Returns { error } when it wasn't
+ * saved (a thrown error, e.g. no connection, gives a plain message), and calls
+ * onSaved only when the action answered { success: true }. A redirect is
+ * passed on, for Next to follow.
  */
-export function confirmWith(action: (fd: FormData) => Promise<unknown>, fields: Record<string, string>) {
+export async function saveWith(action: (fd: FormData) => Promise<unknown>, fields: Record<string, string>, onSaved?: () => void): Promise<{ error: string } | undefined> {
+  let result: unknown
+  try {
+    result = await action(formData(fields))
+  } catch (e) {
+    if (isNextRedirect(e)) throw e
+    return { error: 'Couldn’t reach the server. Check your connection and try again.' }
+  }
+  if (result && typeof result === 'object') {
+    if ('error' in result && typeof result.error === 'string') return { error: result.error }
+    if ('success' in result && result.success === true) onSaved?.()
+  }
+  return undefined
+}
+
+/**
+ * The onConfirm for a ConfirmDialog: saveWith, where { error } keeps the
+ * dialog open with the message. For an action that redirects once saved, pass
+ * where it goes as savedPath: any other redirect (e.g. to sign in) isn't a save.
+ */
+export function confirmWith(action: (fd: FormData) => Promise<unknown>, fields: Record<string, string>, onSaved?: () => void, savedPath?: string) {
   return async (): Promise<{ error: string } | undefined> => {
     try {
-      const result = await action(formData(fields))
-      if (result && typeof result === 'object' && 'error' in result && typeof (result as { error: unknown }).error === 'string') {
-        return { error: (result as { error: string }).error }
-      }
-      return undefined
+      return await saveWith(action, fields, onSaved)
     } catch (e) {
       // The action redirected (e.g. Archive goes back to the Groups tab): Next
       // is already navigating, so keep the dialog in its saving state until
       // the page changes rather than showing an error.
-      if (isNextRedirect(e)) return new Promise<undefined>(() => {})
-      return { error: 'Couldn’t reach the server. Check your connection and try again.' }
+      if (savedPath && redirectPath(e) === savedPath) onSaved?.()
+      return new Promise<undefined>(() => {})
     }
   }
 }
@@ -243,6 +277,11 @@ export function confirmWith(action: (fd: FormData) => Promise<unknown>, fields: 
 /** A redirect thrown by a server action (Next marks it with a NEXT_REDIRECT digest). */
 export function isNextRedirect(e: unknown): boolean {
   return !!e && typeof e === 'object' && typeof (e as { digest?: unknown }).digest === 'string' && (e as { digest: string }).digest.startsWith('NEXT_REDIRECT')
+}
+
+/** Where a server action's redirect goes ("NEXT_REDIRECT;push;/path;307;"), or null if it isn't one. */
+export function redirectPath(e: unknown): string | null {
+  return isNextRedirect(e) ? (e as { digest: string }).digest.split(';').slice(2, -2).join(';') : null
 }
 
 // ── Audit history ───────────────────────────────────────────────────────────

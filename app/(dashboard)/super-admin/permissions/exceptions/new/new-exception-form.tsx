@@ -1,6 +1,6 @@
 'use client'
 
-import { useActionState, useState } from 'react'
+import { useActionState, useEffect, useState } from 'react'
 import { useSubmitWithoutReset } from '@/hooks/use-submit-without-reset'
 import { grantIndividualExceptionAction } from '@/actions/permissions'
 import { FormErrorsProvider, useFormErrors } from '@/hooks/use-form-errors'
@@ -8,9 +8,11 @@ import { FieldError } from '@/components/field-error'
 import { formLevelError } from '@/lib/form-errors'
 import { permissionCategoryTitle } from '@/lib/access-list'
 import { SHEET_FORM, SheetBody, SheetFooter, SheetSection } from '@/components/hmm/side-sheet'
+import { useSavedMessage } from '@/components/hmm/saved-message'
 import { HI, Icon, LABEL } from '@/components/hmm/ui'
 import { roleDefaultHint, type PersonOption, type RoleDefault } from '@/lib/permission-form-view'
 import { BTN_P, BTN_S } from '../../perm-ui'
+import { SAVED } from '../../permissions-view'
 import { PersonPicker } from '../../person-picker'
 
 export interface PermissionOption {
@@ -47,6 +49,11 @@ export function NewExceptionForm({ users, permissions, roleDefaults, onClose }: 
     setSeen(state)
     if (state?.success && state.allSaved) onClose()
   }
+  // A partly saved exception keeps its summary in the panel instead (HMM-496).
+  const showSaved = useSavedMessage()
+  useEffect(() => {
+    if (state?.success && state.allSaved) showSaved(SAVED.exceptionGranted)
+  }, [state, showSaved])
 
   const grantable = permissions.filter(p => p.restricted_to !== 'super_admin')
   const categories = [...new Set(grantable.map(p => p.category))]

@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { HmmPage, PageHeader } from '@/components/hmm/page-header'
+import { SavedMessageProvider } from '@/components/hmm/saved-message'
 import { Icon } from '@/components/hmm/ui'
 import { createClient } from '@/lib/supabase/server'
 import { PermissionTabs } from './permission-tabs'
@@ -51,8 +52,11 @@ export default async function PermissionsLayout({
         }
       />
       <PermissionTabs counts={shown} />
-      {children}
-      {modal}
+      {/* Here, not in a sheet, so a "saved" message outlives the sheet that closes (HMM-496). */}
+      <SavedMessageProvider>
+        {children}
+        {modal}
+      </SavedMessageProvider>
     </HmmPage>
   )
 }

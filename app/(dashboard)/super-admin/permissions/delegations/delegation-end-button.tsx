@@ -3,13 +3,15 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ConfirmDialog } from '@/components/hmm/confirm-dialog'
+import { useSavedMessage } from '@/components/hmm/saved-message'
 import { endDelegationAction } from '@/actions/permissions'
 import { BTN_S, BTN_SM } from '../perm-ui'
-import { confirmWith, endEarlyMessage } from '../permissions-view'
+import { SAVED, confirmWith, endEarlyMessage } from '../permissions-view'
 
 // "End early" asks first (the design ended it on one click).
 export function DelegationEndButton({ delegationId, delegator, delegate }: { delegationId: string; delegator: string | null; delegate: string | null }) {
   const [open, setOpen] = useState(false)
+  const showSaved = useSavedMessage()
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className={`${BTN_S} ${BTN_SM}`}>
@@ -25,7 +27,7 @@ export function DelegationEndButton({ delegationId, delegator, delegate }: { del
           confirmLabel="Yes, end it"
           pendingLabel="Ending…"
           tone="danger"
-          onConfirm={confirmWith(endDelegationAction, { delegation_id: delegationId })}
+          onConfirm={confirmWith(endDelegationAction, { delegation_id: delegationId }, () => showSaved(SAVED.delegationEnded))}
           onClose={() => setOpen(false)}
         >
           <p className="m-0 mb-1 font-semibold text-hmm-ink">{delegator ?? '—'} → {delegate ?? '—'}</p>

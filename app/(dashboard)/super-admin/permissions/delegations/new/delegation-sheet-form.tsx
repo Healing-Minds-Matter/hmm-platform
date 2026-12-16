@@ -7,9 +7,11 @@ import { FormErrorsProvider, useFormErrors } from '@/hooks/use-form-errors'
 import { FieldError } from '@/components/field-error'
 import { formLevelError } from '@/lib/form-errors'
 import { SHEET_FORM, SheetBody, SheetFooter, SheetSection } from '@/components/hmm/side-sheet'
+import { useSavedMessage } from '@/components/hmm/saved-message'
 import { CONTROL, HI, Icon, LABEL } from '@/components/hmm/ui'
 import { delegationSummary, type PersonOption } from '@/lib/permission-form-view'
 import { Avatar, BTN_P, BTN_S, P } from '../../perm-ui'
+import { SAVED } from '../../permissions-view'
 import { PersonPicker } from '../../person-picker'
 
 const ERR_FIELD = 'mt-0! text-hmm-err!'
@@ -29,8 +31,12 @@ export function DelegationSheetForm({ users, onClose }: { users: PersonOption[];
   const delegate = users.find(u => u.id === delegateId) ?? null
   const summary = delegationSummary(delegator, delegate, startsAt, endsAt)
 
+  const showSaved = useSavedMessage()
   useEffect(() => {
-    if (state?.success) onClose()
+    if (state?.success) {
+      showSaved(SAVED.delegationCreated)
+      onClose()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state])
 
