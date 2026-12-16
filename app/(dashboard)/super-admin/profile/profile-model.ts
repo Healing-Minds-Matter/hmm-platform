@@ -174,7 +174,7 @@ export function networkFigures({ clubs, health }: Pick<DashboardKpis, 'clubs' | 
       ? { value: '–', note: 'No Gatekeeper figures to show', barLabel: 'No Gatekeeper figures to show', bar: [] }
       : {
           value: `${health.certifiedPct}%`,
-          note: `${num(health.valid + health.expiringSoon)} of ${num(health.total)} Gatekeepers certified · ${num(health.expiringSoon)} expiring soon`,
+          note: `${num(health.valid + health.expiringSoon)} of ${num(health.total)} Gatekeepers certified · ${num(health.expiringSoon)}\u00a0expiring\u00a0soon`,
           barLabel: `Gatekeepers: ${num(health.valid)} certified, ${num(health.expiringSoon)} certified but expiring soon, ${num(health.expired)} expired, ${num(health.none)} not certified`,
           bar: [
             { key: 'valid', pct: share(health.valid) },

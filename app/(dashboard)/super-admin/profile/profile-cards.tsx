@@ -122,7 +122,7 @@ export function ProfileCards({ delegations }: { delegations: Delegation[] | null
         >
           <NetworkCards />
         </Suspense>
-        <Card icon={CI.user} label="Cover while away" delay={120} className="@lg:max-@3xl:col-span-2">
+        <Card icon={CI.user} label="Cover while away" delay={120} className="@lg:@max-3xl:col-span-2">
           <Figure>{cover.value}</Figure>
           <Note>{cover.note}</Note>
           <p className="col-span-2 m-0">

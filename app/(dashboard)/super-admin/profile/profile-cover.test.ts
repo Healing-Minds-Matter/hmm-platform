@@ -96,7 +96,7 @@ describe('network figures', () => {
     const f = networkFigures({ clubs: { active: 22, total: 37, paused: 15 }, health })
     expect(f.clubs).toMatchObject({ total: '37', gauge: '22 / 37', note: '22 active, 15 inactive' })
     expect(f.clubs.pct).toBeCloseTo(59.46, 2)
-    expect(f.certification).toMatchObject({ value: '59.8%', note: '55 of 92 Gatekeepers certified · 9 expiring soon' })
+    expect(f.certification).toMatchObject({ value: '59.8%', note: '55 of 92 Gatekeepers certified · 9\u00a0expiring\u00a0soon' })
     expect(f.certification.bar.reduce((sum, b) => sum + b.pct, 0)).toBeCloseTo(100)
   })
 
@@ -123,6 +123,10 @@ describe('network figures', () => {
 })
 
 describe('page decisions (HMM-475)', () => {
+  it('QA 16 Dec fix: with two cards across, the third fills the row (Tailwind spells it @max-3xl)', () => {
+    expect(read('profile-cards.tsx')).toContain('@lg:@max-3xl:col-span-2')
+  })
+
   it('reads only the signed-in user’s own cover', () => {
     expect(read('load-profile.ts')).toMatch(/from\('role_delegations'\)[\s\S]*?\.eq\('delegator_id', user\.id\)/)
   })
