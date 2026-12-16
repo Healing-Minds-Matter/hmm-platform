@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { PORTAL_HINT_COOKIE, loginPathFor } from '@/lib/portals'
-import { LAST_ACTIVE_COOKIE, SESSION_MAX_AGE_MS, sessionEnded, signedInAtFromAccessToken } from '@/lib/session-policy'
+import { KEEP_SIGNED_IN_COOKIE, LAST_ACTIVE_COOKIE, SESSION_MAX_AGE_MS, isKeptSignIn, sessionEnded, signedInAtFromAccessToken } from '@/lib/session-policy'
 import { fetchAccountStatus, inactiveLoginError, isAllowedIn, type AccountStatus } from '@/lib/auth/account-status'
 import { MFA_PATH, currentAssuranceLevel, roleNeedsMfa } from '@/lib/auth/mfa'
 import { SECURITY_HEADERS, buildCsp, newNonce } from '@/lib/security-headers'
@@ -76,7 +76,9 @@ async function handleRequest(request: NextRequest) {
 
   // Sheet row 5: the server-side half of the session limits (the browser
   // shows the warning; this catches closed, frozen or tampered tabs).
-  // Idle = no request for 30 minutes; maximum = 12 hours after sign-in.
+  // Idle = no request for 30 minutes; maximum = 12 hours after sign-in. A
+  // Champion who ticked "Keep me signed in" has no idle limit and 7 days.
+  let account: Awaited<ReturnType<typeof fetchAccountStatus>> | null = null
   if (user) {
     const now = Date.now()
     const { data: { session } } = await supabase.auth.getSession()
@@ -85,20 +87,29 @@ async function handleRequest(request: NextRequest) {
     // A clock older than this sign-in belongs to an earlier session (e.g. a
     // password-reset link opened in a browser that was closed while signed in).
     const lastActive = Number.isFinite(raw) && raw > 0 && (signedInAt === null || raw >= signedInAt) ? raw : null
-    if (sessionEnded(now, lastActive, signedInAt)) {
+    let ended = sessionEnded(now, lastActive, signedInAt)
+    const keepCookie = request.cookies.get(KEEP_SIGNED_IN_COOKIE)?.value
+    if (ended && keepCookie) {
+      // The role comes from the database, never the cookie, so a Super Admin
+      // can't get the longer limit. If it can't be read, the normal limits apply.
+      account = await fetchAccountStatus(supabase)
+      const role = account.ok ? account.status?.role : null
+      ended = sessionEnded(now, lastActive, signedInAt, isKeptSignIn(keepCookie, session?.access_token, role))
+    }
+    if (ended) {
       await supabase.auth.signOut({ scope: 'local' })
       // A server action (including the browser's own idle sign-out, which
       // fires at the same moment) can't follow a redirect — it would show an
       // error screen. Let it through signed out: the action finds no user and
       // redirects to the login page itself.
       if (request.method === 'POST' && request.headers.has('next-action')) {
-        supabaseResponse.cookies.delete(LAST_ACTIVE_COOKIE)
+        clearSessionCookies(supabaseResponse)
         return supabaseResponse
       }
       const res = NextResponse.redirect(loginUrl('?error=session_expired'))
       // Carry over the cleared Supabase auth cookies.
       supabaseResponse.cookies.getAll().forEach(c => res.cookies.set(c))
-      res.cookies.delete(LAST_ACTIVE_COOKIE)
+      clearSessionCookies(res)
       return res
     }
     // Background prefetches aren't the user doing anything.
@@ -116,19 +127,19 @@ async function handleRequest(request: NextRequest) {
   // public reset-password / auth-callback pages, which read no data.
   let profile: AccountStatus | null = null
   if (user && (!isPublic || AUTH_PAGES.includes(pathname))) {
-    const result = await fetchAccountStatus(supabase)
+    const result = account ?? await fetchAccountStatus(supabase)
     if (result.ok && !isAllowedIn(result.status)) {
       await supabase.auth.signOut({ scope: 'local' })
       // Already on a sign-in page, or a server action (can't follow a
       // redirect): continue signed out — the page shows the login form, the
       // action's own guard finds no user.
       if (isPublic || (request.method === 'POST' && request.headers.has('next-action'))) {
-        supabaseResponse.cookies.delete(LAST_ACTIVE_COOKIE)
+        clearSessionCookies(supabaseResponse)
         return supabaseResponse
       }
       const res = NextResponse.redirect(loginUrl(`?error=${inactiveLoginError(result.status)}`))
       supabaseResponse.cookies.getAll().forEach(c => res.cookies.set(c))
-      res.cookies.delete(LAST_ACTIVE_COOKIE)
+      clearSessionCookies(res)
       return res
     }
     // On a database error the request continues; the database rules
@@ -202,6 +213,11 @@ async function handleRequest(request: NextRequest) {
   }
 
   return supabaseResponse
+}
+
+function clearSessionCookies(res: NextResponse) {
+  res.cookies.delete(LAST_ACTIVE_COOKIE)
+  res.cookies.delete(KEEP_SIGNED_IN_COOKIE)
 }
 
 // Keep refreshed auth cookies and the idle clock on a redirect response.
