@@ -125,7 +125,7 @@ export function AnnouncementSheetForm({ announcement: a, clubs, onClose }: {
                         <Svg className="h-[15px] w-[15px]">{f.icon}</Svg>
                       </button>
                     ))}
-                    <span className="ml-auto pr-1.5 text-[11.5px] text-hmm-muted">Markdown</span>
+                    <span className="ml-auto pr-1.5 text-[11.5px] text-hmm-ink-2">Markdown</span>
                   </div>
                   <textarea
                     ref={bodyRef}

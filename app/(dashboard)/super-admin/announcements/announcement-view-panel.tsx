@@ -62,7 +62,7 @@ export function AnnouncementViewPanel({ a, tab, now, onClose, onDelete }: {
           <dl className="m-0 grid grid-cols-[minmax(110px,auto)_1fr] gap-x-4 gap-y-2.5 rounded-2xl border border-hmm-glass-line bg-hmm-subtle p-4 text-[13.5px] max-sm:grid-cols-1 max-sm:gap-y-1">
             {rows.map(([k, v]) => (
               <div key={k} className="contents">
-                <dt className="text-hmm-muted max-sm:mt-1.5">{k}</dt>
+                <dt className="text-hmm-ink-2 max-sm:mt-1.5">{k}</dt>
                 <dd className="m-0 min-w-0 break-words font-medium text-hmm-ink">{v}</dd>
               </div>
             ))}

@@ -146,7 +146,7 @@ export function ClubsField({ clubs, defaultAllClubs = false, defaultClubIds = []
           <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search clubs…" aria-label="Search clubs" className={`${CONTROL} h-9 px-3`} />
           <div className="grid max-h-44 grid-cols-2 gap-x-4 gap-y-1.5 overflow-y-auto max-sm:grid-cols-1">
             {options.length === 0 ? (
-              <p className="col-span-full m-0 text-[12.5px] text-hmm-muted">No clubs match “{query}”.</p>
+              <p className="col-span-full m-0 text-[12.5px] text-hmm-ink-2">No clubs match “{query}”.</p>
             ) : options.map(c => (
               <label key={c.id} className="flex min-w-0 items-center gap-2 text-[13.5px] text-hmm-ink">
                 <input type="checkbox" checked={selected.includes(c.id)} onChange={() => toggle(c.id)} className={CHECK} />
@@ -201,22 +201,22 @@ export function PeopleField({ clubIds, selected, onChange }: { clubIds: string[]
   if (!clubIds.length) return null
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
-      <legend className={`${LABEL} mb-1.5`}>Specific people <span className="font-normal text-hmm-muted">(optional)</span></legend>
+      <legend className={`${LABEL} mb-1.5`}>Specific people <span className="font-normal text-hmm-ink-2">(optional)</span></legend>
       {chosen.map(id => <input key={id} type="hidden" name="recipient_ids" value={id} />)}
       <div className="flex flex-col gap-2 rounded-xl border border-hmm-line bg-hmm-surface p-3">
         <small className={HELP}>Leave everyone unticked to send it to all Champions and Gatekeepers in the chosen club{clubIds.length === 1 ? '' : 's'}.</small>
         <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search people…" aria-label="Search people" className={`${CONTROL} h-9 px-3`} />
         <div className="grid max-h-44 grid-cols-2 gap-x-4 gap-y-1.5 overflow-y-auto max-sm:grid-cols-1" aria-live="polite">
           {loadedFor !== key ? (
-            <p className="col-span-full m-0 text-[12.5px] text-hmm-muted">Loading people…</p>
+            <p className="col-span-full m-0 text-[12.5px] text-hmm-ink-2">Loading people…</p>
           ) : failed ? (
             <p className="col-span-full m-0 text-[12.5px] text-hmm-err">Couldn’t load the people in these clubs. Check your connection and try again.</p>
           ) : shown.length === 0 ? (
-            <p className="col-span-full m-0 text-[12.5px] text-hmm-muted">{people.length ? `No one matches “${query}”.` : 'No active Champions or Gatekeepers in the chosen clubs.'}</p>
+            <p className="col-span-full m-0 text-[12.5px] text-hmm-ink-2">{people.length ? `No one matches “${query}”.` : 'No active Champions or Gatekeepers in the chosen clubs.'}</p>
           ) : shown.map(p => (
             <label key={p.id} className="flex min-w-0 items-center gap-2 text-[13.5px] text-hmm-ink">
               <input type="checkbox" checked={chosen.includes(p.id)} onChange={() => toggle(p.id)} className={CHECK} />
-              <span className="truncate">{p.full_name} <span className="text-[12px] text-hmm-muted">· {p.role === 'champion' ? 'Champion' : 'Gatekeeper'}</span></span>
+              <span className="truncate">{p.full_name} <span className="text-[12px] text-hmm-ink-2">· {p.role === 'champion' ? 'Champion' : 'Gatekeeper'}</span></span>
             </label>
           ))}
         </div>
