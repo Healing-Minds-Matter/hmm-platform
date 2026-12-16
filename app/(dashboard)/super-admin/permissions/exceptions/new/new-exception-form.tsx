@@ -114,7 +114,7 @@ export function NewExceptionForm({ users, permissions, roleDefaults, onClose }: 
                       />
                       <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3">
                         <span>{p.label}</span>
-                        {hint && <small className="whitespace-nowrap text-[12px] text-hmm-muted">{hint}</small>}
+                        {hint && <small className="whitespace-nowrap text-[12px] text-hmm-ink-2">{hint}</small>}
                       </span>
                     </label>
                     )
