@@ -34,11 +34,12 @@ export function CoverHistory({ delegations }: { delegations: Delegation[] | null
       <p className="m-0 border-b border-hmm-line px-[18px] py-2.5 text-[12.5px] text-hmm-ink-2 max-sm:px-4">
         Who has covered for you, newest first. Dates are Sri Lanka time.
       </p>
-      <ScrollTable label="Cover history" minWidth={600} className={`${PINNED} overflow-x-auto`}>
+      <ScrollTable label="Cover history" minWidth={500} className={`${PINNED} overflow-x-auto`}>
         <table className="w-full border-collapse text-[13.5px] text-hmm-ink">
           <thead>
             <tr>
-              <th scope="col" className={TH}>Covered by</th>
+              {/* Narrow on phones, so a date fits beside the pinned name. */}
+              <th scope="col" className={`${TH} max-sm:w-[140px]`}>Covered by</th>
               <th scope="col" className={TH}>From</th>
               <th scope="col" className={TH}>Until</th>
               <th scope="col" className={TH}>Status</th>

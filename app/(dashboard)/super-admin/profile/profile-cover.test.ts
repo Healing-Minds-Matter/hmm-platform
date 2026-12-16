@@ -123,6 +123,10 @@ describe('network figures', () => {
 })
 
 describe('page decisions (HMM-475)', () => {
+  it('QA 16 Dec fix: the pinned name column stays narrow on phones', () => {
+    expect(read('cover-history.tsx')).toContain('max-sm:w-[140px]')
+  })
+
   it('QA 16 Dec fix: with two cards across, the third fills the row (Tailwind spells it @max-3xl)', () => {
     expect(read('profile-cards.tsx')).toContain('@lg:@max-3xl:col-span-2')
   })
