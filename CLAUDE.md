@@ -114,7 +114,8 @@ address and confirmed delivered.
   view-only), and the Super Admin Gatekeepers page has no user story behind
   it. Both were explicit user requests.
 - **Session limits** live in `lib/session-policy.ts`; they are enforced in
-  the browser and in `middleware.ts`.
+  the browser and in `middleware.ts`. "Keep me signed in" (7 days, no idle
+  sign-out) is for Champions only and tied to one sign-in (HMM-494).
 - **Form errors:** `hooks/use-form-errors.tsx` + `components/field-error.tsx`;
   actions return `fieldErrors`. React Compiler lint: destructure
   `{ bindForm, onSubmit }` — never `fe.bindForm` in JSX.

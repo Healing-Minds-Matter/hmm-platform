@@ -4,7 +4,7 @@ import { useState, useCallback, useEffect, useRef, useTransition } from 'react'
 import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import Image from 'next/image'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { helpHrefFor } from '@/lib/help/topics'
 import { SHOW_HEADER_SEARCH } from '@/lib/header-search'
 import { SUPER_ADMIN_MANUAL } from '@/lib/help/manual-super-admin'
@@ -379,6 +379,7 @@ export function DashboardClientLayout({
   profile,
   bell,
   signedInAt,
+  keepSignedIn,
   initialTheme,
   initialSidebarCollapsed,
 }: {
@@ -386,9 +387,11 @@ export function DashboardClientLayout({
   profile: Profile
   bell: { notifications: BellNotification[]; unread: number }
   signedInAt: number | null
+  keepSignedIn: boolean
   initialTheme: Theme
   initialSidebarCollapsed: boolean
 }) {
+  const router = useRouter()
   const [, startTransition]  = useTransition()
   const [collapsed, setCollapsed] = useState(initialSidebarCollapsed)
   // Fix Q1: phone/tablet menu (below 1024px the sidebar is hidden).
@@ -399,12 +402,18 @@ export function DashboardClientLayout({
   // Story 1.4 Sc04 / sheet row 5: idle (30 min) or maximum (12 h) sign-out
   // goes to the user's own login page with ?error=session_expired.
   const handleTimeout = useCallback(() => {
-    startTransition(() => sessionTimeoutLogoutAction())
-  }, [])
+    startTransition(async () => {
+      // Only returns when a newer "Keep me signed in" sign-in is still valid:
+      // reload this tab's limits instead of signing out.
+      const result = await sessionTimeoutLogoutAction()
+      if (result?.stillSignedIn) router.refresh()
+    })
+  }, [router])
   const handleHeartbeat = useCallback(() => { void sessionHeartbeatAction() }, [])
 
   const { showWarning, secondsLeft, stayActive } = useSessionTimeout({
     signedInAt,
+    keepSignedIn,
     onTimeout:   handleTimeout,
     onHeartbeat: handleHeartbeat,
   })

@@ -13,6 +13,7 @@ vi.mock('@/lib/supabase/server', () => ({
   createClient: async () => ({
     auth: {
       getUser: async () => ({ data: { user: s.role ? { id: 'u1' } : null } }),
+      getSession: async () => ({ data: { session: null } }),
       signOut: async (opts?: { scope?: string }) => { s.signOutScopes.push(opts?.scope) },
     },
     from: () => ({ select: () => ({ eq: () => ({ single: async () => ({ data: { role: s.role } }) }) }) }),
