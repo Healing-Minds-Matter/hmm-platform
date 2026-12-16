@@ -52,7 +52,7 @@ describe('profile helpers', () => {
 })
 
 describe('cover while away', () => {
-  const d = (o: Partial<Delegation>): Delegation => ({ starts_at: '2026-12-01T00:00:00Z', ends_at: '2026-12-20T00:00:00Z', ended_early_at: null, delegate_name: 'Test Delegate', ...o })
+  const d = (o: Partial<Delegation>): Delegation => ({ starts_at: '2026-12-01T00:00:00Z', ends_at: '2026-12-20T00:00:00Z', ended_early_at: null, ended_reason: null, delegate_name: 'Test Delegate', delegate_role: 'champion', ...o })
 
   it('works out each delegation status', () => {
     expect(delegationStatus(d({}), NOW)).toBe('active')
@@ -62,12 +62,12 @@ describe('cover while away', () => {
   })
 
   it('says who has your access now, or next', () => {
-    expect(coverSummary([d({})], NOW)).toEqual({ state: 'active', text: 'Test Delegate has your access until Dec 20, 2026.' })
+    expect(coverSummary([d({})], NOW)).toEqual({ state: 'active', text: 'Test Delegate has your access until 20 Dec 2026.' })
     const later = [
       d({ starts_at: '2026-12-28T00:00:00Z', ends_at: '2027-01-05T00:00:00Z', delegate_name: 'Second' }),
       d({ starts_at: '2026-12-15T00:00:00Z', ends_at: '2026-12-18T00:00:00Z', delegate_name: 'First' }),
     ]
-    expect(coverSummary(later, NOW).text).toBe('First will have your access from Dec 15, 2026 to Dec 18, 2026.')
+    expect(coverSummary(later, NOW).text).toBe('First will have your access from 15 Dec 2026 to 18 Dec 2026.')
   })
 
   it('says when there is no cover, and when it could not be loaded', () => {
