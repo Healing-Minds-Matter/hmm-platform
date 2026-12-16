@@ -63,8 +63,7 @@ export function CreateChampionForm({ clubs, onClose }: { clubs: Club[]; onClose?
 
             <p className="m-0 flex items-start gap-2.5 rounded-xl bg-hmm-navy-soft px-3.5 py-3 text-[12.5px] leading-[1.45] text-hmm-ink-2">
               <Icon className="mt-px h-4 w-4 flex-none text-hmm-link">{SI.mail}</Icon>
-              An invitation and temporary login credentials will be automatically emailed to the champion upon
-              creation. Single-club assignment is enforced on activation.
+              We&apos;ll email the Champion a link to set their own password. Each Champion can belong to only one club.
             </p>
           </div>
 
