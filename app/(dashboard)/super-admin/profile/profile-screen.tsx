@@ -1,15 +1,16 @@
 // The redesigned Super Admin Profile page (HMM-349, portal redesign Dec 2026).
 // Same look as the redesigned Champion and Club pages: header, a left panel
-// with the account, sign-in, role and cover sections, and a card with the
-// Personal details tab. The summary cards and the Cover history tab from the
-// design come later (HMM-475): the right column is a stack, so they can go
-// above the tab card without moving anything else.
+// with the account, sign-in, role and cover sections, and a right column with
+// the summary cards above a card with the Personal details and Cover history
+// tabs (HMM-475).
 
 import Link from 'next/link'
 import type { CSSProperties, ReactNode } from 'react'
 import { Icon } from '@/components/hmm/ui'
 import type { AccessGroup } from '@/lib/access-list'
 import { CopyEmailButton } from './copy-email-button'
+import { CoverHistory } from './cover-history'
+import { ProfileCards } from './profile-cards'
 import { ProfileDetailsCard } from './profile-details-card'
 import { SheetLink } from './sheet-link'
 import type { ProfileScreenData } from './load-profile'
@@ -181,9 +182,12 @@ export function ProfileScreen({ data }: { data: ProfileScreenData }) {
           </Section>
         </aside>
 
-        {/* ── Right column (summary cards go above the tab card later, HMM-475) ── */}
+        {/* ── Right column ── */}
         <div className="flex min-w-0 flex-col gap-5">
+          <ProfileCards delegations={delegations} />
           <ProfileDetailsCard
+            coverCount={delegations?.length}
+            coverHistory={<CoverHistory delegations={delegations} />}
             saved={{
               full_name: profile.full_name,
               title: profile.title ?? '',

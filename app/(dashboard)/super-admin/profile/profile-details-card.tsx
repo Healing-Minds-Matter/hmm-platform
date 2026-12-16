@@ -1,11 +1,13 @@
 'use client'
 
-// The Personal details tab of the redesigned Profile page (HMM-349). Same
+// The tab card of the redesigned Profile page: Personal details (HMM-349) and
+// Cover history (HMM-475, rendered on the server and passed in). Same
 // server action and rules as the old form (updateProfileAction): full name
 // required, 100 / 150 / 200 character limits, phone format and "already in
 // use" checks on the server. New from the design: Discard and Save stay off
 // until something changes, with a "You have unsaved changes" note.
-// The Cover history tab joins this tab bar later (HMM-475).
+// Both tabs stay on the page and the other one is hidden, so switching tabs
+// never loses unsaved changes or field messages.
 
 import { useActionState, useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
@@ -32,7 +34,12 @@ const trimAll = (d: ProfileDraft): ProfileDraft => ({
 
 type Notice = 'saved' | 'discarded' | null
 
-export function ProfileDetailsCard({ saved: initial }: { saved: ProfileDraft }) {
+export function ProfileDetailsCard({ saved: initial, coverHistory, coverCount }: {
+  saved: ProfileDraft
+  coverHistory: ReactNode
+  /** Left out when the cover could not be loaded. */
+  coverCount?: number
+}) {
   const router = useRouter()
   const [state, formAction, isPending] = useActionState(updateProfileAction, null)
   const fe = useFormErrors(state)
@@ -89,10 +96,10 @@ export function ProfileDetailsCard({ saved: initial }: { saved: ProfileDraft }) 
           strip must not scroll up and down (the tabs' -1px margin showed a
           small vertical scrollbar on Windows, QA 8 Dec). */}
       <div className="[&_[role=tab]:focus-visible]:outline-solid [&_[role=tablist]]:overflow-y-hidden">
-        <TabBar label="Profile sections" idBase="profile" tabs={[{ id: 'details', label: 'Personal details' }]} value={tab} onChange={setTab} />
+        <TabBar label="Profile sections" idBase="profile" tabs={[{ id: 'details', label: 'Personal details' }, { id: 'cover', label: 'Cover history', count: coverCount }]} value={tab} onChange={setTab} />
       </div>
       <TabPanel idBase="profile" value={tab}>
-        <div className="px-[22px] pb-[22px] pt-[18px] max-sm:px-4">
+        <div hidden={tab !== 'details'} className="px-[22px] pb-[22px] pt-[18px] max-sm:px-4">
           <p className="mb-4 text-[13px] leading-normal text-hmm-ink-2">Shown to Champions when you contact them.</p>
 
           <form ref={bindForm} noValidate onSubmit={checkThen(submit)} aria-busy={isPending}>
@@ -156,6 +163,7 @@ export function ProfileDetailsCard({ saved: initial }: { saved: ProfileDraft }) 
             </FormErrorsProvider>
           </form>
         </div>
+        <div hidden={tab !== 'cover'}>{coverHistory}</div>
       </TabPanel>
     </section>
   )

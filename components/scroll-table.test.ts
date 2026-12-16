@@ -78,6 +78,8 @@ const SUPER_ADMIN_TABLE_FILES = [
   'app/(dashboard)/super-admin/permissions/exceptions/page.tsx',
   'app/(dashboard)/super-admin/permissions/groups/page.tsx',
   'app/(dashboard)/super-admin/permissions/groups/[id]/page.tsx',
+  // Profile (HMM-475): the Cover history tab.
+  'app/(dashboard)/super-admin/profile/cover-history.tsx',
   'app/(dashboard)/super-admin/resources/categories/page.tsx',
   // Resources redesign (HMM-340): the list, and the Manage categories sheet.
   'app/(dashboard)/super-admin/resources/resources-list.tsx',

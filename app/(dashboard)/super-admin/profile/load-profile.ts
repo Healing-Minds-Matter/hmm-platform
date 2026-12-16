@@ -4,7 +4,8 @@ import { createClient } from '@/lib/supabase/server'
 import { loginPath } from '@/lib/login-redirect.server'
 import { syncProfileEmail } from '@/lib/email-sync.server'
 import { groupAccessList, type AccessGroup, type AccessRow } from '@/lib/access-list'
-import type { Delegation } from './profile-model'
+import { loadDashboardKpis } from '@/lib/dashboard-kpis.server'
+import { networkFigures, type Delegation, type NetworkFigures } from './profile-model'
 
 export type ProfileScreenData = {
   profile: {
@@ -48,7 +49,7 @@ export async function loadProfileScreen(): Promise<ProfileScreenData> {
     supabase.rpc('my_password_changed_at'),
     supabase
       .from('role_delegations')
-      .select('starts_at, ends_at, ended_early_at, delegate:profiles!role_delegations_delegate_id_fkey(full_name)')
+      .select('starts_at, ends_at, ended_early_at, ended_reason, delegate:profiles!role_delegations_delegate_id_fkey(full_name, role)')
       .eq('delegator_id', user.id)
       .order('starts_at', { ascending: false }),
     // Sheet row 62: the effective permissions, never a fixed list.
@@ -63,7 +64,14 @@ export async function loadProfileScreen(): Promise<ProfileScreenData> {
     ? null
     : (delegationsRes.data ?? []).map(d => {
         const delegate = Array.isArray(d.delegate) ? d.delegate[0] : d.delegate
-        return { starts_at: d.starts_at, ends_at: d.ends_at, ended_early_at: d.ended_early_at, delegate_name: delegate?.full_name ?? null }
+        return {
+          starts_at: d.starts_at,
+          ends_at: d.ends_at,
+          ended_early_at: d.ended_early_at,
+          ended_reason: d.ended_reason,
+          delegate_name: delegate?.full_name ?? null,
+          delegate_role: delegate?.role ?? null,
+        }
       })
 
   return {
@@ -73,5 +81,21 @@ export async function loadProfileScreen(): Promise<ProfileScreenData> {
     passwordChangedAt: pwRes.error ? undefined : ((pwRes.data as string | null) ?? null),
     delegations,
     access: accessRes.error ? null : groupAccessList((accessRes.data ?? []) as AccessRow[]),
+  }
+}
+
+/**
+ * The network figures for the first two cards (HMM-475): the Dashboard's own
+ * read, with the signed-in user's client, so access rules apply as there.
+ * Null = could not be loaded. Loaded apart from the rest of the page, so the
+ * form never waits for it.
+ */
+export async function loadNetworkFigures(): Promise<NetworkFigures | null> {
+  try {
+    const kpis = await loadDashboardKpis(await createClient())
+    // A failed clubs read comes back as no clubs at all: don't show it as 0.
+    return kpis.clubs.total === 0 ? null : networkFigures(kpis)
+  } catch {
+    return null
   }
 }
