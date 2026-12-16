@@ -18,10 +18,12 @@ import { orgDateOf } from '@/lib/announcement-schedule'
 import { CONTROL, LABEL } from '@/components/hmm/ui'
 import type { ClubOption } from '@/app/(dashboard)/super-admin/events/event-clubs-field'
 import { RING } from './announcement-parts'
+import { goLiveText } from './app-preview'
 
 export const ERR = 'mt-0! text-hmm-err!'
 export const INPUT = `${CONTROL} h-[42px] px-3`
-const HELP = 'text-[12px] text-hmm-muted'
+// ink-2, not muted: muted is under 4.5:1 on the sections' soft background.
+const HELP = 'text-[12px] text-hmm-ink-2'
 const CHECK = 'h-4 w-4 flex-none accent-[var(--hmm-amber)]'
 
 export function Required() {
@@ -144,7 +146,7 @@ export function ClubsField({ clubs, defaultAllClubs = false, defaultClubIds = []
           <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search clubs…" aria-label="Search clubs" className={`${CONTROL} h-9 px-3`} />
           <div className="grid max-h-44 grid-cols-2 gap-x-4 gap-y-1.5 overflow-y-auto max-sm:grid-cols-1">
             {options.length === 0 ? (
-              <p className="col-span-full m-0 text-[12.5px] text-hmm-muted">No clubs match “{query}”.</p>
+              <p className="col-span-full m-0 text-[12.5px] text-hmm-ink-2">No clubs match “{query}”.</p>
             ) : options.map(c => (
               <label key={c.id} className="flex min-w-0 items-center gap-2 text-[13.5px] text-hmm-ink">
                 <input type="checkbox" checked={selected.includes(c.id)} onChange={() => toggle(c.id)} className={CHECK} />
@@ -199,22 +201,22 @@ export function PeopleField({ clubIds, selected, onChange }: { clubIds: string[]
   if (!clubIds.length) return null
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
-      <legend className={`${LABEL} mb-1.5`}>Specific people <span className="font-normal text-hmm-muted">(optional)</span></legend>
+      <legend className={`${LABEL} mb-1.5`}>Specific people <span className="font-normal text-hmm-ink-2">(optional)</span></legend>
       {chosen.map(id => <input key={id} type="hidden" name="recipient_ids" value={id} />)}
       <div className="flex flex-col gap-2 rounded-xl border border-hmm-line bg-hmm-surface p-3">
         <small className={HELP}>Leave everyone unticked to send it to all Champions and Gatekeepers in the chosen club{clubIds.length === 1 ? '' : 's'}.</small>
         <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search people…" aria-label="Search people" className={`${CONTROL} h-9 px-3`} />
         <div className="grid max-h-44 grid-cols-2 gap-x-4 gap-y-1.5 overflow-y-auto max-sm:grid-cols-1" aria-live="polite">
           {loadedFor !== key ? (
-            <p className="col-span-full m-0 text-[12.5px] text-hmm-muted">Loading people…</p>
+            <p className="col-span-full m-0 text-[12.5px] text-hmm-ink-2">Loading people…</p>
           ) : failed ? (
             <p className="col-span-full m-0 text-[12.5px] text-hmm-err">Couldn’t load the people in these clubs. Check your connection and try again.</p>
           ) : shown.length === 0 ? (
-            <p className="col-span-full m-0 text-[12.5px] text-hmm-muted">{people.length ? `No one matches “${query}”.` : 'No active Champions or Gatekeepers in the chosen clubs.'}</p>
+            <p className="col-span-full m-0 text-[12.5px] text-hmm-ink-2">{people.length ? `No one matches “${query}”.` : 'No active Champions or Gatekeepers in the chosen clubs.'}</p>
           ) : shown.map(p => (
             <label key={p.id} className="flex min-w-0 items-center gap-2 text-[13.5px] text-hmm-ink">
               <input type="checkbox" checked={chosen.includes(p.id)} onChange={() => toggle(p.id)} className={CHECK} />
-              <span className="truncate">{p.full_name} <span className="text-[12px] text-hmm-muted">· {p.role === 'champion' ? 'Champion' : 'Gatekeeper'}</span></span>
+              <span className="truncate">{p.full_name} <span className="text-[12px] text-hmm-ink-2">· {p.role === 'champion' ? 'Champion' : 'Gatekeeper'}</span></span>
             </label>
           ))}
         </div>
@@ -260,13 +262,17 @@ export function RecipientLine({ audience, allClubs, clubIds, recipientIds }: { a
 // ── When it shows: publish now or on a date, and an optional end ───────────
 // Sri Lanka time. lib/announcement-schedule.ts checks the same rules on the
 // server. Edit: the stored publication moment is kept unless changed.
-export function ScheduleField({ publishIso, expiryIso }: { publishIso?: string | null; expiryIso?: string | null }) {
-  const today = orgDateOf(new Date())
+export function ScheduleField({ publishIso, expiryIso, published }: { publishIso?: string | null; expiryIso?: string | null; published?: boolean }) {
+  const now = new Date()
+  const today = orgDateOf(now)
   const pub = publishIso ? isoToOrgDateTime(publishIso) : null
   const exp = expiryIso ? isoToOrgDateTime(expiryIso) : null
   const [mode, setMode] = useState<'now' | 'later'>(pub ? 'later' : 'now')
   const [pubDate, setPubDate] = useState(pub?.date ?? '')
+  const [pubTime, setPubTime] = useState(pub?.time ?? '')
   const [hasExpiry, setHasExpiry] = useState(!!exp)
+  const [expDate, setExpDate] = useState(exp?.date ?? '')
+  const [expTime, setExpTime] = useState(exp?.time ?? '')
   // An already-live announcement keeps its (past) date unless changed.
   const minDate = pub && pub.date < today ? pub.date : today
   const timeHelp = pubDate === today ? 'Required today — later than now.' : 'Optional — start of the day if left empty.'
@@ -289,7 +295,7 @@ export function ScheduleField({ publishIso, expiryIso }: { publishIso?: string |
           </div>
           <div className="flex min-w-0 flex-col gap-1.5">
             <label htmlFor="publish_time" className={LABEL}>Time (Sri Lanka){pubDate === today && <Required />}</label>
-            <input id="publish_time" type="time" name="publish_time" required={pubDate === today} defaultValue={pub?.time ?? ''} aria-describedby="publish-time-hint" className={INPUT} />
+            <input id="publish_time" type="time" name="publish_time" required={pubDate === today} value={pubTime} onChange={e => setPubTime(e.target.value)} aria-describedby="publish-time-hint" className={INPUT} />
             <FieldError name="publish_time" className={ERR} />
             <small id="publish-time-hint" className={HELP}>{timeHelp}</small>
           </div>
@@ -300,17 +306,23 @@ export function ScheduleField({ publishIso, expiryIso }: { publishIso?: string |
         <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
           <div className="flex min-w-0 flex-col gap-1.5">
             <label htmlFor="expiry_date" className={LABEL}>Expiry date<Required /></label>
-            <input id="expiry_date" type="date" name="expiry_date" required min={mode === 'later' && pubDate ? pubDate : today} defaultValue={exp?.date ?? ''} className={INPUT} />
+            <input id="expiry_date" type="date" name="expiry_date" required min={mode === 'later' && pubDate ? pubDate : today} value={expDate} onChange={e => setExpDate(e.target.value)} className={INPUT} />
             <FieldError name="expiry_date" className={ERR} />
           </div>
           <div className="flex min-w-0 flex-col gap-1.5">
             <label htmlFor="expiry_time" className={LABEL}>Time (Sri Lanka)</label>
-            <input id="expiry_time" type="time" name="expiry_time" defaultValue={exp?.time ?? ''} aria-describedby="expiry-time-hint" className={INPUT} />
+            <input id="expiry_time" type="time" name="expiry_time" value={expTime} onChange={e => setExpTime(e.target.value)} aria-describedby="expiry-time-hint" className={INPUT} />
             <FieldError name="expiry_time" className={ERR} />
             <small id="expiry-time-hint" className={HELP}>Optional — end of the day if left empty.</small>
           </div>
         </div>
       )}
+      <p aria-live="polite" className="m-0 rounded-xl bg-hmm-navy-soft px-3 py-2 text-[12.5px] font-medium text-hmm-navy">
+        {goLiveText({
+          mode, publishDate: pubDate, publishTime: pubTime, hasExpiry, expiryDate: expDate, expiryTime: expTime,
+          existingPublishIso: publishIso, published,
+        }, now)}
+      </p>
     </>
   )
 }
