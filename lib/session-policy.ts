@@ -12,9 +12,21 @@ export const SESSION_IDLE_TIMEOUT_MS = 30 * 60 * 1000
 export const SESSION_WARNING_MS = 2 * 60 * 1000
 /** Signed out this long after signing in, however active the user is. */
 export const SESSION_MAX_AGE_MS = 12 * 60 * 60 * 1000
+/**
+ * The limit for a Champion who ticked "Keep me signed in" (HMM-494): no idle
+ * sign-out, and a new sign-in this long after signing in, however often they
+ * visit. Super Admins always get the normal limits above.
+ */
+export const KEEP_SIGNED_IN_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
 
 /** httpOnly cookie holding the time (ms since epoch) of the user's last request. */
 export const LAST_ACTIVE_COOKIE = 'hmm_last_active'
+/**
+ * httpOnly cookie set when "Keep me signed in" was ticked. It holds the ID of
+ * that one sign-in, so a leftover cookie never extends a later sign-in or
+ * another person's on the same computer. Read it through isKeptSignIn().
+ */
+export const KEEP_SIGNED_IN_COOKIE = 'hmm_keep_signed_in'
 /** localStorage key shared by every open tab: the time of the user's last activity. */
 export const LAST_ACTIVITY_STORAGE_KEY = 'hmm:last-activity'
 
@@ -23,16 +35,20 @@ export type SessionEnd = 'idle' | 'max_age' | null
 /**
  * Whether a session has ended, and why. `lastActiveAt`/`signedInAt` are ms
  * since epoch; a missing value never ends the session on its own.
+ * `keepSignedIn` comes from isKeptSignIn().
  */
-export function sessionEnded(now: number, lastActiveAt: number | null, signedInAt: number | null): SessionEnd {
-  if (signedInAt !== null && now - signedInAt >= SESSION_MAX_AGE_MS) return 'max_age'
+export function sessionEnded(now: number, lastActiveAt: number | null, signedInAt: number | null, keepSignedIn = false): SessionEnd {
+  const maxAge = keepSignedIn ? KEEP_SIGNED_IN_MAX_AGE_MS : SESSION_MAX_AGE_MS
+  if (signedInAt !== null && now - signedInAt >= maxAge) return 'max_age'
+  if (keepSignedIn) return null
   if (lastActiveAt !== null && now - lastActiveAt >= SESSION_IDLE_TIMEOUT_MS) return 'idle'
   return null
 }
 
 /** What the browser timer should show at `now`. */
-export function idleState(now: number, lastActivityAt: number, signedInAt: number | null): 'active' | 'warning' | 'expired' {
-  if (sessionEnded(now, lastActivityAt, signedInAt)) return 'expired'
+export function idleState(now: number, lastActivityAt: number, signedInAt: number | null, keepSignedIn = false): 'active' | 'warning' | 'expired' {
+  if (sessionEnded(now, lastActivityAt, signedInAt, keepSignedIn)) return 'expired'
+  if (keepSignedIn) return 'active'
   const idleFor = now - lastActivityAt
   if (idleFor >= SESSION_IDLE_TIMEOUT_MS - SESSION_WARNING_MS) return 'warning'
   return 'active'
@@ -49,16 +65,40 @@ export function secondsUntilIdleSignOut(now: number, lastActivityAt: number): nu
  * refreshes. Null when the token can't be read.
  */
 export function signedInAtFromAccessToken(accessToken: string | null | undefined): number | null {
-  if (!accessToken) return null
-  const part = accessToken.split('.')[1]
+  const amr = readClaims(accessToken)?.amr
+  const stamps = Array.isArray(amr)
+    ? amr.map((a: { timestamp?: unknown }) => Number(a?.timestamp)).filter((t: number) => Number.isFinite(t) && t > 0)
+    : []
+  if (!stamps.length) return null
+  return Math.min(...stamps) * 1000
+}
+
+/**
+ * The ID of this sign-in, from the access token's `session_id` claim. It stays
+ * the same across token refreshes and is new for every sign-in. Null when the
+ * token can't be read.
+ */
+export function signInIdFromAccessToken(accessToken: string | null | undefined): string | null {
+  const id = readClaims(accessToken)?.session_id
+  return typeof id === 'string' && id ? id : null
+}
+
+/**
+ * Whether "Keep me signed in" applies: a Champion, whose cookie names this
+ * very sign-in. Anything missing, unreadable or different means no, and so
+ * does an unknown sign-in time (the 7 days couldn't be counted).
+ */
+export function isKeptSignIn(cookie: string | null | undefined, accessToken: string | null | undefined, role: string | null | undefined): boolean {
+  return role === 'champion' && !!cookie
+    && cookie === signInIdFromAccessToken(accessToken)
+    && signedInAtFromAccessToken(accessToken) !== null
+}
+
+function readClaims(accessToken: string | null | undefined): { amr?: unknown; session_id?: unknown } | null {
+  const part = accessToken?.split('.')[1]
   if (!part) return null
   try {
-    const json = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '=')))
-    const stamps = Array.isArray(json.amr)
-      ? json.amr.map((a: { timestamp?: unknown }) => Number(a?.timestamp)).filter((t: number) => Number.isFinite(t) && t > 0)
-      : []
-    if (!stamps.length) return null
-    return Math.min(...stamps) * 1000
+    return JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '=')))
   } catch {
     return null
   }
