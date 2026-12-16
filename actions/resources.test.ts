@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Create/Edit Resource with managed categories (sheet row 26) and field-level
 // errors (sheet row 32). The database is faked; its own rules (inactive
@@ -76,6 +77,34 @@ describe('create resource', () => {
       .toEqual({ title: 'Title is required.' })
     expect((await createResourceAction(null, articleForm({ category_id: 'active', content_text: '' })))?.fieldErrors)
       .toEqual({ content_text: 'Provide article content or an external link.' })
+  })
+})
+
+// HMM-491: the Create form has no publication date, so it defaults to today in
+// Sri Lanka. The server runs on UTC, which is still on yesterday until 05:30.
+describe('default publication date of a new resource', () => {
+  afterEach(() => { vi.useRealTimers() })
+
+  async function savedDate(now: string, fields: Record<string, string> = {}) {
+    vi.useFakeTimers({ now: new Date(now), toFake: ['Date'] })
+    const f = articleForm({ category_id: 'active' })
+    f.delete('publication_date')
+    for (const [k, v] of Object.entries(fields)) f.set(k, v)
+    expect(await createResourceAction(null, f)).toEqual({ success: true })
+    return db.inserts[0].publication_date
+  }
+
+  it.each(['publish', 'draft'])('is the Sri Lanka date at 05:00 in Sri Lanka (23:30 UTC the day before): %s', async (intent) => {
+    expect(await savedDate('2026-12-14T23:30:00Z', { intent })).toBe('2026-12-15')
+  })
+  it('is the same day at midday', async () => {
+    expect(await savedDate('2026-12-15T06:30:00Z')).toBe('2026-12-15')
+  })
+  it('keeps a date that was sent with the form', async () => {
+    expect(await savedDate('2026-12-14T23:30:00Z', { publication_date: '2027-01-20' })).toBe('2027-01-20')
+  })
+  it('is never worked out from the UTC date (source guard)', () => {
+    expect(readFileSync('actions/resources.ts', 'utf8')).not.toMatch(/toISOString\(\)\s*\.slice\(0,\s*10\)/)
   })
 })
 
