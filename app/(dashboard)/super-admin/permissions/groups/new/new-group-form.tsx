@@ -2,20 +2,31 @@
 
 import { useActionState } from 'react'
 import { useSubmitWithoutReset } from '@/hooks/use-submit-without-reset'
-import { createGroupAction } from '@/actions/permissions'
+import { createGroupAction, type GroupActionState } from '@/actions/permissions'
 import { FormErrorsProvider, useFormErrors } from '@/hooks/use-form-errors'
 import { FieldError } from '@/components/field-error'
 import { formLevelError } from '@/lib/form-errors'
 import { SHEET_FORM, SheetBody, SheetFooter, SheetSection } from '@/components/hmm/side-sheet'
+import { useSavedMessage } from '@/components/hmm/saved-message'
 import { CONTROL, HI, Icon, LABEL } from '@/components/hmm/ui'
 import { BTN_P, BTN_S, P } from '../../perm-ui'
+import { PERMISSIONS_PATH, SAVED, redirectPath } from '../../permissions-view'
 
 const ERR_FIELD = 'mt-0! text-hmm-err!'
 
 // Create group (portal redesign, HMM-346). On success the server opens the
 // new group's page, where members and permissions are set.
 export function NewGroupForm({ onClose }: { onClose: () => void }) {
-  const [state, formAction, isPending] = useActionState(createGroupAction, null)
+  const showSaved = useSavedMessage()
+  const [state, formAction, isPending] = useActionState(async (prev: GroupActionState, fd: FormData) => {
+    try {
+      return await createGroupAction(prev, fd)
+    } catch (e) {
+      // Saved = the server opens the new group's page. Any other redirect (e.g. to sign in) isn't a save.
+      if (redirectPath(e)?.startsWith(`${PERMISSIONS_PATH}/groups/`)) showSaved(SAVED.groupCreated)
+      throw e
+    }
+  }, null)
   const fe = useFormErrors(state)
   const { bindForm, onSubmit: checkThen } = fe
   const submit = useSubmitWithoutReset(formAction)

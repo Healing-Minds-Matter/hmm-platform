@@ -2,7 +2,9 @@
 
 import { useId, useState, useTransition } from 'react'
 import { updateRoleDefaultAction } from '@/actions/permissions'
+import { useSavedMessage } from '@/components/hmm/saved-message'
 import { saveRoleDefault } from '@/lib/role-default-save'
+import { roleDefaultSaved } from './permissions-view'
 
 // A role default's on/off switch. Saves at once; if the save fails the switch
 // flips back and says why (Fix L). The design has no error state, so the
@@ -22,6 +24,7 @@ export function RoleDefaultToggle({
   const [enabled, setEnabled] = useState(initialEnabled)
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
+  const showSaved = useSavedMessage()
   const errorId = useId()
 
   function toggle() {
@@ -38,6 +41,8 @@ export function RoleDefaultToggle({
         // Fix L: the save didn't happen, so put the switch back and say why.
         setEnabled(!next)
         setError(failure)
+      } else {
+        showSaved(roleDefaultSaved(role, next))
       }
     })
   }

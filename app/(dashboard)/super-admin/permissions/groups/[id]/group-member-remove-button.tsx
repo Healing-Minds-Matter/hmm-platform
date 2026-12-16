@@ -3,12 +3,14 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ConfirmDialog } from '@/components/hmm/confirm-dialog'
+import { useSavedMessage } from '@/components/hmm/saved-message'
 import { removeGroupMemberAction } from '@/actions/permissions'
 import { BTN_D, BTN_SM } from '../../perm-ui'
-import { confirmWith, removeMemberMessage } from '../../permissions-view'
+import { SAVED, confirmWith, removeMemberMessage } from '../../permissions-view'
 
 export function GroupMemberRemoveButton({ groupId, groupName, userId, name }: { groupId: string; groupName: string; userId: string; name: string | null }) {
   const [open, setOpen] = useState(false)
+  const showSaved = useSavedMessage()
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className={`${BTN_D} ${BTN_SM}`}>
@@ -24,7 +26,7 @@ export function GroupMemberRemoveButton({ groupId, groupName, userId, name }: { 
           confirmLabel="Yes, remove"
           pendingLabel="Removing…"
           tone="danger"
-          onConfirm={confirmWith(removeGroupMemberAction, { group_id: groupId, user_id: userId })}
+          onConfirm={confirmWith(removeGroupMemberAction, { group_id: groupId, user_id: userId }, () => showSaved(SAVED.memberRemoved))}
           onClose={() => setOpen(false)}
         >
           {removeMemberMessage(name, groupName)}
