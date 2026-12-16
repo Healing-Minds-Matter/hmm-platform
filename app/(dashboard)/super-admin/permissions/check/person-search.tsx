@@ -10,19 +10,24 @@ import { useId, useRef, useState, useTransition } from 'react'
 import { searchAssignableUsersAction, type AssignableUserMatch } from '@/actions/permissions'
 import { CONTROL, HI, Icon, LABEL } from '@/components/hmm/ui'
 import { Avatar } from '../perm-ui'
-import { FOCUS_RING, roleName } from '../permissions-view'
+import { FOCUS_RING, isNextRedirect, roleName } from '../permissions-view'
 
 export function PersonSearch({ currentId }: { currentId?: string }) {
   const router = useRouter()
   const id = useId()
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<AssignableUserMatch[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
   const [opening, startOpening] = useTransition()
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  // Goes up on every keystroke and choice: an answer to an older search is ignored.
+  const latest = useRef(0)
 
   function onChange(value: string) {
+    const search = ++latest.current
     setQuery(value)
+    setError(null)
     clearTimeout(timer.current)
     if (value.trim().length < 2) {
       setResults(null)
@@ -30,12 +35,23 @@ export function PersonSearch({ currentId }: { currentId?: string }) {
     }
     timer.current = setTimeout(() => {
       startTransition(async () => {
-        setResults(await searchAssignableUsersAction(value))
+        try {
+          const found = await searchAssignableUsersAction(value)
+          if (search === latest.current) setResults(found)
+        } catch (e) {
+          // A redirect (e.g. to sign in) is for Next to follow.
+          if (isNextRedirect(e)) throw e
+          if (search !== latest.current) return
+          setResults(null)
+          setError('Couldn’t reach the server. Check your connection and try again.')
+        }
       })
     }, 250)
   }
 
   function choose(userId: string) {
+    latest.current++
+    clearTimeout(timer.current)
     setResults(null)
     setQuery('')
     startOpening(() => router.replace(`/super-admin/permissions/check?user=${userId}`, { scroll: false }))
@@ -55,12 +71,14 @@ export function PersonSearch({ currentId }: { currentId?: string }) {
           autoComplete="off"
           // Ready to type when the sheet opens; once a person is shown, focus stays on the sheet.
           autoFocus={!currentId}
-          aria-describedby={`${id}-status`}
+          aria-describedby={error ? `${id}-error ${id}-status` : `${id}-status`}
           className={`${CONTROL} h-10 pl-9 pr-3`}
         />
       </div>
+      {error && <p id={`${id}-error`} role="alert" className="m-0 text-[12px] leading-4 text-hmm-err">{error}</p>}
       <p id={`${id}-status`} role="status" className="m-0 min-h-[18px] text-[12px] text-hmm-muted">
         {opening ? 'Loading their access…'
+          : error ? ''
           : isPending ? 'Searching…'
           : results === null ? (query.trim().length === 1 ? 'Type at least 2 letters.' : '')
           : results.length === 0 ? `No active Champion or Gatekeeper matches “${query.trim()}”.`
