@@ -37,11 +37,13 @@ function writeShared(t: number) {
 interface Options {
   /** When this sign-in happened (ms since epoch), for the 12-hour limit; null if unknown. */
   signedInAt: number | null
+  /** "Keep me signed in" applies: no idle warning or sign-out, and 7 days instead of 12 hours. */
+  keepSignedIn: boolean
   onTimeout: () => void
   onHeartbeat: () => void
 }
 
-export function useSessionTimeout({ signedInAt, onTimeout, onHeartbeat }: Options) {
+export function useSessionTimeout({ signedInAt, keepSignedIn, onTimeout, onHeartbeat }: Options) {
   const lastActivity = useRef(0)
   const lastWrite = useRef(0)
   const lastHeartbeat = useRef(0)
@@ -78,6 +80,7 @@ export function useSessionTimeout({ signedInAt, onTimeout, onHeartbeat }: Option
 
   useEffect(() => {
     const now = Date.now()
+    ended.current = false // the limits changed: a newer sign-in in another tab
     lastActivity.current = Math.max(now, readShared() ?? 0)
     lastHeartbeat.current = now // the page load itself just reached the server
     writeShared(lastActivity.current)
@@ -91,7 +94,7 @@ export function useSessionTimeout({ signedInAt, onTimeout, onHeartbeat }: Option
       const shared = readShared()
       if (shared && shared > lastActivity.current) lastActivity.current = shared // activity in another tab
       const now = Date.now()
-      const state = idleState(now, lastActivity.current, signedInAt)
+      const state = idleState(now, lastActivity.current, signedInAt, keepSignedIn)
       if (state === 'expired') {
         ended.current = true
         onTimeoutRef.current()
@@ -111,7 +114,7 @@ export function useSessionTimeout({ signedInAt, onTimeout, onHeartbeat }: Option
       window.clearInterval(interval)
       ACTIVITY_EVENTS.forEach(e => window.removeEventListener(e, handleActivity, LISTEN))
     }
-  }, [markActive, signedInAt])
+  }, [markActive, signedInAt, keepSignedIn])
 
   return { showWarning, secondsLeft, stayActive }
 }

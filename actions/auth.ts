@@ -8,7 +8,11 @@ import { createClient } from '@/lib/supabase/server'
 import { syncProfileEmail } from '@/lib/email-sync.server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { FORGOT_PASSWORD_PATH, LOGIN_PATH, PORTAL_HINT_COOKIE, parsePortal, portalForRole, type Portal } from '@/lib/portals'
-import { LAST_ACTIVE_COOKIE, SESSION_MAX_AGE_MS } from '@/lib/session-policy'
+import {
+  KEEP_SIGNED_IN_COOKIE, KEEP_SIGNED_IN_MAX_AGE_MS, LAST_ACTIVE_COOKIE, SESSION_MAX_AGE_MS,
+  sessionEnded, signInIdFromAccessToken,
+} from '@/lib/session-policy'
+import { currentSignIn } from '@/lib/keep-signed-in.server'
 import { loginPath } from '@/lib/login-redirect.server'
 import {
   RESET_GRANT_COOKIE,
@@ -46,6 +50,8 @@ const LOGIN_INPUT = z.object({
   email: EMAIL,
   password: z.string({ error: REQUIRED }).min(1, REQUIRED).max(1024),
   portal: z.enum(['super_admin', 'champion']),
+  // A ticked checkbox sends 'on'; anything else counts as not ticked.
+  keepSignedIn: z.unknown().transform(v => v === 'on'),
 })
 const RESET_REQUEST_INPUT = EMAIL
 
@@ -60,13 +66,14 @@ export async function loginAction(
     email: formData.get('email'),
     password: formData.get('password'),
     portal: formData.get('portal') ?? 'super_admin',
+    keepSignedIn: formData.get('keep_signed_in'),
   })
   if (!parsed.success) {
     const { email, password } = parsed.error.flatten().fieldErrors
     if (email?.includes(REQUIRED) || password?.includes(REQUIRED)) return { error: 'Email and password are required.' }
     return { error: LOGIN_FAILED_MESSAGE }
   }
-  const { email, password, portal } = parsed.data
+  const { email, password, portal, keepSignedIn } = parsed.data
 
   // Review Finding 10: per-account and per-IP limits, checked before the
   // password ever reaches Supabase. Unknown emails are counted the same way.
@@ -75,7 +82,7 @@ export async function loginAction(
   if (!gate.ok) return { error: 'unavailable' in gate ? THROTTLE_UNAVAILABLE_MESSAGE : tooManyAttemptsMessage(gate.blockedUntil) }
 
   const supabase = await createClient()
-  const { error: signInError } = await supabase.auth.signInWithPassword({ email, password })
+  const { data: signIn, error: signInError } = await supabase.auth.signInWithPassword({ email, password })
 
   if (signInError) {
     // Supabase busy, down or unreachable: the password was never checked, so
@@ -134,7 +141,8 @@ export async function loginAction(
       await supabase.auth.signOut()
       return { error: 'This is a Champion account. Please sign in from the Champion login page.' }
     }
-    await startSessionCookies('champion')
+    // "Keep me signed in" is for Champions only (HMM-494).
+    await startSessionCookies('champion', keepSignedIn ? signInIdFromAccessToken(signIn?.session?.access_token) : null)
     redirect('/champion')
   }
 
@@ -309,6 +317,7 @@ export async function resetPasswordAction(
   // login page instead of being bounced straight to the dashboard by
   // middleware's "authenticated user hitting /login" rule.
   await supabase.auth.signOut()
+  await clearSessionCookies()
   ;(await cookies()).delete(RESET_GRANT_COOKIE)
 
   // Back to the account's own portal — a Champion sent to the Super Admin
@@ -546,10 +555,21 @@ const COOKIE_BASE = { httpOnly: true, sameSite: 'lax' as const, secure: process.
 
 // A fresh idle clock for the new sign-in (middleware.ts keeps it updated), and
 // a note of which portal this browser uses, so later login redirects go there.
-async function startSessionCookies(portal: Portal) {
+// `keepSignInId`: this sign-in's ID when "Keep me signed in" applies; otherwise
+// any leftover cookie is removed. The cookie isn't renewed by later visits, so
+// the 7 days always count from the sign-in.
+async function startSessionCookies(portal: Portal, keepSignInId: string | null = null) {
   const store = await cookies()
   store.set(LAST_ACTIVE_COOKIE, String(Date.now()), { ...COOKIE_BASE, maxAge: SESSION_MAX_AGE_MS / 1000 })
   store.set(PORTAL_HINT_COOKIE, portal, { ...COOKIE_BASE, maxAge: 60 * 60 * 24 * 365 })
+  if (keepSignInId) store.set(KEEP_SIGNED_IN_COOKIE, keepSignInId, { ...COOKIE_BASE, maxAge: KEEP_SIGNED_IN_MAX_AGE_MS / 1000 })
+  else store.delete(KEEP_SIGNED_IN_COOKIE)
+}
+
+async function clearSessionCookies() {
+  const store = await cookies()
+  store.delete(LAST_ACTIVE_COOKIE)
+  store.delete(KEEP_SIGNED_IN_COOKIE)
 }
 
 // Signs out and returns the login page of the user's own portal.
@@ -565,7 +585,7 @@ async function signOutToLogin(scope: 'local' | 'global'): Promise<string> {
   }
   const destination = await loginPath(role)
   await supabase.auth.signOut({ scope })
-  ;(await cookies()).delete(LAST_ACTIVE_COOKIE)
+  await clearSessionCookies()
   return destination
 }
 
@@ -601,10 +621,21 @@ export async function signOutToForgotPasswordAction() {
 
   // This device only — the user's other sessions are left alone.
   await supabase.auth.signOut({ scope: 'local' })
+  await clearSessionCookies()
   redirect(destination)
 }
 
 // Story 1.4 Scenario 04: timeout logout must redirect with session_expired param
-export async function sessionTimeoutLogoutAction() {
+// Returns instead when "Keep me signed in" still covers this sign-in: a tab
+// left open from an earlier, unticked sign-in runs the old 30-minute timer and
+// mustn't end the new one. That tab then picks up the current limits.
+export async function sessionTimeoutLogoutAction(): Promise<{ stillSignedIn: true }> {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (user) {
+    const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single()
+    const { signedInAt, keepSignedIn } = await currentSignIn(supabase, profile?.role)
+    if (keepSignedIn && !sessionEnded(Date.now(), null, signedInAt, true)) return { stillSignedIn: true }
+  }
   redirect(`${await signOutToLogin('local')}?error=session_expired`)
 }

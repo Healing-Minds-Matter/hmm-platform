@@ -27,6 +27,7 @@ export const CHAMPION_MANUAL: HelpManual = {
             'You are signed out after 30 minutes without activity. Two minutes before, choose “Stay signed in” to carry on.',
             'Working in any open portal tab counts as activity.',
             'You are asked to sign in again 12 hours after signing in.',
+            'If you tick “Keep me signed in” when you sign in, you are not signed out for inactivity. You are asked to sign in again after 7 days. Only tick it on your own computer, never a shared one.',
           ],
         },
         {
