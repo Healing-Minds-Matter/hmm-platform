@@ -26,6 +26,7 @@ import {
 } from './announcement-list'
 import { AI, ICON_BTN, PRIMARY, RING_FIX, SECONDARY, Svg, Tags, shortDate } from './announcement-parts'
 import { AnnouncementViewPanel } from './announcement-view-panel'
+import { AnnouncementsSide } from './announcements-side'
 import { DeleteAnnouncementDialog } from './delete-announcement-dialog'
 
 const BASE = '/super-admin/announcements'
@@ -75,6 +76,10 @@ export function AnnouncementsList({ rows, nowIso, loadFailed }: { rows: Announce
     setParams({ q: '', audience: '', status: 'all' })
     // The Clear button goes away with the empty message; keep focus on the search box.
     setTimeout(() => cardRef.current?.querySelector<HTMLInputElement>('input[type=search]')?.focus(), 0)
+  }
+  const showScheduled = () => {
+    setParams({ q: '', audience: '', status: 'scheduled' })
+    listRef.current?.focus()
   }
   const filtered = params.q !== '' || params.audience !== '' || params.status !== 'all'
 
@@ -155,6 +160,8 @@ export function AnnouncementsList({ rows, nowIso, loadFailed }: { rows: Announce
         }
       />
 
+      {/* The phone preview and Coming up sit beside the list, or under it on smaller screens. */}
+      <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
       <section ref={cardRef} aria-label="Announcement list" className={`hmm-card hmm-rise min-w-0 hover:transform-none! ${RING_FIX}`} style={{ '--d': '80ms' } as CSSProperties}>
         <ListToolbar searchLabel="Search announcements by title" placeholder="Search by title" query={params.q} onSearch={q => setParams({ q })}>
           <ListDropdown
@@ -207,6 +214,8 @@ export function AnnouncementsList({ rows, nowIso, loadFailed }: { rows: Announce
           </div>
         </TabPanel>
       </section>
+      {!loadFailed && <AnnouncementsSide rows={rows} now={now} onView={openView} onShowScheduled={showScheduled} />}
+      </div>
 
       <p role="status" aria-live="polite" className="sr-only">{notice}</p>
 
@@ -215,6 +224,7 @@ export function AnnouncementsList({ rows, nowIso, loadFailed }: { rows: Announce
           key={viewed.id}
           a={viewed}
           tab={announcementTab(viewed, now)}
+          now={now}
           onClose={closeView}
           onDelete={() => setDeleting(viewed)}
         />

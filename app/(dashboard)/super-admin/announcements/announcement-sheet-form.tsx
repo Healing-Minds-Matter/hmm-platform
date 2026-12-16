@@ -19,6 +19,9 @@ import type { AnnouncementValues } from './announcement-form'
 import { AUDIENCE_NAME, PRIORITY_LABEL, announcementTab, type Audience, type Priority } from './announcement-list'
 import { AI, PRIMARY, RING, SECONDARY, StatusTag, Svg } from './announcement-parts'
 import { SheetHead } from './announcement-sheet'
+import { PRIORITY_HELP, appSender, appTimeAgo, gatekeepersSeeIt } from './app-preview'
+import { AppPreview } from './app-preview-card'
+import { TitleCounter } from './title-counter'
 import { Choice, ClubsField, ERR, INPUT, PeopleField, RecipientLine, Required, ScheduleField, Toggle } from './sheet-fields'
 
 const AUDIENCES: Audience[] = ['all', 'champions', 'gatekeepers', 'specific_clubs']
@@ -58,6 +61,10 @@ export function AnnouncementSheetForm({ announcement: a, clubs, onClose }: {
   const [recipientIds, setRecipientIds] = useState<string[]>(a?.recipient_ids ?? [])
   const [intent, setIntent] = useState<'draft' | 'publish' | null>(null)
   const bodyRef = useRef<HTMLTextAreaElement>(null)
+  // Copies of what is typed, for the counter and the app preview only; the
+  // fields themselves are unchanged and are what gets saved.
+  const [title, setTitle] = useState(a?.title ?? '')
+  const [body, setBody] = useState(a?.body ?? '')
 
   useEffect(() => {
     if (state?.success) onClose()
@@ -70,6 +77,7 @@ export function AnnouncementSheetForm({ announcement: a, clubs, onClose }: {
     const { selectionStart: start, selectionEnd: end, value } = el
     const text = value.slice(start, end) || f.placeholder
     el.value = value.slice(0, start) + f.before + text + f.after + value.slice(end)
+    setBody(el.value)
     el.focus()
     const cursor = start + f.before.length + text.length
     el.setSelectionRange(cursor, cursor)
@@ -103,7 +111,8 @@ export function AnnouncementSheetForm({ announcement: a, clubs, onClose }: {
             <SheetSection title="Announcement">
               <div className="flex min-w-0 flex-col gap-1.5">
                 <label htmlFor="title" className={LABEL}>Title<Required /></label>
-                <input id="title" name="title" type="text" required autoComplete="off" defaultValue={a?.title ?? ''} placeholder="e.g. Updated crisis referral contacts" className={INPUT} />
+                <input id="title" name="title" type="text" required autoComplete="off" defaultValue={a?.title ?? ''} onInput={e => setTitle(e.currentTarget.value)} aria-describedby="title-count" placeholder="e.g. Updated crisis referral contacts" className={INPUT} />
+                <TitleCounter id="title-count" title={title} />
                 <FieldError name="title" className={ERR} />
               </div>
               <div className="flex min-w-0 flex-col gap-1.5">
@@ -125,6 +134,7 @@ export function AnnouncementSheetForm({ announcement: a, clubs, onClose }: {
                     rows={6}
                     required
                     defaultValue={a?.body ?? ''}
+                    onInput={e => setBody(e.currentTarget.value)}
                     placeholder="e.g. The referral pathway has new contact details for urgent situations…"
                     className={`${CONTROL} block resize-y rounded-none! border-0! px-3 py-2.5 leading-[1.55] focus:outline-none!`}
                   />
@@ -158,6 +168,7 @@ export function AnnouncementSheetForm({ announcement: a, clubs, onClose }: {
                 options={PRIORITIES.map(v => ({ value: v, label: PRIORITY_LABEL[v] }))}
                 onChange={setPriority}
                 dot={v => PRIORITY_DOT[v]}
+                help={PRIORITY_HELP[priority]}
               />
               <FieldError name="priority" className={ERR} />
               <Toggle
@@ -169,7 +180,20 @@ export function AnnouncementSheetForm({ announcement: a, clubs, onClose }: {
             </SheetSection>
 
             <SheetSection title="When it shows">
-              <ScheduleField publishIso={a?.publish_date} expiryIso={a?.expiry_date} />
+              <ScheduleField publishIso={a?.publish_date} expiryIso={a?.expiry_date} published={published} />
+            </SheetSection>
+
+            <SheetSection title="Preview in the Gatekeeper app">
+              <AppPreview
+                visible={gatekeepersSeeIt(audience)}
+                title={title.trim() || 'Your title appears here'}
+                body={body.trim() || 'Your message appears here.'}
+                priority={priority}
+                pinned={isPinned}
+                // Editing doesn't change who wrote it, so this goes by what is saved.
+                sender={a ? appSender(a) : 'SUPER ADMIN'}
+                timeAgo={a && published ? appTimeAgo(a.publish_date, new Date()) : 'Just now'}
+              />
             </SheetSection>
           </SheetBody>
 
