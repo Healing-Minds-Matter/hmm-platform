@@ -14,6 +14,7 @@ import { SessionTimeoutModal } from '@/components/session-timeout-modal'
 import { NotificationBell, type BellNotification } from '@/components/notification-bell'
 import { ModalOverlay } from '@/components/modal-overlay'
 import { MobileNavDrawer } from '@/components/mobile-nav-drawer'
+import { ChampionShell } from '@/components/champion/champion-shell'
 import { logoutAction, sessionHeartbeatAction, sessionTimeoutLogoutAction } from '@/actions/auth'
 import { DARK_CLASS, SIDEBAR_COOKIE, THEME_COOKIE, rememberCookie, type Theme } from '@/lib/theme'
 
@@ -80,27 +81,6 @@ const SUPER_ADMIN_NAV: NavSection[] = [
     ],
   },
   { label: 'Settings', items: [{ href: '/super-admin/permissions', label: 'Permissions', icon: 'perm' }] },
-]
-
-// The Champion portal isn't part of this redesign yet; it gets the same frame
-// with its own pages, in the same order as before.
-const CHAMPION_NAV: NavSection[] = [
-  { items: [{ href: '/champion', label: 'Dashboard', icon: 'dash', exact: true }] },
-  {
-    label: 'My club',
-    items: [
-      { href: '/champion/gatekeepers', label: 'Gatekeepers', icon: 'gk' },
-      { href: '/champion/certifications', label: 'Certifications', icon: 'cert' },
-    ],
-  },
-  {
-    label: 'Outreach',
-    items: [
-      { href: '/champion/events', label: 'Events', icon: 'ev' },
-      { href: '/champion/announcements', label: 'Announcements', icon: 'ann' },
-      { href: '/champion/resources', label: 'Resources', icon: 'res' },
-    ],
-  },
 ]
 
 function SideNavLink({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
@@ -419,19 +399,48 @@ export function DashboardClientLayout({
   })
 
   const isSuperAdmin = profile.role === 'super_admin'
-  const sections = isSuperAdmin ? SUPER_ADMIN_NAV : CHAMPION_NAV
-  const homeHref = isSuperAdmin ? '/super-admin' : '/champion'
-  const portalLabel = isSuperAdmin ? 'Admin portal' : 'Champion portal'
   const pathname = usePathname()
   const helpHref = helpHrefFor(isSuperAdmin ? SUPER_ADMIN_MANUAL : CHAMPION_MANUAL, pathname)
-
-  const roleLabel = isSuperAdmin ? 'Super Admin' : 'Champion'
 
   const toggleCollapsed = () => {
     const next = !collapsed
     rememberCookie(SIDEBAR_COOKIE, next ? 'mini' : 'full')
     setCollapsed(next)
   }
+
+  const sessionWarning = showWarning && (
+    <SessionTimeoutModal
+      secondsLeft={secondsLeft}
+      onStayActive={stayActive}
+    />
+  )
+
+  // Champions have their own frame (Design/champion-portal-v2); everything
+  // below this is the Super Admin frame.
+  if (!isSuperAdmin) {
+    return (
+      <>
+        <ChampionShell
+          fullName={profile.full_name}
+          bell={bell}
+          helpHref={helpHref}
+          initialTheme={initialTheme}
+          collapsed={collapsed}
+          onToggleCollapsed={toggleCollapsed}
+          menuOpen={menuOpen}
+          onOpenMenu={() => setMenuOpen(true)}
+          onCloseMenu={closeMenu}
+          menuButtonRef={menuButtonRef}
+        >
+          {children}
+        </ChampionShell>
+        {sessionWarning}
+      </>
+    )
+  }
+
+  const homeHref = '/super-admin'
+  const portalLabel = 'Admin portal'
 
   return (
     <div className="relative flex h-screen overflow-hidden bg-hmm-page">
@@ -440,7 +449,7 @@ export function DashboardClientLayout({
 
       {/* ── Sidebar (desktop, 1024px and wider) ── */}
       <Sidebar
-        sections={sections}
+        sections={SUPER_ADMIN_NAV}
         homeHref={homeHref}
         portalLabel={portalLabel}
         collapsed={collapsed}
@@ -451,7 +460,7 @@ export function DashboardClientLayout({
       <MobileNavDrawer open={menuOpen} onClose={closeMenu} returnFocusRef={menuButtonRef}>
         <div className="flex flex-col gap-[22px] px-3.5 pb-4">
           <Brand homeHref={homeHref} portalLabel={portalLabel} collapsed={false} />
-          <NavSections sections={sections} collapsed={false} />
+          <NavSections sections={SUPER_ADMIN_NAV} collapsed={false} />
         </div>
       </MobileNavDrawer>
 
@@ -502,8 +511,8 @@ export function DashboardClientLayout({
             <NotificationBell notifications={bell.notifications} unread={bell.unread} />
             <ProfileMenu
               fullName={profile.full_name}
-              roleLabel={roleLabel}
-              profileHref={isSuperAdmin ? '/super-admin/profile' : '/champion/profile'}
+              roleLabel="Super Admin"
+              profileHref="/super-admin/profile"
               homeHref={homeHref}
             />
           </div>
@@ -515,12 +524,7 @@ export function DashboardClientLayout({
         </main>
       </div>
 
-      {showWarning && (
-        <SessionTimeoutModal
-          secondsLeft={secondsLeft}
-          onStayActive={stayActive}
-        />
-      )}
+      {sessionWarning}
     </div>
   )
 }
