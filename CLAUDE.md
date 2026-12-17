@@ -35,6 +35,11 @@ password reuse rules).
 | App work (features, fixes, logic) | `develop` | `develop` | develop site |
 | UI-only work | `preview` | `preview`, then PR `preview` → `develop` once the UI is approved | preview site |
 
+- **Branches live in the team repo**
+  (`Healing-Minds-Matter/hmm-platform`, the `origin` remote): cut from it and
+  push to it. Don't open PRs from a personal fork (keep one only as a
+  backup): Vercel won't build a fork's PR until a Vercel team member
+  authorises it.
 - **Releases:** PR `develop` → `main` (production releases only — `main` is
   not updated day to day).
 - **Keep the UI lane current:** regularly open a PR `develop` → `preview` so
