@@ -2,7 +2,9 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { hasResetGrant } from '@/lib/password-reset-grant.server'
 import { LOGIN_PATH, portalForRole } from '@/lib/portals'
-import { ResetPasswordForm } from './reset-password-form'
+import { ResetPasswordForm } from '@/app/(auth)/reset-password/reset-password-form'
+import { AuthFrame } from '@/components/auth/auth-frame'
+import { lookForPortal } from '@/components/auth/auth-look'
 
 export const metadata = { title: 'Reset Password — HMM Platform' }
 
@@ -26,5 +28,11 @@ export default async function ResetPasswordPage() {
     .single()
   const portal = portalForRole(profile?.role) ?? 'super_admin'
 
-  return <ResetPasswordForm email={user.email ?? ''} loginPath={LOGIN_PATH[portal]} />
+  // One address for both portals: each account sees its own portal's design.
+  const look = lookForPortal(portal)
+  return (
+    <AuthFrame look={look}>
+      <ResetPasswordForm look={look} email={user.email ?? ''} loginPath={LOGIN_PATH[portal]} />
+    </AuthFrame>
+  )
 }

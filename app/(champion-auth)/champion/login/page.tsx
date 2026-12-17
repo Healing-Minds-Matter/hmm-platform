@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { LoginForm } from '../../login/login-form'
+import { LoginForm } from '@/app/(auth)/login/login-form'
 
 export const metadata = { title: 'Champion Sign In — HMM Platform' }
 

@@ -14,7 +14,8 @@ export default async function ConfirmAccountEmailPage({
 }) {
   const { token } = await searchParams
   return (
-    <AuthFrame>
+    // Only Champions and Gatekeepers get these links; both see the Champion design.
+    <AuthFrame look="champion">
       <ConfirmAccountEmailForm token={typeof token === 'string' && token ? token : null} />
     </AuthFrame>
   )

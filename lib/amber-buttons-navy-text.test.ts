@@ -84,9 +84,11 @@ describe('amber buttons use navy text', () => {
     // Moved to the redesign tokens in HMM-319 (text-hmm-on-amber is navy in both themes).
     const form = readFileSync('app/(auth)/reset-password/reset-password-form.tsx', 'utf8')
     expect(form).toContain('bg-hmm-amber text-hmm-on-amber')
-    expect(form).toMatch(/type="submit"[^>]*className=\{PRIMARY\}/)
+    expect(form).toMatch(/type="submit"[^>]*className=\{ui\.PRIMARY\}/)
     const ui = readFileSync('components/auth/auth-ui.tsx', 'utf8')
     expect(ui).toMatch(/PRIMARY = `[^`]*bg-hmm-amber [^`]*text-hmm-on-amber/)
+    // The Champion design's button is an amber gradient, also with navy text.
+    expect(readFileSync('components/auth/champion-auth-ui.tsx', 'utf8')).toMatch(/PRIMARY = `[^`]*text-hmm-on-amber[^`]*\$\{c\.button\}/)
   })
 
   it('icons shown on amber buttons are navy, not white', () => {

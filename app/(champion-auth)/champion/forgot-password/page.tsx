@@ -1,4 +1,4 @@
-import { ForgotPasswordForm } from '../../forgot-password/forgot-password-form'
+import { ForgotPasswordForm } from '@/app/(auth)/forgot-password/forgot-password-form'
 
 export const metadata = { title: 'Champion Forgot Password — HMM Platform' }
 

@@ -9,7 +9,10 @@ import { FormErrorsProvider, useFormErrors } from '@/hooks/use-form-errors'
 import { FieldError } from '@/components/field-error'
 import { formLevelError } from '@/lib/form-errors'
 import { HI, Icon } from '@/components/hmm/ui'
-import { AI, Badge, ButtonLabel, EyeButton, FieldBox, HEADING, INTRO, LABEL, LINK, Notice, PRIMARY } from '@/components/auth/auth-ui'
+import type { AuthLook } from '@/components/auth/auth-look'
+import { AUTH_UI } from '@/components/auth/auth-looks'
+import { AI, ButtonLabel } from '@/components/auth/auth-ui'
+import c from '@/components/auth/champion-auth.module.css'
 
 type RuleKey = 'minLength' | 'case' | 'hasNumber' | 'hasSpecial'
 
@@ -38,11 +41,15 @@ function strengthLevel(checks: Record<RuleKey, boolean>): { segs: number; label:
   return { segs: 3, label: 'Strong' }
 }
 
+// 16px text: anything smaller makes iPhones zoom the page when the box is tapped.
+const BOX = 'h-12 w-full rounded-[14px] border border-hmm-line-strong bg-transparent pl-[42px] pr-12 text-[16px] text-hmm-ink outline-none transition-colors placeholder:text-hmm-placeholder focus:border-hmm-amber focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-hmm-focus aria-invalid:border-hmm-err aria-invalid:bg-hmm-err-soft'
+
 type PasswordFormAction = typeof resetPasswordAction
 
 // Also used for a set-password link (Review Finding 2, /auth/set-up-account):
 // same fields and rules, different wording, and the link token sent along.
 export function ResetPasswordForm({
+  look = 'default',
   email,
   loginPath,
   action = resetPasswordAction,
@@ -52,6 +59,7 @@ export function ResetPasswordForm({
   accountLabel = 'Resetting password for',
   submitLabel = 'Update password',
 }: {
+  look?: AuthLook
   email: string
   /** Shown as "Back to sign in" when set. */
   loginPath?: string
@@ -62,6 +70,8 @@ export function ResetPasswordForm({
   accountLabel?: string
   submitLabel?: string
 }) {
+  const champion = look === 'champion'
+  const ui = AUTH_UI[look]
   const [state, formAction, isPending] = useActionState(action, null)
   const fe = useFormErrors(state)
   const { bindForm, onSubmit: checkThen } = fe
@@ -75,25 +85,25 @@ export function ResetPasswordForm({
   const { segs, label } = strengthLevel(checks)
 
   return (
-    <div className="flex flex-col gap-3.5">
-      <Badge><Icon className="h-6 w-6">{AI.lock}</Icon></Badge>
-      <h1 className={HEADING}>{heading}</h1>
-      <p className={INTRO}>{intro}</p>
+    <div className={`flex flex-col ${champion ? 'gap-[11px]' : 'gap-3.5'}`}>
+      <ui.Badge><Icon className="h-6 w-6">{champion ? AI.key : AI.lock}</Icon></ui.Badge>
+      <h1 className={ui.HEADING}>{heading}</h1>
+      <p className={ui.INTRO}>{intro}</p>
       {/* Makes it obvious which account this link belongs to — a reset link
           signs the browser in as that account, whoever was signed in before. */}
-      <p className="rounded-xl bg-hmm-subtle px-3.5 py-3 text-center text-[13.5px] text-hmm-ink-2">
-        {accountLabel} <span className="inline-block max-w-full font-semibold text-hmm-ink wrap-anywhere">{email}</span>
+      <p className={`rounded-xl bg-hmm-subtle px-3.5 ${champion ? 'border border-hmm-line py-2.5 text-[13px] leading-normal' : 'py-3 text-center text-[13.5px]'} text-hmm-ink-2`}>
+        {accountLabel} <span className={`${champion ? 'font-bold' : 'inline-block max-w-full font-semibold'} text-hmm-ink wrap-anywhere`}>{email}</span>
       </p>
 
-      {formLevelError(state) && <Notice tone="err" alert>{formLevelError(state)}</Notice>}
+      {formLevelError(state) && <ui.Notice tone="err" alert>{formLevelError(state)}</ui.Notice>}
 
-      <form ref={bindForm} noValidate onSubmit={checkThen(submit)} className="flex flex-col gap-3.5">
+      <form ref={bindForm} noValidate onSubmit={checkThen(submit)} className={`flex flex-col ${champion ? 'gap-[11px]' : 'gap-3.5'}`}>
       <FormErrorsProvider value={fe}>
         {token && <input type="hidden" name="token" value={token} />}
         {/* New password */}
         <div>
-          <label htmlFor="password" className={`mb-1.5 block ${LABEL}`}>New password</label>
-          <FieldBox icon={AI.lock}>
+          <label htmlFor="password" className={`${champion ? 'mb-[7px]' : 'mb-1.5'} block ${ui.LABEL}`}>New password</label>
+          <ui.FieldBox icon={AI.lock}>
             <input
               id="password"
               name="password"
@@ -103,21 +113,21 @@ export function ResetPasswordForm({
               value={password}
               onChange={e => setPassword(e.target.value)}
               placeholder="••••••••••"
-              className="h-12 w-full rounded-[14px] border border-hmm-line-strong bg-transparent pl-[42px] pr-12 text-[16px] text-hmm-ink outline-none transition-colors placeholder:text-hmm-placeholder focus:border-hmm-amber focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-hmm-focus aria-invalid:border-hmm-err aria-invalid:bg-hmm-err-soft"
+              className={champion ? ui.INPUT : BOX}
             />
-            <EyeButton shown={showPassword} onToggle={() => setShowPassword(v => !v)} />
-          </FieldBox>
-          <FieldError name="password" className="whitespace-pre-line text-hmm-err!" />
+            <ui.EyeButton shown={showPassword} onToggle={() => setShowPassword(v => !v)} />
+          </ui.FieldBox>
+          <FieldError name="password" className={`whitespace-pre-line text-hmm-err!${champion ? ' mt-[7px]! text-[12.5px]! font-normal! leading-normal!' : ''}`} />
 
           {/* Strength bar */}
           {password.length > 0 && (
-            <div className="mt-2.5 flex items-center gap-2">
+            <div className={`flex items-center gap-2 ${champion ? 'mt-[11px]' : 'mt-2.5'}`}>
               <div className="flex flex-1 gap-1.5">
                 {[1, 2, 3].map(i => (
-                  <div key={i} className={`h-1.5 flex-1 rounded-full transition-colors ${i <= segs ? 'bg-hmm-amber' : 'bg-hmm-line-strong'}`} />
+                  <div key={i} className={`${champion ? 'h-[5px]' : 'h-1.5'} flex-1 rounded-full transition-colors ${i <= segs ? 'bg-hmm-amber' : 'bg-hmm-line-strong'}`} />
                 ))}
               </div>
-              {label && <span className="text-xs font-semibold text-hmm-amber-ink">{label}</span>}
+              {label && <span className={champion ? 'text-[12.5px] font-bold leading-none text-hmm-ink-2' : 'text-xs font-semibold text-hmm-amber-ink'}>{label}</span>}
             </div>
           )}
         </div>
@@ -129,10 +139,10 @@ export function ResetPasswordForm({
           <h2 className="mb-2 font-[family-name:var(--font-inter)]! text-[12px] font-semibold! tracking-normal! text-hmm-ink-2">Password requirements</h2>
           <ul className="grid grid-cols-1 gap-x-3 gap-y-1.5 min-[380px]:grid-cols-2">
             {RULES.map(r => (
-              <li key={r.key} className={`flex items-center gap-2 text-[12.5px] ${checks[r.key] ? 'text-hmm-ink' : 'text-hmm-ink-2'}`}>
+              <li key={r.key} className={`flex items-center ${champion ? 'gap-[7px] leading-normal' : 'gap-2'} text-[12.5px] ${checks[r.key] ? 'text-hmm-ink' : champion ? 'text-hmm-muted' : 'text-hmm-ink-2'}`}>
                 <span
                   aria-hidden="true"
-                  className={`grid h-4 w-4 flex-none place-items-center rounded-full border-[1.5px] ${checks[r.key] ? 'border-hmm-amber bg-hmm-amber text-hmm-on-amber' : 'border-hmm-muted'}`}
+                  className={`grid h-4 w-4 flex-none place-items-center rounded-full border-[1.5px] ${champion ? (checks[r.key] ? c.ruleMet : 'border-hmm-line-strong') : checks[r.key] ? 'border-hmm-amber bg-hmm-amber text-hmm-on-amber' : 'border-hmm-muted'}`}
                 >
                   {checks[r.key] && <Icon className="h-2.5 w-2.5">{HI.check}</Icon>}
                 </span>
@@ -145,8 +155,8 @@ export function ResetPasswordForm({
 
         {/* Confirm password */}
         <div>
-          <label htmlFor="confirm" className={`mb-1.5 block ${LABEL}`}>Confirm new password</label>
-          <FieldBox icon={AI.lock}>
+          <label htmlFor="confirm" className={`${champion ? 'mb-[7px]' : 'mb-1.5'} block ${ui.LABEL}`}>Confirm new password</label>
+          <ui.FieldBox icon={AI.lock}>
             <input
               id="confirm"
               name="confirm"
@@ -154,14 +164,14 @@ export function ResetPasswordForm({
               autoComplete="new-password"
               required
               placeholder="••••••••••"
-              className="h-12 w-full rounded-[14px] border border-hmm-line-strong bg-transparent pl-[42px] pr-12 text-[16px] text-hmm-ink outline-none transition-colors placeholder:text-hmm-placeholder focus:border-hmm-amber focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-hmm-focus aria-invalid:border-hmm-err aria-invalid:bg-hmm-err-soft"
+              className={champion ? ui.INPUT : BOX}
             />
-            <EyeButton shown={showConfirm} onToggle={() => setShowConfirm(v => !v)} />
-          </FieldBox>
-          <FieldError name="confirm" className="text-hmm-err!" />
+            <ui.EyeButton shown={showConfirm} onToggle={() => setShowConfirm(v => !v)} />
+          </ui.FieldBox>
+          <FieldError name="confirm" className={`text-hmm-err!${champion ? ' mt-[7px]! text-[12.5px]! font-normal! leading-normal!' : ''}`} />
         </div>
 
-        <button type="submit" disabled={isPending} className={PRIMARY}>
+        <button type="submit" disabled={isPending} className={ui.PRIMARY}>
           <ButtonLabel busy={isPending}>{isPending ? 'Saving…' : submitLabel}</ButtonLabel>
         </button>
       </FormErrorsProvider>
@@ -170,7 +180,7 @@ export function ResetPasswordForm({
       {loginPath && (
         <p className="text-center text-[13px] text-hmm-ink-2">
           Remembered it?{' '}
-          <Link href={loginPath} className={LINK}>Back to sign in</Link>
+          <Link href={loginPath} className={ui.LINK}>Back to sign in</Link>
         </p>
       )}
     </div>

@@ -3,7 +3,8 @@
 import { useActionState } from 'react'
 import { confirmAccountEmailAction } from '@/actions/email-change'
 import { Icon } from '@/components/hmm/ui'
-import { AI, Badge, ButtonLabel, HEADING, INTRO, PRIMARY, ResultView } from '@/components/auth/auth-ui'
+import { AI, ButtonLabel } from '@/components/auth/auth-ui'
+import { Badge, HEADING, INTRO, PRIMARY, ResultView } from '@/components/auth/champion-auth-ui'
 
 export function ConfirmAccountEmailForm({ token }: { token: string | null }) {
   const [state, formAction, isPending] = useActionState(confirmAccountEmailAction, null)
@@ -25,12 +26,12 @@ export function ConfirmAccountEmailForm({ token }: { token: string | null }) {
   }
 
   return (
-    <div className="flex flex-col gap-3.5">
+    <div className="flex flex-col gap-[11px]">
       <Badge><Icon className="h-6 w-6">{AI.mail}</Icon></Badge>
       <h1 className={HEADING}>Confirm your new sign-in email</h1>
       <p className={INTRO}>
         Your Healing Minds Matter administrator asked to make this address the sign-in email of your account. If you
-        expected this, press <span className="font-semibold text-hmm-ink">Confirm</span>. If not, just close this
+        expected this, press Confirm. If not, just close this
         page — nothing will change.
       </p>
       <form action={formAction}>
