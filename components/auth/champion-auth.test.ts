@@ -48,6 +48,8 @@ const NAMES: Record<string, string> = {
 type Rgb = [number, number, number]
 function colour(theme: 'light' | 'dark', name: string, under: Rgb = [0, 0, 0]): Rgb {
   const value = ours[theme].get(name)
+  const alias = value?.match(/^var\((--[\w-]+)\)$/)?.[1]
+  if (alias) return colour(theme, alias, under)
   if (!value) throw new Error(`no ${name} in ${theme}`)
   if (value.startsWith('#')) return [1, 3, 5].map(i => parseInt(value.slice(i, i + 2), 16)) as Rgb
   const [r, g, b, a] = value.match(/[\d.]+/g)!.map(Number)
@@ -74,7 +76,7 @@ describe.each(['light', 'dark'] as const)('%s', theme => {
   })
   it.each([
     ['--hmm-err', '--hmm-err-soft'], ['--hmm-ok', '--hmm-ok-soft'], ['--hmm-ink-2', '--hmm-subtle'],
-    ['--hmm-placeholder', '--au-field'],
+    ['--hmm-placeholder', '--au-field'], ['--au-placeholder-err', '--hmm-err-soft'],
   ])('%s is readable on %s', (text, background) => {
     expect(contrast(colour(theme, text), colour(theme, background, panel))).toBeGreaterThanOrEqual(4.5)
   })

@@ -15,6 +15,8 @@
   --hmm-ink-2: #475569;
   --hmm-muted: #586679;
   --hmm-placeholder: #64748B;
+  /* A shade darker than the design: #64748B is only 4.35:1 on the red tint. */
+  --au-placeholder-err: #627188;
   --hmm-amber: #F4AC1E;
   --hmm-amber-ink: #8A5A00;
   --hmm-link: #0A6B60;
@@ -50,6 +52,7 @@
   --hmm-ink-2: #CBD5E1;
   --hmm-muted: #94A3B8;
   --hmm-placeholder: #94A3B8;
+  --au-placeholder-err: var(--hmm-placeholder);
   --hmm-amber: #F6B834;
   --hmm-amber-ink: #F8C652;
   --hmm-link: #5FC4B6;
@@ -92,6 +95,7 @@
 .input:hover { border-color: var(--hmm-line-strong); }
 .input:focus { border-color: var(--hmm-amber); box-shadow: 0 0 0 3px rgba(244, 172, 30, .22); }
 .input[aria-invalid="true"] { border-color: var(--hmm-err); background: var(--hmm-err-soft); }
+.input[aria-invalid="true"]::placeholder { color: var(--au-placeholder-err); }
 
 .button {
   background: linear-gradient(90deg, var(--au-amber-2), var(--hmm-amber));
