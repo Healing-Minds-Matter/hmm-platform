@@ -12,7 +12,11 @@ import { CONTROL, HI, Icon, LABEL } from '@/components/hmm/ui'
 import { Avatar } from '../perm-ui'
 import { FOCUS_RING, isNextRedirect, roleName } from '../permissions-view'
 
-export function PersonSearch({ currentId }: { currentId?: string }) {
+export function PersonSearch({ currentId, path = '/super-admin/permissions/check' }: {
+  currentId?: string
+  /** Where a chosen person opens: the sheet's address, unless this is on the full page. */
+  path?: string
+}) {
   const router = useRouter()
   const id = useId()
   const [query, setQuery] = useState('')
@@ -54,7 +58,7 @@ export function PersonSearch({ currentId }: { currentId?: string }) {
     clearTimeout(timer.current)
     setResults(null)
     setQuery('')
-    startOpening(() => router.replace(`/super-admin/permissions/check?user=${userId}`, { scroll: false }))
+    startOpening(() => router.replace(`${path}?user=${userId}`, { scroll: false }))
   }
 
   return (

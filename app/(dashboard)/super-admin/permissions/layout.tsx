@@ -1,10 +1,8 @@
-import Link from 'next/link'
 import { HmmPage, PageHeader } from '@/components/hmm/page-header'
 import { SavedMessageProvider } from '@/components/hmm/saved-message'
-import { Icon } from '@/components/hmm/ui'
 import { createClient } from '@/lib/supabase/server'
+import { CheckAccessButton } from './check/check-access-button'
 import { PermissionTabs } from './permission-tabs'
-import { BTN_S, P } from './perm-ui'
 import { one, tabCounts } from './permissions-view'
 
 export const metadata = { title: 'Permissions — HMM Super Admin' }
@@ -45,11 +43,7 @@ export default async function PermissionsLayout({
         section="Settings"
         title="Permissions"
         intro="Default access for Champions and Gatekeepers, plus individual exceptions."
-        actions={
-          <Link href="/super-admin/permissions/check" scroll={false} className={BTN_S}>
-            <Icon className="h-4 w-4">{P.search}</Icon>Check a person’s access
-          </Link>
-        }
+        actions={<CheckAccessButton />}
       />
       <PermissionTabs counts={shown} />
       {/* Here, not in a sheet, so a "saved" message outlives the sheet that closes (HMM-496). */}
