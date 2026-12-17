@@ -55,6 +55,11 @@ export const SHELL_TEXT = {
   },
 } as const
 
+/** Sign-in pages: only the words the Champion design adds. The rest is shared with Super Admin. */
+export const AUTH_TEXT = {
+  setupLinkNote: 'The link in your welcome email works once and expires after {hours} hours.',
+} as const
+
 /** Puts values into a text's {placeholders}. */
 export function fill(text: string, values: Record<string, string | number>): string {
   return text.replace(/\{(\w+)\}/g, (whole, key: string) => (key in values ? String(values[key]) : whole))

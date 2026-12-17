@@ -40,10 +40,15 @@ describe('change-password boxes do not trigger iPhone zoom', () => {
       .filter(tag => /id="(password|confirm)"/.test(tag))
     expect(inputs).toHaveLength(2)
     for (const tag of inputs) {
-      const className = tag.match(/className="([^"]*)"/)?.[1] ?? ''
+      // BOX on Super Admin accounts, the Champion design's INPUT on the rest.
+      expect(tag).toContain('className={champion ? ui.INPUT : BOX}')
+      expect(tag).toContain('autoComplete="new-password"')
+    }
+    const box = src.match(/const BOX = '([^']*)'/)?.[1] ?? ''
+    const champion = read('components/auth/champion-auth-ui.tsx').match(/const INPUT = `([^`]*)`/)?.[1] ?? ''
+    for (const className of [box, champion]) {
       expect(className).toContain('text-[16px]')
       expect(className).not.toMatch(/(^|\s)text-(xs|sm|\[1[0-5]px\])(\s|$)/)
-      expect(tag).toContain('autoComplete="new-password"')
     }
   })
 
@@ -62,7 +67,7 @@ describe('set-up-account and reset-password show the rules above Confirm', () =>
   const FORM = 'app/(auth)/reset-password/reset-password-form.tsx'
 
   it.each([
-    'app/(auth)/reset-password/page.tsx',
+    'app/reset-password/page.tsx',
     'app/auth/set-up-account/page.tsx',
   ])('%s uses the shared ResetPasswordForm', path => {
     expect(read(path)).toMatch(/<ResetPasswordForm[\s>]/)

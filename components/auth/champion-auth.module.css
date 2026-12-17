@@ -1,0 +1,113 @@
+/* Champion sign-in pages (Design/champion-portal-v2/pages/sign-in.html).
+   The prototype gives these pages their own colours: teal links, a greyer
+   page. They are set on the frame under the shared --hmm-* names, so every
+   `text-hmm-…` / `bg-hmm-…` class inside picks them up and nothing outside the
+   frame (the Super Admin pages included) changes.
+   components/auth/champion-auth.test.ts checks them against the prototype. */
+
+.frame {
+  --hmm-page: #ECEAE5;
+  --hmm-surface: #FFFFFF;
+  --hmm-subtle: #EFEDE8;
+  --hmm-line: #E2DED6;
+  --hmm-line-strong: #CFCAC0;
+  --hmm-ink: #0F172A;
+  --hmm-ink-2: #475569;
+  --hmm-muted: #586679;
+  --hmm-placeholder: #64748B;
+  /* A shade darker than the design: #64748B is only 4.35:1 on the red tint. */
+  --au-placeholder-err: #627188;
+  --hmm-amber: #F4AC1E;
+  --hmm-amber-ink: #8A5A00;
+  --hmm-link: #0A6B60;
+  --hmm-teal: #0A6B60;
+  --hmm-ok: #0A6B60;
+  --hmm-ok-soft: rgba(95, 196, 182, .14);
+  --hmm-err: #B91C1C;
+  --hmm-err-soft: #FEF2F2;
+  --hmm-focus: #2563EB;
+  --au-panel: #F6F4F0;
+  --au-field: #FFFFFF;
+  --au-field-line: #E6E2DA;
+  --au-video: #F3F1ED;
+  --au-amber-2: #F7C04A;
+  --au-tick: #022C51;
+  --au-tick-mark: #FFFFFF;
+  --au-brand: rgba(255, 255, 255, .7);
+  --au-foot-link: var(--hmm-ink);
+  --au-shadow: 0 30px 60px -30px rgba(15, 23, 42, .35);
+  --au-dot: rgba(15, 23, 42, .07);
+  --au-amber: rgba(244, 172, 30, .4);
+  --au-teal: rgba(45, 212, 191, .3);
+  background: var(--hmm-page);
+  color: var(--hmm-ink);
+}
+:global(:root.hmm-dark) .frame {
+  --hmm-page: #0A1322;
+  --hmm-surface: #0F1A2D;
+  --hmm-subtle: rgba(255, 255, 255, .05);
+  --hmm-line: rgba(255, 255, 255, .09);
+  --hmm-line-strong: rgba(255, 255, 255, .18);
+  --hmm-ink: #F1F5F9;
+  --hmm-ink-2: #CBD5E1;
+  --hmm-muted: #94A3B8;
+  --hmm-placeholder: #94A3B8;
+  --au-placeholder-err: var(--hmm-placeholder);
+  --hmm-amber: #F6B834;
+  --hmm-amber-ink: #F8C652;
+  --hmm-link: #5FC4B6;
+  --hmm-teal: #5FC4B6;
+  --hmm-ok: #5FC4B6;
+  --hmm-err: #F2A08B;
+  --hmm-err-soft: rgba(227, 154, 134, .16);
+  --hmm-focus: #9DB6F2;
+  --au-panel: #111B2E;
+  --au-field: #0B1526;
+  --au-field-line: rgba(255, 255, 255, .11);
+  --au-video: #111B2E;
+  --au-tick: var(--hmm-amber);
+  --au-tick-mark: #022C51;
+  --au-brand: rgba(17, 27, 46, .6);
+  --au-foot-link: var(--hmm-amber);
+  --au-shadow: 0 1px 1px rgba(0, 0, 0, .2), 0 24px 60px -18px rgba(0, 0, 0, .75);
+  --au-dot: rgba(255, 255, 255, .05);
+  --au-amber: rgba(244, 172, 30, .34);
+  --au-teal: rgba(45, 212, 191, .26);
+  background:
+    radial-gradient(60% 50% at 10% 0%, rgba(244, 172, 30, .10), transparent 70%),
+    radial-gradient(60% 60% at 100% 100%, rgba(33, 69, 127, .35), transparent 70%),
+    var(--hmm-page);
+}
+
+.shell { box-shadow: var(--au-shadow); }
+.panel { background: var(--au-video); }
+.brand { background: var(--au-brand); }
+.footLink { color: var(--au-foot-link); }
+
+/* Text boxes. 16px text on touch screens, or iPhones zoom the page when the
+   box is tapped; 14px with a mouse, as in the design. */
+.input {
+  border: 1px solid var(--au-field-line);
+  background: var(--au-field);
+  transition: border-color .15s, box-shadow .15s;
+}
+@media (pointer: fine) { .input { font-size: 14px; } }
+.input:hover { border-color: var(--hmm-line-strong); }
+.input:focus { border-color: var(--hmm-amber); box-shadow: 0 0 0 3px rgba(244, 172, 30, .22); }
+.input[aria-invalid="true"] { border-color: var(--hmm-err); background: var(--hmm-err-soft); }
+.input[aria-invalid="true"]::placeholder { color: var(--au-placeholder-err); }
+
+.button {
+  background: linear-gradient(90deg, var(--au-amber-2), var(--hmm-amber));
+  box-shadow: 0 14px 28px -14px rgba(244, 172, 30, .9);
+  transition: transform .15s, box-shadow .15s;
+}
+.button:hover { transform: translateY(-1px); }
+.button:disabled { transform: none; }
+@media (prefers-reduced-motion: reduce) { .button { transition: none; } }
+
+.tick { border: 1.5px solid var(--hmm-line-strong); background: var(--au-field); transition: background .15s; }
+.tick:checked { border-color: var(--au-tick); background: var(--au-tick); }
+.tickMark { color: var(--au-tick-mark); }
+
+.ruleMet { border-color: var(--hmm-teal); background: var(--hmm-teal); color: #06231F; }
