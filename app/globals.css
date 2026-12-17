@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./champion-theme.css";
 
 /* Pages not yet redesigned keep these. */
 :root {

@@ -1,0 +1,63 @@
+/* ── Champion portal tokens (Design/champion-portal-v2/pages) ────────────────
+   The Champion design uses the same --hmm-* names as the Super Admin redesign
+   (app/globals.css) with a few different values and a few new ones. They apply
+   only while the Champion frame is on the page (components/champion/
+   champion-shell.tsx sets data-portal), and they are set on <html> so pop-ups
+   drawn into <body> get them too. Super Admin pages keep their own values.
+   lib/champion/theme.test.ts checks these against the prototype. */
+:root:not(.hmm-dark):has([data-portal="champion"]) {
+  --hmm-muted: #586679;
+  --hmm-placeholder: #64748B;
+  --hmm-ok: #126B33;
+  --hmm-warn: #9A4708;
+  --hmm-err: #A63508;
+  --hmm-none: #536174;
+  --hmm-none-soft: rgba(100, 116, 139, .12);
+  --hmm-hover: rgba(255, 255, 255, .55);
+}
+
+:root.hmm-dark:has([data-portal="champion"]) {
+  --hmm-muted: #A3B0C2;
+  --hmm-placeholder: #94A3B8;
+  --hmm-none: #A5B2C3;
+  --hmm-none-soft: rgba(148, 163, 184, .14);
+  --hmm-hover: rgba(255, 255, 255, .05);
+}
+
+@theme inline {
+  /* Only defined on Champion pages (above). */
+  --color-hmm-none: var(--hmm-none);
+  --color-hmm-none-soft: var(--hmm-none-soft);
+  --color-hmm-hover: var(--hmm-hover);
+
+  /* Inter for text and page titles; Plus Jakarta Sans for the logo name, big
+     numbers and pop-up titles. */
+  --font-hmm-ui: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-hmm-display: var(--font-jakarta), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-hmm-sm: 6px;
+  --radius-hmm-md: 12px;
+  --radius-hmm-lg: 16px;
+  --radius-hmm-xl: 20px;
+}
+
+/* Parts shared with Super Admin that look slightly different here. */
+
+/* Phone menu: the same frosted panel as the sidebar. */
+[data-portal="champion"] #mobile-nav {
+  width: 272px;
+  background: var(--hmm-glass);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+}
+:root.hmm-dark [data-portal="champion"] #mobile-nav {
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  backdrop-filter: blur(20px) saturate(140%);
+}
+/* "Session expiring soon" title: normal letter spacing. */
+:root:has([data-portal="champion"]) #session-timeout-title { letter-spacing: normal; }
+
+/* The dot on the bell, pulsing gently. */
+@keyframes hmm-ping { 50% { transform: scale(1.25); } }
+.hmm-ping { animation: hmm-ping 2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .hmm-ping { animation: none; } }
