@@ -71,6 +71,13 @@ async function handleRequest(request: NextRequest) {
 
   // Protected route, not authenticated → login
   if (!user && !isPublic) {
+    // HMM-501: a server action can't follow an ordinary redirect (the page
+    // shows an error instead). Answer the way Next.js answers when an action
+    // calls redirect(), so the browser opens the login page. The action itself
+    // is never run. The header is internal to Next.js: re-check on upgrades.
+    if (request.method === 'POST' && request.headers.has('next-action')) {
+      return new NextResponse(null, { status: 200, headers: { 'x-action-redirect': `${loginUrl().pathname};push`, 'cache-control': 'no-store' } })
+    }
     return NextResponse.redirect(loginUrl())
   }
 
