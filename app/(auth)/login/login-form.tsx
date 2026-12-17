@@ -91,18 +91,21 @@ export function LoginForm({ portal }: { portal: 'super_admin' | 'champion' }) {
         </div>
 
         <div className="mt-0.5 flex flex-wrap items-center justify-between gap-3">
-          <label className="inline-flex cursor-pointer items-center gap-2.5 text-[13.5px] text-hmm-ink-2">
-            <span className="relative grid h-5 w-5 flex-none place-items-center">
-              <input
-                type="checkbox"
-                name="keep_signed_in"
-                className="peer absolute inset-0 m-0 h-full w-full cursor-pointer appearance-none rounded-md border-[1.5px] border-hmm-muted outline-none checked:border-hmm-amber checked:bg-hmm-amber focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-hmm-focus"
-              />
-              <Icon className="pointer-events-none relative h-3.5 w-3.5 text-hmm-on-amber opacity-0 peer-checked:opacity-100">{HI.check}</Icon>
-            </span>
-            Keep me signed in
-          </label>
-          <Link href={FORGOT_PASSWORD_PATH[portal]} className={LINK}>Forgot password?</Link>
+          {/* Champions only: Super Admins always get the normal session limits (HMM-494). */}
+          {portal === 'champion' && (
+            <label className="inline-flex cursor-pointer items-center gap-2.5 text-[13.5px] text-hmm-ink-2">
+              <span className="relative grid h-5 w-5 flex-none place-items-center">
+                <input
+                  type="checkbox"
+                  name="keep_signed_in"
+                  className="peer absolute inset-0 m-0 h-full w-full cursor-pointer appearance-none rounded-md border-[1.5px] border-hmm-muted outline-none checked:border-hmm-amber checked:bg-hmm-amber focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-hmm-focus"
+                />
+                <Icon className="pointer-events-none relative h-3.5 w-3.5 text-hmm-on-amber opacity-0 peer-checked:opacity-100">{HI.check}</Icon>
+              </span>
+              Keep me signed in
+            </label>
+          )}
+          <Link href={FORGOT_PASSWORD_PATH[portal]} className={`ml-auto ${LINK}`}>Forgot password?</Link>
         </div>
 
         <button type="submit" disabled={isPending} className={`mt-2 ${PRIMARY}`}>
