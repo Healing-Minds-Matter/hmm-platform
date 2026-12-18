@@ -1,7 +1,11 @@
 'use client'
 
-import { useTransition } from 'react'
+import { useState, useTransition, type FormEvent } from 'react'
 import { addGroupMemberAction } from '@/actions/permissions'
+import { useSavedMessage } from '@/components/hmm/saved-message'
+import { CONTROL, Icon } from '@/components/hmm/ui'
+import { BTN_P, P } from '../../perm-ui'
+import { SAVED, saveWith } from '../../permissions-view'
 
 interface UserOption {
   id: string
@@ -11,34 +15,51 @@ interface UserOption {
 
 export function GroupMemberAddForm({ groupId, availableUsers }: { groupId: string; availableUsers: UserOption[] }) {
   const [isPending, startTransition] = useTransition()
+  const [picked, setPicked] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const showSaved = useSavedMessage()
 
   if (availableUsers.length === 0) {
-    return <p className="text-sm text-[#94A3B8]">All active Champions and Gatekeepers are already members.</p>
+    return <p className="m-0 text-[13px] text-hmm-muted">All active Champions and Gatekeepers are already members.</p>
+  }
+
+  const champions = availableUsers.filter(u => u.role === 'champion')
+  const gatekeepers = availableUsers.filter(u => u.role === 'gatekeeper')
+
+  // onSubmit, not action: React empties a form after its action, even when
+  // the save failed, and the person chosen would be lost.
+  function add(e: FormEvent) {
+    e.preventDefault()
+    setError(null)
+    startTransition(async () => {
+      const failure = await saveWith(addGroupMemberAction, { group_id: groupId, user_id: picked }, () => showSaved(SAVED.memberAdded))
+      // Not added: keep the person chosen, so it can be tried again.
+      if (failure) setError(failure.error)
+      else setPicked('')
+    })
   }
 
   return (
-    <form
-      action={(fd) => startTransition(async () => { await addGroupMemberAction(fd) })}
-      className="flex gap-2"
-    >
+    <form onSubmit={add} className="flex flex-wrap gap-2 max-sm:flex-col">
       <input type="hidden" name="group_id" value={groupId} />
+      <label htmlFor="add-member" className="sr-only">Add a member</label>
       <select
+        id="add-member"
         name="user_id"
         required
-        className="h-10 min-w-0 flex-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-[#0F172A] focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[#1E4BB8]"
+        value={picked}
+        onChange={e => { setPicked(e.target.value); setError(null) }}
+        aria-describedby={error ? 'add-member-error' : undefined}
+        className={`${CONTROL} h-10 min-w-0 flex-1 px-3`}
       >
         <option value="">Add a member…</option>
-        {availableUsers.map(u => (
-          <option key={u.id} value={u.id}>{u.full_name} ({u.role})</option>
-        ))}
+        {champions.length > 0 && <optgroup label="Champions">{champions.map(u => <option key={u.id} value={u.id}>{u.full_name}</option>)}</optgroup>}
+        {gatekeepers.length > 0 && <optgroup label="Gatekeepers">{gatekeepers.map(u => <option key={u.id} value={u.id}>{u.full_name}</option>)}</optgroup>}
       </select>
-      <button
-        type="submit"
-        disabled={isPending}
-        className="flex-shrink-0 rounded-lg bg-[#F4AC1E] px-4 text-[13px] font-semibold text-on-amber shadow-[0_1px_1px_rgba(0,0,0,0.05)] transition-colors hover:bg-[#E09B0F] disabled:opacity-60"
-      >
-        {isPending ? 'Adding…' : 'Add'}
+      <button type="submit" disabled={isPending || !picked} className={BTN_P}>
+        <Icon className="h-4 w-4">{P.plus}</Icon>{isPending ? 'Adding…' : 'Add'}
       </button>
+      {error && <p id="add-member-error" role="alert" className="m-0 w-full text-[12px] leading-4 text-hmm-err">{error}</p>}
     </form>
   )
 }

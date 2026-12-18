@@ -1,3 +1,4 @@
+import { AuthFrame } from '@/components/auth/auth-frame'
 import { ConfirmEmailChangeForm } from './confirm-email-change-form'
 
 export const metadata = { title: 'Confirm Email Change — HMM Platform' }
@@ -14,8 +15,8 @@ export default async function ConfirmEmailChangePage({
   const valid = Boolean(token_hash) && type === 'email_change'
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#F8FAFC] p-4 font-[family-name:var(--font-inter)]">
+    <AuthFrame>
       <ConfirmEmailChangeForm tokenHash={valid ? token_hash! : null} />
-    </main>
+    </AuthFrame>
   )
 }

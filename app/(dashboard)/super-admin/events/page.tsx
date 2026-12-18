@@ -1,11 +1,19 @@
 import { createClient } from '@/lib/supabase/server'
-import { EventsCalendar } from './events-calendar'
+import { SaEventsPage, type SaEvent, type SaSelectedEvent } from './sa-events-page'
 import { CERTIFICATION_PROGRAMME_EVENT } from './event-type'
 import { parseCalendarView, viewRange } from './date-grid'
 import { fromOrgWallClock, toOrgWallClock } from '@/lib/org-date'
-import { EVENT_CLUBS_EMBED, eventClubsLabel, isEventForClub } from '@/lib/event-clubs'
+import { EVENT_CLUBS_EMBED, eventClubIds, eventClubsLabel } from '@/lib/event-clubs'
 import { orIlikeContains } from '@/lib/search-filter'
+import { filterByClub, intParam, nextDaysWindow, upcomingProgrammes } from './sa-events-view'
 
+export const metadata = { title: 'Events — HMM Super Admin' }
+
+// Redesigned Super Admin Events page (portal redesign, Dec 2026, HMM-334).
+// The view, date, filters and the open event are read from the web address
+// (Story 6.1 AC4). Who may see this page is checked in middleware.ts (Super
+// Admins only); saving is checked again in actions/events.ts and the database.
+// The Champion portal keeps its own page, which still uses events-calendar.tsx.
 export default async function EventsPage({
   searchParams,
 }: {
@@ -16,18 +24,15 @@ export default async function EventsPage({
   const now = new Date()
   // The calendar works in Sri Lanka dates ("wall-clock" Dates, see lib/org-date.ts).
   const todayWall = toOrgWallClock(now)
-  const year = sp.year ? parseInt(sp.year, 10) : todayWall.getUTCFullYear()
-  const month = sp.month ? parseInt(sp.month, 10) : todayWall.getUTCMonth() + 1 // 1-12
-  const day = sp.day ? parseInt(sp.day, 10) : todayWall.getUTCDate()
+  const year = intParam(sp.year, todayWall.getUTCFullYear(), 1970, 2200)
+  const month = intParam(sp.month, todayWall.getUTCMonth() + 1, 1, 12)
+  const day = intParam(sp.day, todayWall.getUTCDate(), 1, 31)
   const clubFilter = sp.club || ''
   const typeFilter = sp.type || ''
   const q = sp.q || ''
   const selectedEventId = sp.event || ''
 
   const supabase = await createClient()
-
-  const { data: clubs } = await supabase.from('clubs').select('id, name').order('name')
-  const clubNameById = Object.fromEntries((clubs ?? []).map(c => [c.id, c.name]))
 
   const EVENT_COLUMNS = `id, title, type, type_description, starts_at, ends_at, venue, description, max_participants, created_by, facilitator, virtual_link, ${EVENT_CLUBS_EMBED}`
 
@@ -37,7 +42,7 @@ export default async function EventsPage({
     .eq('is_cancelled', false)
     .order('starts_at', { ascending: true })
 
-  // The days the chosen view covers (Year, Quarter, Month, Week); Agenda has no limit.
+  // The days the chosen view covers (Year, Quarter, Month, Week); List has no limit.
   // Grid days are Sri Lanka days: convert their wall-clock midnights to real moments.
   const range = viewRange(view, year, month, day)
   if (range) {
@@ -48,61 +53,74 @@ export default async function EventsPage({
   const search = orIlikeContains(['title', 'venue'], q)
   if (search) eventsQuery = eventsQuery.or(search)
 
-  const [{ data: events }, { data: allForCounts }, { data: upcomingProgrammes, count: upcomingProgrammesCount }] = await Promise.all([
+  const window30 = nextDaysWindow(now)
+
+  const [
+    { data: clubs },
+    { data: events, error: eventsError },
+    { data: allForCounts },
+    { data: next30, error: next30Error },
+    { data: futureProgrammes, error: programmesError },
+  ] = await Promise.all([
+    supabase.from('clubs').select('id, name').order('name'),
     eventsQuery,
     supabase.from('events').select('type').eq('is_cancelled', false),
+    // Header: every club, whatever the filters (as in the prototype).
+    supabase.from('events').select('id').eq('is_cancelled', false).gte('starts_at', window30.from).lt('starts_at', window30.to),
     supabase
       .from('events')
-      .select(EVENT_COLUMNS, { count: 'exact' })
+      .select(EVENT_COLUMNS)
       .eq('type', CERTIFICATION_PROGRAMME_EVENT)
       .eq('is_cancelled', false)
       .gt('starts_at', now.toISOString())
-      .order('starts_at', { ascending: true })
-      .limit(4),
+      .order('starts_at', { ascending: true }),
   ])
 
-  const upcomingProgrammesWithClub = (upcomingProgrammes ?? []).map(e => ({ ...e, club_name: eventClubsLabel(e, clubNameById) }))
+  const clubNameById: Record<string, string> = Object.fromEntries((clubs ?? []).map(c => [c.id, c.name]))
+  const withClub = <T extends { is_all_clubs?: boolean | null; event_clubs?: { club_id: string }[] | null }>(e: T) => ({
+    ...e,
+    club_name: eventClubsLabel(e, clubNameById),
+    club_names: e.is_all_clubs ? [] : eventClubIds(e).flatMap(id => (clubNameById[id] ? [clubNameById[id]] : [])).sort((a, b) => a.localeCompare(b)),
+  })
 
   // Club filter: events linked to that club, plus events open to all clubs.
-  const eventsWithClub = (events ?? [])
-    .filter(e => !clubFilter || isEventForClub(e, clubFilter))
-    .map(e => ({ ...e, club_name: eventClubsLabel(e, clubNameById) }))
+  const shown: SaEvent[] = filterByClub(events ?? [], clubFilter).map(withClub)
 
   const typeCounts: Record<string, number> = {}
   for (const e of allForCounts ?? []) typeCounts[e.type] = (typeCounts[e.type] ?? 0) + 1
 
-  let selectedEvent = null
+  // The right-hand card follows the club filter (not the type or the search).
+  const upcoming = upcomingProgrammes(futureProgrammes ?? [], clubFilter)
+
+  let selectedEvent: SaSelectedEvent | null = null
   if (selectedEventId) {
     const { data } = await supabase
       .from('events')
       .select(EVENT_COLUMNS)
       .eq('id', selectedEventId)
+      .eq('is_cancelled', false)
       .maybeSingle()
-    // Super Admins may edit and cancel any event.
     if (data) {
-      // Sheet row 66: everyone who registered (Super Admins see all).
-      const { data: registrants } = await supabase.rpc('event_registrants', { p_event_id: data.id })
-      selectedEvent = { ...data, club_name: eventClubsLabel(data, clubNameById), can_manage: true, registrants: registrants ?? [], registrantsScope: 'all' as const }
+      // Everyone who registered (Super Admins see all). null = couldn't load,
+      // so the panel says so instead of showing "no one" or a wrong count.
+      const { data: registrants, error } = await supabase.rpc('event_registrants', { p_event_id: data.id })
+      selectedEvent = { ...withClub(data), registrants: error ? null : (registrants ?? []) }
     }
   }
 
   return (
-    <EventsCalendar
-      view={view}
-      year={year}
-      month={month}
-      day={day}
-      club={clubFilter}
-      type={typeFilter}
-      q={q}
-      events={eventsWithClub}
+    <SaEventsPage
+      state={{ view, year, month, day, club: clubFilter, type: typeFilter, q }}
+      events={shown}
+      loadFailed={!!eventsError}
       clubs={clubs ?? []}
       typeCounts={typeCounts}
       totalCount={(allForCounts ?? []).length}
+      next30Count={next30Error ? null : (next30 ?? []).length}
+      upcoming={programmesError ? null : { list: upcoming.list.map(withClub), total: upcoming.total }}
       selectedEvent={selectedEvent}
-      generatedAt={now.toISOString()}
-      upcomingProgrammes={upcomingProgrammesWithClub}
-      upcomingProgrammesTotal={upcomingProgrammesCount ?? 0}
+      selectedEventMissing={!!selectedEventId && !selectedEvent}
+      nowIso={now.toISOString()}
     />
   )
 }

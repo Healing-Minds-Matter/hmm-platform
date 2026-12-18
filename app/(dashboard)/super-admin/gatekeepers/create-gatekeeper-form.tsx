@@ -28,8 +28,11 @@ const LANGUAGE_OPTIONS = [
 
 type CertDraft = { key: number; typeId: string; date: string }
 
-// Shared by both Super Admin (/super-admin/gatekeepers/new) and Champion
-// (/champion/gatekeepers/new) — per explicit request, reused rather than
+// Used by the Champion portal (/champion/gatekeepers/new). Super Admins now
+// get the redesigned panel (add-gatekeeper-sheet.tsx, portal redesign Dec
+// 2026), which sends the same fields to the same server actions; the
+// 'select' mode below stays until the Champion portal is redesigned too.
+// It was shared by both — per explicit request, reused rather than
 // forked into a second parallel implementation. Role scoping is real,
 // not just cosmetic: for `scope.mode === 'fixed'` (Champion), no club_id
 // input is ever rendered or submitted at all, so there's nothing for a
