@@ -151,7 +151,11 @@ describe('Super Admin tables on phones (Fix Q2)', () => {
 // table (step 3) has fewer columns and tighter cells on phones, and the
 // Gatekeepers list (step 4) turns each row into a card on phones. Both only
 // scroll if they still can't fit, in a named, keyboard-reachable box.
-const CHAMPION_TABLE_FILES: string[] = []
+// The Events List view (Champion redesign 10) scrolls sideways with its date
+// column pinned, as the Super Admin events list it copies.
+const CHAMPION_TABLE_FILES: string[] = [
+  'app/(dashboard)/champion/events/events-page.tsx',
+]
 
 describe('Champion tables and pages on phones (Fix Q3)', () => {
   it.each([...CHAMPION_TABLE_FILES, ...SHARED_WITH_CHAMPION])('%s: every table is inside ScrollTable', file => {
