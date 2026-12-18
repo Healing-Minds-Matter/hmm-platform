@@ -2,6 +2,9 @@ import { createClient } from '@/lib/supabase/server'
 import { awardableTypes } from '@/lib/certifications.server'
 import { NewGatekeeperModal } from './new-gatekeeper-modal'
 
+// Tab title while this page or its sheet is open (HMM-508).
+export const metadata = { title: 'Add Gatekeeper — HMM Super Admin' }
+
 export default async function InterceptedNewGatekeeperPage() {
   const supabase = await createClient()
   const [{ data: clubs }, { data: champions }, certTypes] = await Promise.all([

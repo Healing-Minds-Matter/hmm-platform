@@ -9,9 +9,13 @@ import { P } from '../../../perm-ui'
 export default function InterceptedNewGroupPage() {
   const router = useRouter()
   const close = () => router.back()
+  // Client page, so no `metadata` export: React puts this <title> in the head (HMM-508).
   return (
+    <>
+    <title>Create Group — HMM Super Admin</title>
     <SideSheet title="Create group" sub="Give a set of people the same extra (or reduced) access." badge={P.users} onClose={close}>
       <NewGroupForm onClose={close} />
     </SideSheet>
+    </>
   )
 }
