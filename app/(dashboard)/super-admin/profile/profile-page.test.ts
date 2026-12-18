@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { PASSWORD_MIN_LENGTH } from '@/lib/password-validation'
 import {
-  coverSummary, daysSince, delegationStatus, initialsOf, isDirty, memberSince, passwordAgeText, passwordStrength,
+  coverSummary, daysSince, delegationStatus, initialsOf, isDirty, languageOptions, memberSince, passwordAgeText, passwordStrength,
   type Delegation, type ProfileDraft,
 } from './profile-model'
 
@@ -125,5 +125,28 @@ describe('page decisions (HMM-349)', () => {
     expect(read('sheet-link.tsx')).toContain("'Opening…'")
     expect(read('change-email-sheet.tsx')).toMatch(/id="newEmail"[\s\S]*?autoComplete="off"/)
     expect(read('profile-details-card.tsx')).toContain('[&_[role=tablist]]:overflow-y-hidden')
+  })
+})
+
+// HMM-503: Phase 1 is English only.
+describe('preferred language (Phase 1, English only)', () => {
+  const values = (saved: string | null | undefined) => languageOptions(saved).map(l => l.value)
+
+  it('offers only English', () => {
+    expect(values('en')).toEqual(['en'])
+    expect(values(null)).toEqual(['en'])
+    expect(values(undefined)).toEqual(['en'])
+    expect(values('')).toEqual(['en'])
+  })
+
+  it('still shows a saved Sinhala or Tamil choice, after English', () => {
+    expect(values('si')).toEqual(['en', 'si'])
+    expect(values('ta')).toEqual(['en', 'ta'])
+  })
+
+  it('the Details tab builds its chips from languageOptions, not the full list', () => {
+    const card = read('profile-details-card.tsx')
+    expect(card).toContain('languageOptions(saved.preferred_language).map(')
+    expect(card).not.toMatch(/\bLANGUAGES\.map\(/)
   })
 })
