@@ -178,8 +178,13 @@ describe('Champion tables and pages on phones (Fix Q3)', () => {
 // not push the whole page sideways.
 describe('Super Admin tables on laptops (HMM-505)', () => {
   it.each([
-    // The shared pinned-table theme (Clubs, Champions, Gatekeepers, types, reviews, Resources, club pages).
+    // The shared pinned-table theme (Resources, club and champion pages) and the lists' own copies.
     'components/hmm/club-page-parts.tsx',
+    'app/(dashboard)/super-admin/clubs/clubs-list.tsx',
+    'app/(dashboard)/super-admin/champions/champions-list.tsx',
+    'app/(dashboard)/super-admin/gatekeepers/gatekeepers-list.tsx',
+    'app/(dashboard)/super-admin/certifications/types-list.tsx',
+    'app/(dashboard)/super-admin/certifications/reviews/reviews-table.tsx',
     'app/(dashboard)/super-admin/certifications/audit/page.tsx',
     'app/(dashboard)/super-admin/certifications/[id]/type-versions.tsx',
   ])('%s: its table scrolls at every width', file => {
