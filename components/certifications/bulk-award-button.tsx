@@ -19,11 +19,14 @@ export type BulkPerson = { id: string; name: string; code: string | null; clubId
 // The Champion portal's popup. The redesigned Super Admin Gatekeepers page
 // uses its own side sheet (super-admin/gatekeepers/bulk-award-sheet.tsx) with
 // the same logic (useBulkAward below).
-export function BulkAwardButton({ people, types, clubs, today }: {
+export function BulkAwardButton({ people, types, clubs, today, className, label }: {
   people: BulkPerson[]
   types: AwardableType[]
   clubs?: { id: string; name: string }[]   // Super Admins pick a club; Champions only have their own
   today: string
+  /** The button's look and words (the redesigned Champion page); the pop-up is the same. */
+  className?: string
+  label?: React.ReactNode
 }) {
   const [open, setOpen] = useState(false)
   // Remount the form each time so a finished batch doesn't linger.
@@ -33,9 +36,9 @@ export function BulkAwardButton({ people, types, clubs, today }: {
       <button
         type="button"
         onClick={() => { setRound(r => r + 1); setOpen(true) }}
-        className="flex flex-shrink-0 items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-4 py-2 text-[12px] font-semibold tracking-[0.24px] text-[#022C51] transition-colors hover:bg-[#F1F5F9]"
+        className={className ?? 'flex flex-shrink-0 items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-4 py-2 text-[12px] font-semibold tracking-[0.24px] text-[#022C51] transition-colors hover:bg-[#F1F5F9]'}
       >
-        Add certification to several
+        {label ?? 'Add certification to several'}
       </button>
       {open && (
         <ModalOverlay onClose={() => setOpen(false)}>

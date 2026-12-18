@@ -1,14 +1,10 @@
-import Link from 'next/link'
-import { ScrollTable } from '@/components/scroll-table'
 import { loginPath } from '@/lib/login-redirect.server'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { awardableTypes } from '@/lib/certifications.server'
 import { todayDateString } from '@/lib/org-date'
-import { BulkAwardButton } from '@/components/certifications/bulk-award-button'
-import { ChampionGatekeeperFilters } from './champion-gatekeeper-filters'
-import { CertChips } from '@/components/certifications/cert-chips'
-import { CertListFilters } from '@/components/certifications/cert-list-filters'
+import { GatekeepersList } from '@/components/champion-gatekeepers/gatekeepers-list'
+import { championGatekeeperParams } from '@/lib/champion/gatekeepers'
 import { loadCertSummary, type CertSummary } from '@/lib/cert-summary.server'
 import { fetchAllRows, listPageWindow } from '@/lib/fetch-all-rows'
 import { matchesCertFilter, personCertStatus } from '@/lib/cert-summary'
@@ -19,32 +15,27 @@ export const metadata = { title: 'Gatekeepers — HMM Champion' }
 
 const PAGE_SIZE = 10
 
-const LIST_COLUMNS = 'id, full_name, email, phone, gatekeeper_code, is_active'
-type ListRow = { id: string; full_name: string; email: string; phone: string | null; gatekeeper_code: string | null; is_active: boolean }
-
-function buildHref(params: { q?: string; status?: string; cert?: string; cstatus?: string; page?: number }) {
-  const usp = new URLSearchParams()
-  if (params.q) usp.set('q', params.q)
-  if (params.status) usp.set('status', params.status)
-  if (params.cert) usp.set('cert', params.cert)
-  if (params.cstatus) usp.set('cstatus', params.cstatus)
-  if (params.page && params.page > 1) usp.set('page', String(params.page))
-  const qs = usp.toString()
-  return qs ? `/champion/gatekeepers?${qs}` : '/champion/gatekeepers'
+// Language and why someone was deactivated are shown in the quick view (redesign step 4).
+const LIST_COLUMNS = 'id, full_name, email, phone, gatekeeper_code, is_active, preferred_language, deactivation_reason'
+type ListRow = {
+  id: string; full_name: string; email: string; phone: string | null; gatekeeper_code: string | null; is_active: boolean
+  preferred_language: string | null; deactivation_reason: string | null
 }
 
 export default async function ChampionGatekeepersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; status?: string; cert?: string; cstatus?: string; page?: string }>
+  searchParams: Promise<{ q?: string; status?: string; cert?: string; cstatus?: string; page?: string; gatekeeper?: string }>
 }) {
-  const { q, status, cert, cstatus, page: pageParam } = await searchParams
-  const requestedPage = Math.max(1, parseInt(pageParam ?? '1', 10) || 1)
+  const raw = await searchParams
+  const params = championGatekeeperParams(raw)
+  const { q, status, cert, cstatus } = raw
+  const requestedPage = params.page
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect(await loginPath())
 
-  const { data: profile } = await supabase.from('profiles').select('club_id').eq('id', user.id).single()
+  const { data: profile } = await supabase.from('profiles').select('club_id, clubs!profiles_club_id_fkey(name)').eq('id', user.id).single()
   if (!profile?.club_id) redirect('/champion')
 
   const todayStr = todayDateString()
@@ -53,14 +44,13 @@ export default async function ChampionGatekeepersPage({
   const userId = user.id
   // HMM-463: the typed text is plain text, never part of the filter itself.
   const search = orIlikeContains(['full_name', 'email', 'phone', 'gatekeeper_code'], q)
-  // The club's Gatekeepers, or just the Champion's own row (`self`).
+  // The club's Gatekeepers, or the Gatekeepers and the Champion's own row
+  // (`both`: the Champion is certified like a Gatekeeper, and the dashboard's
+  // certification figures count them).
   // `countOnly`: the database counts the matches and sends no rows.
-  function listQuery(who: 'gatekeepers' | 'self' | 'both', countOnly = false) {
+  function listQuery(who: 'gatekeepers' | 'both', countOnly = false) {
     let query = supabase.from('profiles').select(LIST_COLUMNS, countOnly ? { count: 'exact', head: true } : undefined).eq('club_id', clubId)
     if (who === 'gatekeepers') query = query.eq('role', 'gatekeeper')
-    else if (who === 'self') query = query.eq('id', userId)
-    // The Champion is certified like a Gatekeeper, so their own row is listed
-    // too; the dashboard's certification figures count them.
     else query = query.or(`role.eq.gatekeeper,id.eq.${userId}`)
     if (search) query = query.or(search)
     return query
@@ -83,12 +73,15 @@ export default async function ChampionGatekeepersPage({
 
   // Status and certification filters are worked out here from the certificates,
   // so they need every matching row (read in batches). Otherwise the database
-  // counts the matches and sends just this page's rows, with the Champion's own
-  // row first on page 1 (HMM-442).
+  // counts the matches and sends just this page's rows (HMM-442).
+  // Champion design (redesign step 4): the Champion's own row is not listed,
+  // as they are not a Gatekeeper. A list filtered by certification (e.g. opened
+  // from a dashboard figure, which counts them) says so when they match.
   let pageRows: (ListRow & { isSelf: boolean })[]
   let summary: CertSummary
   let pageWindow: ReturnType<typeof listPageWindow>
-  let selfListed: boolean
+  const selfListed = false
+  let ownNote = false
   if (status || cert || cstatus) {
     const [allMatching, fullSummary] = await Promise.all([fetchAllRows<ListRow>((from, to) => listRows('both', from, to)), loadCertSummary(supabase)])
     summary = fullSummary
@@ -99,202 +92,60 @@ export default async function ChampionGatekeepersPage({
       // One certification status across all of the person's current certificates.
       .filter(g => !status || personCertStatus(g.is_active, summary.byHolder.get(g.id)) === status)
       .filter(g => matchesCertFilter(summary.byHolder.get(g.id) ?? [], cert, cstatus))
-    selfListed = filtered.some(g => g.isSelf)
-    pageWindow = listPageWindow({ requestedPage, pageSize: PAGE_SIZE, pagedTotal: filtered.length })
-    pageRows = pageWindow.rangeFrom === null ? [] : filtered.slice(pageWindow.rangeFrom, pageWindow.rangeTo! + 1)
+    ownNote = !!(cert || cstatus) && filtered.some(g => g.isSelf)
+    const gatekeepersOnly = filtered.filter(g => !g.isSelf)
+    pageWindow = listPageWindow({ requestedPage, pageSize: PAGE_SIZE, pagedTotal: gatekeepersOnly.length })
+    pageRows = pageWindow.rangeFrom === null ? [] : gatekeepersOnly.slice(pageWindow.rangeFrom, pageWindow.rangeTo! + 1)
   } else {
-    const [{ count, error }, { data: self, error: selfError }] = await Promise.all([
-      listQuery('gatekeepers', true),
-      listQuery('self'),
-    ])
-    if (error || selfError) throw new Error(`Could not count Gatekeepers: ${(error ?? selfError)!.message}`)
-    const selfRows = ((self ?? []) as ListRow[]).map(g => ({ ...g, isSelf: true }))
-    selfListed = selfRows.length > 0
-    pageWindow = listPageWindow({ requestedPage, pageSize: PAGE_SIZE, pagedTotal: count ?? 0, pinned: selfRows.length })
+    const { count, error } = await listQuery('gatekeepers', true)
+    if (error) throw new Error(`Could not count Gatekeepers: ${error.message}`)
+    pageWindow = listPageWindow({ requestedPage, pageSize: PAGE_SIZE, pagedTotal: count ?? 0 })
     let gatekeepers: ListRow[] = []
     if (pageWindow.rangeFrom !== null) {
       const { data, error: rowsError } = await listRows('gatekeepers', pageWindow.rangeFrom, pageWindow.rangeTo!)
       if (rowsError) throw new Error(`Could not read Gatekeepers: ${rowsError.message}`)
       gatekeepers = (data ?? []) as ListRow[]
     }
-    pageRows = [...selfRows.slice(0, pageWindow.pinnedOnPage), ...gatekeepers.map(g => ({ ...g, isSelf: false }))]
+    pageRows = gatekeepers.map(g => ({ ...g, isSelf: false }))
     summary = await loadCertSummary(supabase, pageRows.map(g => g.id))
   }
-  const typeMap = new Map(summary.types.map(t => [t.id, t]))
   const { page, total, totalPages, showingFrom, showingTo } = pageWindow
 
+  // A shared quick-view link (`gatekeeper=<id>`) for a Gatekeeper not on this
+  // page: read just that one, from the Champion's own club.
+  const sharedId = raw.gatekeeper
+  let shared: ListRow | null = null
+  if (sharedId && !pageRows.some(g => g.id === sharedId)) {
+    const { data } = await supabase.from('profiles').select(LIST_COLUMNS).eq('club_id', clubId).eq('role', 'gatekeeper').eq('id', sharedId).maybeSingle()
+    shared = (data as ListRow | null) ?? null
+    if (shared && !summary.byHolder.has(shared.id)) {
+      const extra = await loadCertSummary(supabase, [shared.id])
+      summary.byHolder.set(shared.id, extra.byHolder.get(shared.id) ?? [])
+      for (const t of extra.types) if (!summary.types.some(x => x.id === t.id)) summary.types.push(t)
+    }
+  }
+  const withCerts = (g: ListRow) => {
+    const certs = summary.byHolder.get(g.id) ?? []
+    return { ...g, certs, status: personCertStatus(g.is_active, certs) }
+  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const clubName: string = (profile.clubs as any)?.name ?? ''
+
   return (
-    <div className="flex flex-col gap-4 p-8 max-sm:p-4 font-[family-name:var(--font-inter)]">
-      <div className="flex items-center justify-between gap-4 max-lg:flex-wrap">
-        <div>
-          <h1 className="text-[24px] font-bold tracking-[-0.7px] text-[#0F172A]">Gatekeeper Management</h1>
-          <p className="mt-1 text-sm text-[#475569]">
-            Add, edit, and track your club&apos;s Gatekeepers and their certifications.
-          </p>
-        </div>
-        <div className="flex flex-shrink-0 items-center gap-2 max-sm:w-full max-sm:flex-wrap">
-        {certTypes && certTypes.length > 0 && (
-          <BulkAwardButton
-            types={certTypes}
-            today={todayDateString()}
-            people={activeGatekeepers.map(g => ({ id: g.id, name: g.full_name, code: g.gatekeeper_code, clubId: profile.club_id, clubName: null }))}
-          />
-        )}
-        <Link
-          href="/champion/gatekeepers/new"
-          className="flex flex-shrink-0 items-center gap-2 rounded-lg bg-[#F4AC1E] px-4 py-2 text-[12px] font-semibold tracking-[0.24px] text-on-amber shadow-[0_1px_1px_rgba(0,0,0,0.05)] transition-colors hover:bg-[#E09B0F]"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icons/plus-small.svg" alt="" width={10.5} height={10.5} />
-          Add Gatekeeper
-        </Link>
-        </div>
-      </div>
-
-      <ChampionGatekeeperFilters q={q} status={status} />
-      <CertListFilters types={summary.types} />
-
-      <div className="overflow-hidden rounded-[12px] border border-[#E2E8F0] bg-white">
-        {pageRows.length === 0 ? (
-          <div className="p-12 text-center text-sm text-[#64748B]">
-            {q || status ? 'No gatekeepers match your filters.' : 'No gatekeepers yet.'}
-          </div>
-        ) : (
-          <>
-            {/* Phones/tablets: scrolls sideways, name column stays visible (Fix Q3). */}
-            <ScrollTable label="Gatekeepers" minWidth={640}>
-            <table className="w-full">
-              <thead>
-                <tr className="h-[46px] border-b border-[rgba(226,232,240,0.8)] bg-[#F9F9F9]">
-                  <th className="min-w-[240px] px-[16px] text-left text-[11px] font-semibold uppercase tracking-[0.55px] text-[#475569]">
-                    Gatekeeper &amp; Contact
-                  </th>
-                  <th className="min-w-[200px] px-[16px] text-left text-[11px] font-semibold uppercase tracking-[0.55px] text-[#475569]">
-                    Certifications
-                  </th>
-                  <th className="w-[100px] px-[16px]" />
-                </tr>
-              </thead>
-              <tbody>
-                {pageRows.map(g => (
-                  <tr key={g.id} className="h-[65px] border-t border-[rgba(226,232,240,0.5)] hover:bg-gray-50 transition-colors">
-                    <td className="px-[16px] py-3">
-                      <div className="flex items-center gap-2 text-[13px] font-semibold text-[#0F172A]">
-                        {/* Sheet row 19: the name opens the profile — the Champion's own
-                            row opens their own profile page. */}
-                        <Link
-                          href={g.isSelf ? '/champion/profile' : `/champion/gatekeepers/${g.id}`}
-                          className="rounded hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#265BA2]"
-                        >
-                          {g.full_name}
-                        </Link>
-                        {g.isSelf && <span className="rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-semibold text-[#92400E]">You · Champion</span>}
-                      </div>
-                      <div className="text-[13px] text-[#64748B]">{g.email}{g.phone ? ` • ${g.phone}` : ''}</div>
-                      {g.gatekeeper_code && (
-                        <div className="font-mono text-[11px] font-bold text-[#003495]">{g.gatekeeper_code}</div>
-                      )}
-                    </td>
-                    <td className="px-[16px] py-3 text-[13px]">
-                      {!g.is_active && <span className="mb-1 inline-flex rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-semibold text-[#64748B]">Inactive</span>}
-                      <CertChips certs={summary.byHolder.get(g.id) ?? []} types={typeMap} today={todayStr} renewBase={mayRenew && !g.isSelf ? `/champion/gatekeepers/${g.id}` : null} />
-                    </td>
-                    <td className="px-[16px] py-3">
-                      {g.isSelf ? (
-                      <div className="flex items-center justify-end gap-1">
-                        <Link
-                          href="/champion/profile"
-                          aria-label="View my profile"
-                          className="flex items-center justify-center rounded-[8px] p-2 hover:bg-gray-100 transition-colors"
-                        >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src="/icons/eye.svg" alt="" width={16.5} height={11.25} />
-                        </Link>
-                      </div>
-                      ) : (
-                      <div className="flex items-center justify-end gap-1">
-                        <Link
-                          href={`/champion/gatekeepers/${g.id}`}
-                          aria-label="View"
-                          className="flex items-center justify-center rounded-[8px] p-2 hover:bg-gray-100 transition-colors"
-                        >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src="/icons/eye.svg" alt="" width={16.5} height={11.25} />
-                        </Link>
-                        {g.is_active ? (
-                          <Link
-                            href={`/champion/gatekeepers/${g.id}/edit`}
-                            aria-label="Edit"
-                            className="flex items-center justify-center rounded-[8px] p-2 hover:bg-gray-100 transition-colors"
-                          >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src="/icons/pencil.svg" alt="" width={13.5} height={13.5} />
-                          </Link>
-                        ) : (
-                          <Link
-                            href={`/champion/gatekeepers/${g.id}/reactivate`}
-                            className="flex items-center gap-1 rounded-[8px] bg-[#F1F5F9] px-[10px] py-[4px] text-[11px] font-semibold tracking-[0.44px] text-[#003495] hover:bg-slate-200 transition-colors"
-                          >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src="/icons/reactivate.svg" alt="" width={10.667} height={12.3} />
-                            Reactivate
-                          </Link>
-                        )}
-                      </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            </ScrollTable>
-
-            <div className="flex items-center justify-between border-t border-[rgba(226,232,240,0.8)] bg-white py-[16px] pl-[25px] pr-[16px] max-sm:flex-wrap max-sm:gap-3 max-sm:pl-[16px]">
-              <p className="text-[10px] text-[#8492A6]">
-                Showing <span className="font-bold text-[#5D626E]">{showingFrom} to {showingTo}</span> of{' '}
-                <span className="font-bold text-[#5D626E]">{total}</span> {selfListed ? 'people' : 'Gatekeepers'}
-              </p>
-              <div className="flex flex-wrap items-center gap-[6px]">
-                {page <= 1 ? (
-                  <span className="flex h-[22px] cursor-default items-center justify-center rounded-[4px] bg-[#F1F5F9] px-[12px] py-[6px] text-[10px] font-semibold tracking-[0.24px] text-[#475569] opacity-50">
-                    Previous
-                  </span>
-                ) : (
-                  <Link
-                    href={buildHref({ q, status, cert, cstatus, page: page - 1 })}
-                    className="flex h-[22px] items-center justify-center rounded-[4px] bg-[#F1F5F9] px-[12px] py-[6px] text-[10px] font-semibold tracking-[0.24px] text-[#475569] hover:bg-slate-200 transition-colors"
-                  >
-                    Previous
-                  </Link>
-                )}
-                {Array.from({ length: totalPages }, (_, i) => i + 1).slice(Math.max(0, page - 3), Math.max(0, page - 3) + 5).map(n => (
-                  n === page ? (
-                    <span key={n} className="flex h-[26px] w-[26px] items-center justify-center rounded-[3px] bg-[#012C51] text-[10px] font-bold tracking-[0.24px] text-white">
-                      {n}
-                    </span>
-                  ) : (
-                    <Link key={n} href={buildHref({ q, status, cert, cstatus, page: n })} className="flex h-[26px] w-[26px] items-center justify-center rounded-[8px] text-[10px] font-semibold tracking-[0.24px] text-[#475569] hover:bg-gray-100 transition-colors">
-                      {n}
-                    </Link>
-                  )
-                ))}
-                {page >= totalPages ? (
-                  <span className="flex h-[22px] cursor-default items-center justify-center rounded-[4px] bg-[#F1F5F9] px-[12px] py-[6px] text-[10px] font-semibold tracking-[0.24px] text-[#475569] opacity-50">
-                    Next
-                  </span>
-                ) : (
-                  <Link
-                    href={buildHref({ q, status, cert, cstatus, page: page + 1 })}
-                    className="flex h-[22px] items-center justify-center rounded-[4px] bg-[#F1F5F9] px-[12px] py-[6px] text-[10px] font-semibold tracking-[0.24px] text-[#475569] hover:bg-slate-200 transition-colors"
-                  >
-                    Next
-                  </Link>
-                )}
-              </div>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
+    <GatekeepersList
+      rows={pageRows.map(g => ({ ...withCerts(g), isSelf: g.isSelf }))}
+      shared={shared ? withCerts(shared) : null}
+      params={params}
+      page={{ page, total, totalPages, showingFrom, showingTo }}
+      selfListed={selfListed}
+      ownNote={ownNote}
+      clubName={clubName}
+      summaryTypes={summary.types}
+      mayRenew={mayRenew}
+      bulk={certTypes && certTypes.length > 0
+        ? { types: certTypes, people: activeGatekeepers.map(g => ({ id: g.id, name: g.full_name, code: g.gatekeeper_code, clubId: profile.club_id, clubName: null })) }
+        : null}
+      today={todayStr}
+    />
   )
 }
