@@ -24,6 +24,9 @@ describe('Super Admin sheets set a tab title (HMM-508)', () => {
 
   it.each(SHEETS)('%s', file => {
     const src = readFileSync(file, 'utf8')
-    expect(src).toMatch(/export const metadata = \{ title: '[^']+ — HMM Super Admin' \}|<title>[^<]+ — HMM Super Admin<\/title>/)
+    expect(src).toMatch(/export const metadata = \{ title: '[^']+ — HMM Super Admin' \}/)
+    // A client page can't export metadata, and a React <title> there loses to
+    // the parent page's title when the sheet opens, so sheet pages stay server pages.
+    expect(src).not.toMatch(/^'use client'/)
   })
 })
