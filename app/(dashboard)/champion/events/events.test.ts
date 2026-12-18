@@ -1,0 +1,248 @@
+// @vitest-environment jsdom
+// Champion Events (Champion redesign 10): the calendar in Sri Lanka days,
+// "Coming up", filters and views in the web address with router.replace, and
+// opening / scheduling / editing exactly as before.
+import { readFileSync, readdirSync } from 'node:fs'
+import { createElement as h, type ReactElement } from 'react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  VIEWS_COMPLETE, calendarHref, comingUp, eventsByDay, headerLine, inMonth, intParam, isPast, notFinishedFilter, stepDate,
+  type CalendarState,
+} from './events-view'
+
+const nav = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn(), back: vi.fn() }))
+vi.mock('next/navigation', () => ({
+  useRouter: () => nav,
+  usePathname: () => '/champion/events',
+  useSearchParams: () => new URLSearchParams(),
+  redirect: (to: string) => { throw new Error(`redirect ${to}`) },
+}))
+vi.mock('next/link', () => ({
+  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode; scroll?: boolean; prefetch?: boolean }) => {
+    const attrs: Record<string, unknown> = { ...rest }
+    delete attrs.scroll
+    delete attrs.prefetch
+    return h('a', { href, ...attrs }, children)
+  },
+}))
+vi.mock('server-only', () => ({}))
+vi.mock('@/actions/events', () => ({ cancelEventAction: vi.fn() }))
+vi.mock('@/lib/login-redirect.server', () => ({ loginPath: async () => '/champion/login' }))
+
+// ── A fake Supabase that records every query ────────────────────────────────
+type Call = [string, ...unknown[]]
+const db = vi.hoisted(() => ({
+  queries: [] as { client: string; table: string; calls: Call[] }[],
+  rpcs: [] as string[],
+  events: [] as object[],
+  single: null as object | null,
+}))
+function client(name: string) {
+  return {
+    auth: { getUser: async () => ({ data: { user: { id: 'me' } } }) },
+    rpc: async (fn: string) => { db.rpcs.push(fn); return { data: [{ user_id: 'g1', full_name: 'ZZ Own Gatekeeper', role: 'gatekeeper', club_name: 'Mine', registered_at: '2026-12-01T00:00:00Z' }], error: null } },
+    from(table: string) {
+      const q = { client: name, table, calls: [] as Call[] }
+      db.queries.push(q)
+      const b: Record<string, unknown> = {}
+      for (const m of ['select', 'eq', 'gte', 'lt', 'or', 'order']) b[m] = (...a: unknown[]) => { q.calls.push([m, ...a]); return b }
+      b.single = async () => ({ data: { club_id: 'mine' }, error: null })
+      b.maybeSingle = async () => ({ data: db.single, error: null })
+      b.then = (ok: (r: unknown) => unknown) => Promise.resolve({ data: table === 'clubs' ? [{ id: 'mine', name: 'Mine' }, { id: 'other', name: 'Other' }] : db.events, error: null }).then(ok)
+      return b
+    },
+  }
+}
+vi.mock('@/lib/supabase/server', () => ({ createClient: async () => client('user') }))
+vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => client('admin') }))
+
+const DIR = 'app/(dashboard)/champion/events'
+const S: CalendarState = { view: 'month', year: 2026, month: 12, day: 18, club: '', type: '', q: '' }
+type Ev = { id: string; title: string; type: string; starts_at: string; ends_at: string | null; venue: string; description: null; max_participants: null; facilitator: null; virtual_link: null; created_by: string; is_all_clubs: boolean; event_clubs: { club_id: string }[]; club_name: string }
+const ev = (id: string, starts_at: string, over: Partial<Ev> = {}): Ev => ({
+  id, title: `ZZ ${id}`, type: 'workshop', starts_at, ends_at: null, venue: 'Hall', description: null, max_participants: null,
+  facilitator: null, virtual_link: null, created_by: 'someone', is_all_clubs: false, event_clubs: [{ club_id: 'mine' }], club_name: 'Mine', ...over,
+})
+
+describe('Sri Lanka days', () => {
+  // 23:30 on 31 Dec and 00:15 on 1 Jan in Sri Lanka are both 31 Dec in UTC.
+  const lateDec = ev('late', '2026-12-31T18:00:00Z')
+  const earlyJan = ev('early', '2026-12-31T18:45:00Z')
+
+  it('an event goes on its Sri Lanka day and month', () => {
+    expect(Object.keys(eventsByDay([lateDec, earlyJan]))).toEqual(['2026-12-31', '2027-01-01'])
+    expect(inMonth([lateDec, earlyJan], 2026, 12).map(e => e.id)).toEqual(['late'])
+    expect(inMonth([lateDec, earlyJan], 2027, 1).map(e => e.id)).toEqual(['early'])
+  })
+
+  it('moving by week, month, quarter and year', () => {
+    expect(stepDate('week', 2026, 12, 31, 1)).toEqual({ year: 2027, month: 1, day: 7 })
+    expect(stepDate('month', 2026, 12, 18, 1)).toEqual({ year: 2027, month: 1, day: 1 })
+    expect(stepDate('quarter', 2026, 1, 1, -1)).toEqual({ year: 2025, month: 10, day: 1 })
+    expect(stepDate('year', 2026, 6, 1, 1)).toEqual({ year: 2027, month: 6, day: 1 })
+  })
+})
+
+describe('the web address', () => {
+  it('the same addresses as before; List keeps view=agenda', () => {
+    expect(calendarHref(S)).toBe('/champion/events?year=2026&month=12')
+    expect(calendarHref(S, { event: 'e1' })).toBe('/champion/events?year=2026&month=12&event=e1')
+    expect(calendarHref({ ...S, view: 'week', club: 'c', type: 'workshop', q: 'hall' })).toBe('/champion/events?view=week&year=2026&month=12&day=18&club=c&type=workshop&q=hall')
+    expect(calendarHref(S, { view: 'agenda' })).toBe('/champion/events?view=agenda&year=2026&month=12')
+    expect(VIEWS_COMPLETE).toBe(true)
+  })
+  it('nonsense numbers fall back', () => {
+    expect(intParam('abc', 12, 1, 12)).toBe(12)
+    expect(intParam('13', 12, 1, 12)).toBe(12)
+    expect(intParam('3', 12, 1, 12)).toBe(3)
+  })
+})
+
+describe('Coming up and the header', () => {
+  const now = new Date('2026-12-18T08:30:00Z') // 14:00 in Sri Lanka
+  const rows = [
+    ev('finished', '2026-12-18T04:00:00Z', { ends_at: '2026-12-18T06:00:00Z' }),
+    ev('running', '2026-12-18T08:00:00Z', { ends_at: '2026-12-18T09:00:00Z', event_clubs: [{ club_id: 'other' }] }),
+    ev('all', '2026-12-18T14:30:00Z', { is_all_clubs: true, event_clubs: [] }),
+    ev('later', '2026-12-20T04:00:00Z'),
+    ev('soon', '2026-12-19T04:00:00Z'),
+    ev('far', '2027-01-20T04:00:00Z'),
+  ]
+  it('the next 4 that haven’t finished, soonest first, from every club', () => {
+    expect(comingUp(rows, '', now)).toEqual({ list: [rows[1], rows[2], rows[4], rows[3]], total: 5 })
+  })
+  it('follows the club filter (all-club events always match)', () => {
+    expect(comingUp(rows, 'other', now).list.map(e => e.id)).toEqual(['running', 'all'])
+  })
+  it('the query rule matches: ends later, or starts later when it has no end', () => {
+    expect(notFinishedFilter('2026-12-18T08:30:00.000Z')).toBe('ends_at.gte."2026-12-18T08:30:00.000Z",and(ends_at.is.null,starts_at.gte."2026-12-18T08:30:00.000Z")')
+    expect(isPast({ starts_at: '2026-12-18T08:00:00Z', ends_at: null }, now)).toBe(true)
+  })
+  it('header line', () => {
+    expect(headerLine(6, '10:30 AM')).toBe('Next 30 days · 6 events · Updated 10:30 AM')
+    expect(headerLine(1, '10:30 AM')).toBe('Next 30 days · 1 event · Updated 10:30 AM')
+    expect(headerLine(null, '10:30 AM')).toBe('Updated 10:30 AM')
+  })
+})
+
+describe('loading (the Champion’s own session, plus the one club-names read as before)', () => {
+  beforeEach(() => { db.queries = []; db.rpcs = []; db.events = []; db.single = null })
+  const load = async (sp: Record<string, string>) => {
+    const { default: Page } = await import('./page')
+    return (await Page({ searchParams: Promise.resolve(sp) })) as ReactElement<Record<string, unknown>>
+  }
+  const eventQueries = () => db.queries.filter(q => q.table === 'events')
+
+  it('the admin client reads only club id and name, exactly as before', async () => {
+    await load({ year: '2027', month: '1' })
+    const admin = db.queries.filter(q => q.client === 'admin')
+    expect(admin).toEqual([{ client: 'admin', table: 'clubs', calls: [['select', 'id, name'], ['order', 'name']] }])
+    expect(db.queries.filter(q => q.client === 'user').map(q => q.table)).toEqual(['profiles', 'events', 'events', 'events', 'events'])
+  })
+
+  it('month and week edges are Sri Lanka midnights', async () => {
+    await load({ year: '2027', month: '1' })
+    // January 2027's grid: Sunday 27 Dec to Saturday 6 Feb, Sri Lanka time.
+    expect(eventQueries()[0].calls).toEqual(expect.arrayContaining([['eq', 'is_cancelled', false], ['gte', 'starts_at', '2026-12-26T18:30:00.000Z'], ['lt', 'starts_at', '2027-02-06T18:30:00.000Z']]))
+    db.queries = []
+    await load({ view: 'week', year: '2027', month: '1', day: '1' })
+    expect(eventQueries()[0].calls).toEqual(expect.arrayContaining([['gte', 'starts_at', '2026-12-26T18:30:00.000Z'], ['lt', 'starts_at', '2027-01-02T18:30:00.000Z']]))
+  })
+
+  it('Coming up uses the same type and search, from now on, whatever the view', async () => {
+    await load({ year: '2026', month: '1', type: 'workshop', q: 'hall' })
+    const [calendar, upcoming] = eventQueries() // built in this order; the two count queries follow
+    for (const q of [calendar, upcoming]) expect(q.calls).toEqual(expect.arrayContaining([['eq', 'type', 'workshop'], ['or', 'title.ilike."%hall%",venue.ilike."%hall%"']]))
+    expect(upcoming.calls.find(c => c[0] === 'or' && String(c[1]).startsWith('ends_at.gte.'))).toBeTruthy()
+    expect(upcoming.calls.some(c => c[0] === 'gte' || c[0] === 'lt')).toBe(false)
+  })
+
+  it('an open event: Edit only when canManageEvent says so; registrants from the club function', async () => {
+    db.single = ev('mine', '2026-12-20T04:00:00Z', { created_by: 'me' })
+    const page = await load({ event: 'mine' })
+    expect(page.props.selectedEvent).toMatchObject({ id: 'mine', can_manage: true, registrantsScope: 'own_club', club_name: 'Mine' })
+    expect(db.rpcs).toEqual(['event_registrants'])
+    db.single = ev('theirs', '2026-12-20T04:00:00Z', { created_by: 'me', event_clubs: [{ club_id: 'mine' }, { club_id: 'other' }] })
+    expect((await load({ event: 'theirs' })).props.selectedEvent).toMatchObject({ can_manage: false, club_name: 'Mine, Other' })
+  })
+
+  it('odd values in the address fall back to today', async () => {
+    const page = await load({ month: 'abc', year: 'x' })
+    expect(page.props.state).toMatchObject({ view: 'month' })
+    expect(Number.isFinite((page.props.state as CalendarState).month)).toBe(true)
+  })
+
+  it('no registration counts, no other admin use, Super Admin code only where it was before', () => {
+    const files = readdirSync(DIR, { recursive: true, encoding: 'utf8' }).filter(f => /\.tsx?$/.test(f) && !f.endsWith('.test.ts') && !f.includes('@modal') && !f.includes('[id]') && !f.startsWith('new'))
+    for (const f of files) {
+      const src = readFileSync(`${DIR}/${f}`, 'utf8')
+      expect(src, f).not.toMatch(/event_registration_counts|SERVICE_ROLE|SERVICE_KEY/)
+      const sa = [...src.matchAll(/from\s+['"]@\/app\/\(dashboard\)\/super-admin\/events\/([^'"]+)['"]/g)].map(m => m[1])
+      expect(sa.every(m => ['date-grid', 'event-type', 'event-detail-panel'].includes(m)), `${f}: ${sa}`).toBe(true)
+      expect((src.match(/createAdminClient\(\)/g) ?? []).length, f).toBe(f === 'page.tsx' ? 1 : 0)
+    }
+  })
+})
+
+describe('the page', () => {
+  const now = '2026-12-18T08:30:00.000Z'
+  const events = [
+    ev('a', '2026-12-18T12:30:00Z', { title: 'ZZ Evening talk', ends_at: '2026-12-18T14:00:00Z', type: 'awareness_program' }),
+    ev('b', '2026-12-22T03:30:00Z', { title: 'ZZ First aid course', type: 'qpr_session', is_all_clubs: true, event_clubs: [], club_name: 'All clubs' }),
+  ]
+  const show = async (over: Record<string, unknown> = {}) => {
+    const { ChampionEventsPage } = await import('./events-page')
+    return render(h(ChampionEventsPage, {
+      state: S, headerLine: 'Next 30 days · 2 events · Updated 02:00 pm', events, clubs: [{ id: 'mine', name: 'Mine' }, { id: 'other', name: 'Other' }],
+      typeCounts: { workshop: 1 }, totalCount: 2, upcoming: { list: events, total: 5 }, selectedEvent: null, nowIso: now, ...over,
+    } as never))
+  }
+  beforeEach(() => { nav.replace.mockClear(); nav.push.mockClear() })
+  afterEach(cleanup)
+
+  it('header, note and Schedule New Event as before', async () => {
+    await show()
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Events')
+    expect(screen.getByText('Next 30 days · 2 events · Updated 02:00 pm')).toBeTruthy()
+    expect(screen.getByText('You see events from every club. You can change only events you created for your own club.')).toBeTruthy()
+    expect(screen.getAllByRole('link', { name: /Schedule New Event/ }).map(a => a.getAttribute('href'))).toEqual(['/champion/events/new'])
+  })
+
+  it('views, period and filters replace the address without scrolling', async () => {
+    await show()
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Week' })) })
+    expect(nav.replace).toHaveBeenLastCalledWith('/champion/events?view=week&year=2026&month=12&day=18', { scroll: false })
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Next' })) })
+    expect(nav.replace).toHaveBeenLastCalledWith('/champion/events?year=2027&month=1', { scroll: false })
+    expect(nav.push).not.toHaveBeenCalled()
+  })
+
+  it('events open by the same links as before; Coming up lists them with their clubs', async () => {
+    await show()
+    const card = screen.getByRole('heading', { name: 'Coming up' }).closest('section')!
+    const rows = within(card).getAllByRole('link')
+    expect(rows.map(a => a.getAttribute('href'))).toEqual(['/champion/events?year=2026&month=12&event=a', '/champion/events?year=2026&month=12&event=b'])
+    expect(rows[1].textContent).toContain('All clubs')
+    act(() => { fireEvent.click(within(card).getByRole('button', { name: /View all/ })) })
+    expect(nav.replace).toHaveBeenLastCalledWith('/champion/events?view=agenda&year=2026&month=12', { scroll: false })
+  })
+
+  it('List: the live empty wording, and no Schedule button there', async () => {
+    await show({ state: { ...S, view: 'agenda', q: 'zz' }, events: [] })
+    expect(screen.getByText('No events match your filters.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Clear filters' })).toBeTruthy()
+    expect(screen.getAllByRole('link', { name: /Schedule New Event/ })).toHaveLength(1)
+  })
+
+  it('the event panel as before: Edit only when the Champion may change it', async () => {
+    const sel = { ...events[0], registrants: [], registrantsScope: 'own_club' as const }
+    await show({ selectedEvent: { ...sel, can_manage: true } })
+    expect(screen.getByRole('link', { name: /Edit Event/ }).getAttribute('href')).toBe('/champion/events/a/edit')
+    expect(screen.getByText('No one from your club has registered yet.')).toBeTruthy()
+    cleanup()
+    await show({ selectedEvent: { ...sel, can_manage: false } })
+    expect(screen.queryByRole('link', { name: /Edit Event/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Cancel Event/ })).toBeNull()
+  })
+})
