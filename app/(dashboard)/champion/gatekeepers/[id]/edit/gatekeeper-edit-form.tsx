@@ -1,5 +1,10 @@
 'use client'
 
+// The Champion's Edit Gatekeeper panel. Redesign step 4b (Dec 2026) changed
+// only the look: same fields (the email is shown but can't be changed, and is
+// sent as before), checks, server action and messages. Deactivating stays on
+// the Gatekeeper's page; the design's "Account status" section isn't here.
+
 import { useActionState, useEffect } from 'react'
 import { useSubmitWithoutReset } from '@/hooks/use-submit-without-reset'
 import { useRouter } from 'next/navigation'
@@ -8,6 +13,16 @@ import { FormErrorsProvider, useFormErrors } from '@/hooks/use-form-errors'
 import { FieldError } from '@/components/field-error'
 import { formLevelError } from '@/lib/form-errors'
 import { CHAMPION_EMAIL_LOCKED } from '@/lib/account-sign-in'
+import { initials } from '@/lib/champion/gatekeepers'
+import { fill, GATEKEEPER_FORMS_TEXT } from '@/lib/champion/text'
+import {
+  BODY, FIELD_ERROR, HELP, I, INPUT, LINK_BTN, PRIMARY_BTN, SECONDARY_BTN,
+  Field, Icon, LanguagePick, Note, Panel, PanelFoot, PanelHead, ReadOnly, Section,
+} from '@/components/champion-gatekeepers/panel-ui'
+
+const T = GATEKEEPER_FORMS_TEXT.edit
+const A = GATEKEEPER_FORMS_TEXT.add
+const F = GATEKEEPER_FORMS_TEXT
 
 interface Gatekeeper {
   id: string
@@ -18,12 +33,6 @@ interface Gatekeeper {
   club_id: string
   version: number
 }
-
-const LANGUAGE_OPTIONS = [
-  { value: 'en', label: 'English (Primary)' },
-  { value: 'si', label: 'Sinhala' },
-  { value: 'ta', label: 'Tamil' },
-]
 
 export function GatekeeperEditForm({
   gatekeeper,
@@ -47,125 +56,68 @@ export function GatekeeperEditForm({
   }, [state])
 
   return (
-    <div className="mx-auto flex max-h-[90vh] w-full max-w-[672px] flex-col overflow-hidden rounded-2xl bg-white shadow-[0_25px_50px_-12px_rgba(0,0,0,0.25)] font-[family-name:var(--font-inter)]">
-      <div className="flex items-start justify-between gap-4 px-6 pb-4 pt-6">
-        <div className="flex flex-col gap-[3px]">
-          <h1 className="text-[18px] font-bold leading-[24px] text-[#0F172A]">Edit Gatekeeper</h1>
-          <p className="text-[12px] leading-[16px] text-[#64748B]">
-            Update {gatekeeper.full_name}&apos;s information.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={close}
-          aria-label="Close"
-          className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-[#64748B] transition-colors hover:bg-[#F1F5F9]"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icons/x-close.svg" alt="" width={11.67} height={11.67} />
-        </button>
-      </div>
+    <Panel>
+      <PanelHead
+        badge={initials(gatekeeper.full_name)}
+        round
+        title={T.title}
+        sub={fill(T.sub, { name: gatekeeper.full_name })}
+        onClose={close}
+      />
 
-      <form ref={bindForm} noValidate onSubmit={checkThen(submit)} className="flex flex-1 flex-col overflow-hidden">
+      <form ref={bindForm} noValidate onSubmit={checkThen(submit)} className="flex min-h-0 flex-1 flex-col">
       <FormErrorsProvider value={fe}>
         <input type="hidden" name="gatekeeper_id" value={gatekeeper.id} />
         <input type="hidden" name="version" value={gatekeeper.version} />
         <input type="hidden" name="club_id" value={gatekeeper.club_id} />
 
-        <div className="flex flex-1 flex-col gap-4 overflow-y-auto bg-[#F8FAFC] p-6 max-sm:p-4">
+        <div className={BODY}>
           {state?.conflict && (
-            <div className="rounded-lg bg-yellow-50 p-3 text-sm text-yellow-800" role="alert">
-              This record was updated by another user while you were editing. Please{' '}
-              <button type="button" onClick={() => window.location.reload()} className="underline">reload the latest version</button>{' '}
-              and reapply your changes.
-            </div>
+            <Note tone="warn" role="alert">
+              {T.conflictA}{' '}
+              <button type="button" onClick={() => window.location.reload()} className={`${LINK_BTN} text-[13px]! underline`}>{T.conflictLink}</button>{' '}
+              {T.conflictB}
+            </Note>
           )}
-          {formLevelError(state) && (
-            <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">{formLevelError(state)}</div>
-          )}
+          {formLevelError(state) && <Note tone="err" role="alert">{formLevelError(state)}</Note>}
 
-          <div className="flex flex-col gap-4 rounded-xl bg-white p-5">
-            <h2 className="border-b border-[#E2E8F0] pb-2 text-[11px] font-bold uppercase tracking-[0.55px] text-[#64748B]">
-              Personal Details
-            </h2>
-            <div>
-              <label htmlFor="full_name" className="mb-1.5 block text-[13px] font-medium text-[#0F172A]">
-                Full Name <span className="text-[#DC2626]">*</span>
-              </label>
+          <Section id="edit-gk-personal" title={A.personal}>
+            <Field id="full_name" label={A.fullName} required icon={I.user} after={<FieldError name="full_name" className={FIELD_ERROR} />}>
+              <input id="full_name" name="full_name" type="text" required defaultValue={gatekeeper.full_name} className={INPUT} />
+            </Field>
+            <Field
+              id="email" label={A.email} required icon={I.lock}
+              after={<><FieldError name="email" className={FIELD_ERROR} /><p id="email-hint" className={HELP}>{CHAMPION_EMAIL_LOCKED}</p></>}
+            >
               <input
-                id="full_name" name="full_name" type="text" required defaultValue={gatekeeper.full_name}
-                className="h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-[#0F172A] focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[#1E4BB8]"
+                id="email" name="email" type="email" required defaultValue={gatekeeper.email}
+                readOnly aria-describedby="email-hint"
+                className={`${INPUT} cursor-default border-dashed bg-hmm-subtle! text-hmm-ink-2`}
               />
-              <FieldError name="full_name" />
-            </div>
-            <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
-              <div>
-                <label htmlFor="email" className="mb-1.5 block text-[13px] font-medium text-[#0F172A]">
-                  Email Address <span className="text-[#DC2626]">*</span>
-                </label>
-                <input
-                  id="email" name="email" type="email" required defaultValue={gatekeeper.email}
-                  readOnly aria-describedby="email-hint"
-                  className="h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-[#0F172A] focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[#1E4BB8]"
-                />
-                <FieldError name="email" />
-                <p id="email-hint" className="mt-1.5 text-[11px] text-[#64748B]">{CHAMPION_EMAIL_LOCKED}</p>
-              </div>
-              <div>
-                <label htmlFor="phone" className="mb-1.5 block text-[13px] font-medium text-[#0F172A]">
-                  Phone Number <span className="text-[#DC2626]">*</span>
-                </label>
-                <input
-                  id="phone" name="phone" type="tel" required defaultValue={gatekeeper.phone ?? ''}
-                  className="h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-[#0F172A] focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[#1E4BB8]"
-                />
-                <FieldError name="phone" />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
-              <div>
-                <label className="mb-1.5 block text-[13px] font-medium text-[#0F172A]">Assigned Club</label>
-                <div className="flex h-10 items-center rounded-lg border border-[#E2E8F0] bg-[#EFF4FF] px-3.5 text-sm font-semibold text-[#0F172A]">
-                  {clubName}
-                </div>
-                <FieldError name="club_id" />
-              </div>
-              <div>
-                <label htmlFor="preferred_language" className="mb-1.5 block text-[13px] font-medium text-[#0F172A]">
-                  Preferred Language
-                </label>
-                <div className="relative">
-                  <select
-                    id="preferred_language" name="preferred_language" defaultValue={gatekeeper.preferred_language}
-                    className="h-10 w-full appearance-none rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 pr-9 text-sm text-[#0F172A] focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[#1E4BB8]"
-                  >
-                    {LANGUAGE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                  </select>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/icons/chevron-down.svg" alt="" className="pointer-events-none absolute right-3.5 top-1/2 h-[6px] w-[9px] -translate-y-1/2" />
-                </div>
-              </div>
-            </div>
-            <p className="rounded-lg bg-[#EFF6FF] px-3.5 py-2.5 text-[12px] text-[#265BA2]">
-              Certifications are managed in the Certifications section of the Gatekeeper&apos;s profile.
-            </p>
-          </div>
+            </Field>
+            <Field id="phone" label={A.phone} required icon={I.phone} after={<FieldError name="phone" className={FIELD_ERROR} />}>
+              <input id="phone" name="phone" type="tel" required defaultValue={gatekeeper.phone ?? ''} className={INPUT} />
+            </Field>
+            <LanguagePick legend={A.language} value={gatekeeper.preferred_language} />
+          </Section>
+
+          <Section id="edit-gk-club" title={T.assignedClub}>
+            <ReadOnly icon={I.club} value={clubName} tag={A.yourClub} />
+            <FieldError name="club_id" className={FIELD_ERROR} />
+          </Section>
+
+          <Note>{T.certNote}</Note>
         </div>
 
-        <div className="flex items-center justify-end gap-2.5 border-t border-[#E2E8F0] px-6 py-4">
-          <button type="button" onClick={close} className="flex h-10 items-center rounded-lg bg-[#F1F5F9] px-4 text-[13px] font-medium text-[#0F172A] transition-colors hover:bg-[#E2E8F0]">
-            Cancel
+        <PanelFoot required>
+          <button type="button" onClick={close} className={SECONDARY_BTN}>{F.cancel}</button>
+          <button type="submit" disabled={isPending} className={PRIMARY_BTN}>
+            {!isPending && <Icon>{I.check}</Icon>}
+            {isPending ? T.saving : T.save}
           </button>
-          <button
-            type="submit" disabled={isPending}
-            className="flex h-10 items-center gap-2 rounded-lg bg-[#F4AC1E] px-5 text-[13px] font-semibold text-on-amber shadow-[0_1px_1px_rgba(0,0,0,0.05)] transition-colors hover:bg-[#E09B0F] disabled:opacity-60"
-          >
-            {!isPending && <img src="/icons/check.svg" alt="" width={11.55} height={8.52} />}
-            {isPending ? 'Saving…' : 'Save Changes'}
-          </button>
-        </div>
+        </PanelFoot>
       </FormErrorsProvider>
       </form>
-    </div>
+    </Panel>
   )
 }

@@ -1,6 +1,7 @@
 import { notFound, redirect } from 'next/navigation'
 import { loginPath } from '@/lib/login-redirect.server'
 import { createClient } from '@/lib/supabase/server'
+import { PanelPage } from '@/components/champion-gatekeepers/panel-ui'
 import { GatekeeperEditForm } from './gatekeeper-edit-form'
 
 export const metadata = { title: 'Edit Gatekeeper — HMM Champion' }
@@ -32,8 +33,8 @@ export default async function EditGatekeeperPage({ params }: { params: Promise<{
   const club = callerProfile.clubs as any
 
   return (
-    <div className="flex justify-center p-8 max-sm:p-4">
+    <PanelPage>
       <GatekeeperEditForm gatekeeper={gatekeeper} clubName={club?.name ?? 'Your Club'} />
-    </div>
+    </PanelPage>
   )
 }

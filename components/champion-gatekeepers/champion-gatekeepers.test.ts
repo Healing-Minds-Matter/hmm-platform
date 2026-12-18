@@ -117,7 +117,8 @@ describe('behaviour kept (redesign changes the look only)', () => {
   it('Add Gatekeeper still opens the add form (one person, or its Bulk CSV Upload tab)', () => {
     expect(read(LIST)).toContain('<Link href={`${CHAMPION_GATEKEEPERS_PATH}/new`} className={PRIMARY_BTN}>')
     expect(read('app/(dashboard)/champion/gatekeepers/@modal/(.)new/new-gatekeeper-modal.tsx')).toContain('<CreateGatekeeperForm')
-    expect(read('app/(dashboard)/super-admin/gatekeepers/create-gatekeeper-form.tsx')).toContain("{ value: 'bulk', label: <BulkTabLabel /> }")
+    // Moved to the Champion folder in step 4b; its CSV tab is checked in gatekeeper-forms.test.ts.
+    expect(read('app/(dashboard)/champion/gatekeepers/create-gatekeeper-form.tsx')).toContain('<GatekeeperCsvUpload clubName={clubName} onClose={close} />')
   })
 
   it('Edit for active Gatekeepers and Reactivate for inactive ones, as before', () => {

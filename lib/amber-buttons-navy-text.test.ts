@@ -62,8 +62,9 @@ describe('amber buttons use navy text', () => {
     // A sanity floor that drops as pages move to the redesign's bg-hmm-amber / text-hmm-on-amber
     // tokens (navy text in both themes), which this scan doesn't count. 47 lines at Dec 2026;
     // 36 after the Permissions page moved to the redesign (HMM-346); 31 after Resources (HMM-340); 23 after the sign-in pages (HMM-319);
-    // 22 after the Champion Gatekeepers list (redesign step 4).
-    expect(amberLines().filter(l => l.text.includes('text-on-amber')).length).toBeGreaterThanOrEqual(22)
+    // 22 after the Champion Gatekeepers list (redesign step 4); 15 after the Champion Gatekeeper page and
+    // forms (step 4b: the add form, CSV upload, edit form and the page's Edit button).
+    expect(amberLines().filter(l => l.text.includes('text-on-amber')).length).toBeGreaterThanOrEqual(15)
   })
 
   it('no amber element sets white text or a white icon', () => {

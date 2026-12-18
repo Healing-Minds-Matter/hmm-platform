@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { ModalOverlay } from '@/components/modal-overlay'
+import { ChampionSheet } from '@/components/champion-gatekeepers/panel-ui'
 import { GatekeeperEditForm } from '../../../[id]/edit/gatekeeper-edit-form'
 
 interface Gatekeeper {
@@ -17,10 +17,9 @@ interface Gatekeeper {
 export function EditGatekeeperModal({ gatekeeper, clubName }: { gatekeeper: Gatekeeper; clubName: string }) {
   const router = useRouter()
   const close = () => router.back()
-
   return (
-    <ModalOverlay onClose={close}>
+    <ChampionSheet onClose={close}>
       <GatekeeperEditForm gatekeeper={gatekeeper} clubName={clubName} onClose={close} />
-    </ModalOverlay>
+    </ChampionSheet>
   )
 }
