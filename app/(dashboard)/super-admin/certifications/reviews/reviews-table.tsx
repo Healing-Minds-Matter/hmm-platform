@@ -35,6 +35,8 @@ const INBOX = <><path d="M22 12h-6l-2 3h-4l-2-3H2" /><path d="M5.5 5h13L22 12v6a
 // column pinned (ScrollTable), on the theme's own solid background.
 const PINNED_THEME = [
   'relative',
+  // HMM-505: scrolls inside its card on laptops too, not the whole page.
+  'overflow-x-auto',
   'max-lg:[&_thead_tr>*:first-child]:bg-hmm-surface!',
   'max-lg:[&_tbody_tr>*:first-child]:bg-hmm-surface!',
   'max-lg:[&_tr>*:first-child]:shadow-[1px_0_0_var(--hmm-line)]!',

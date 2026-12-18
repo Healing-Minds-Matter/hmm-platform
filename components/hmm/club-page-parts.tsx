@@ -56,8 +56,11 @@ export const td = 'border-b border-hmm-line px-[18px] py-3 align-middle'
 // Phones/tablets: tables scroll sideways inside the card with the first column
 // pinned (ScrollTable); the pinned cells take the theme's solid background.
 // `relative` keeps visually-hidden labels inside the scroll box.
+// `overflow-x-auto` (HMM-505): on a laptop with the sidebar open (1280 px) a
+// wide table scrolls inside its card too, instead of the whole page.
 export const PINNED_THEME = [
   'relative',
+  'overflow-x-auto',
   'max-lg:[&_thead_tr>*:first-child]:bg-hmm-surface!',
   'max-lg:[&_tbody_tr>*:first-child]:bg-hmm-surface!',
   'max-lg:[&_tr>*:first-child]:shadow-[1px_0_0_var(--hmm-line)]!',
