@@ -1,43 +1,50 @@
+import Link from 'next/link'
 import type { NotLoggedInGatekeeper } from '@/actions/champion-dashboard'
+import { DASHBOARD_TEXT, fill } from '@/lib/champion/text'
+import { CARD, CardHead, ROW_LINK } from './dashboard-ui'
+
+const T = DASHBOARD_TEXT.onboarding
+
+function initials(name: string): string {
+  return name.split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase()
+}
 
 // Real, not fabricated: reads Supabase Auth's own last_sign_in_at (set the
 // moment any invited user first authenticates) — genuinely tracks "added but
 // never logged in" even though no Gatekeeper mobile app exists yet to log
 // in from. Figma's Mobile-App-Status-column equivalent on the Super Admin
 // Gatekeepers screen was excluded for lacking exactly this kind of backing;
-// this one has it.
+// this one has it. Each row opens the Gatekeeper's page.
 export function OnboardingStatusWidget({ data }: { data: NotLoggedInGatekeeper[] }) {
   return (
-    <div className="flex h-full flex-col rounded-2xl bg-white p-5">
-      <h2 className="font-[family-name:var(--font-jakarta)] text-base font-bold text-[#0F172A]">
-        Onboarding Status
-      </h2>
-      <p className="mt-1 text-[11px] text-[#64748B]">Added to the system but not yet logged in</p>
-
+    <article className={CARD} style={{ '--d': '480ms' } as React.CSSProperties}>
+      <CardHead title={T.title} sub={T.sub} />
       {data.length === 0 ? (
-        <div className="mt-4 flex flex-1 items-center justify-center rounded-xl bg-[#F9F9F9] p-4">
-          <p className="text-center text-[12px] text-[#64748B]">
-            Every active Gatekeeper in your club has logged in at least once.
-          </p>
-        </div>
+        <p className="m-0 text-[14px] text-hmm-muted">{T.allIn}</p>
       ) : (
-        <div className="mt-3 flex flex-col gap-2 overflow-y-auto">
-          {data.slice(0, 5).map(g => (
-            <div key={g.id} className="flex items-center justify-between rounded-lg bg-[#F9F9F9] px-3 py-2">
-              <div className="min-w-0">
-                <p className="truncate text-[13px] font-semibold text-[#0F172A]">{g.full_name}</p>
-                <p className="truncate text-[11px] text-[#64748B]">{g.email}</p>
-              </div>
-              <span className="flex-shrink-0 rounded-full bg-[rgba(255,251,235,0.8)] px-2 py-0.5 text-[10px] font-bold text-[#92400E]">
-                Not logged in
-              </span>
-            </div>
-          ))}
-          {data.length > 5 && (
-            <p className="mt-1 text-center text-[11px] text-[#64748B]">+{data.length - 5} more</p>
-          )}
-        </div>
+        <>
+          <ul className="m-0 flex list-none flex-col p-0">
+            {data.slice(0, 5).map(g => (
+              <li key={g.id} className="[&+&]:border-t [&+&]:border-hmm-line">
+                <Link href={`/champion/gatekeepers/${g.id}`} className={ROW_LINK}>
+                  <span aria-hidden="true" className="grid h-9 w-9 flex-none place-items-center rounded-full border border-hmm-glass-line bg-hmm-navy-soft text-[12.5px] font-semibold text-hmm-navy transition-transform duration-200 group-hover:scale-[1.06] motion-reduce:transition-none motion-reduce:group-hover:scale-100">
+                    {initials(g.full_name)}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <b className="block truncate text-[13.5px] font-semibold leading-normal text-hmm-ink">{g.full_name}</b>
+                    <span className="block truncate text-[12px] leading-normal text-hmm-muted">{g.email}</span>
+                  </span>
+                  <span className="inline-flex flex-none items-center gap-[5px] rounded-full bg-hmm-warn-soft px-[9px] py-[3px] text-[11.5px] font-semibold leading-normal whitespace-nowrap text-hmm-warn max-[761px]:whitespace-normal">
+                    <i aria-hidden="true" className="h-1.5 w-1.5 flex-none rounded-full bg-current" />
+                    {T.notLoggedIn}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {data.length > 5 && <p className="m-0 text-[14px] text-hmm-muted">{fill(T.more, { n: data.length - 5 })}</p>}
+        </>
       )}
-    </div>
+    </article>
   )
 }

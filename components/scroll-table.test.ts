@@ -91,7 +91,6 @@ const SUPER_ADMIN_TABLE_FILES = [
 ]
 const SHARED_WITH_CHAMPION = [
   'components/certifications/types-table.tsx',
-  'components/certifications/certification-figures-card.tsx',
   'components/certifications/certificates-panel.tsx',
 ]
 
@@ -147,7 +146,10 @@ describe('Super Admin tables on phones (Fix Q2)', () => {
 })
 
 // Fix Q3: Champion pages. The Gatekeepers list is the only table in the
-// Champion folder; the 3 certification tables are shared components.
+// Champion folder; the 2 certification tables are shared components. The
+// dashboard's Certifications table (redesign, step 3) fits a phone as the
+// Champion design does (fewer columns, tighter cells) and only scrolls if it
+// still can't fit, in a keyboard-reachable box.
 const CHAMPION_TABLE_FILES = ['app/(dashboard)/champion/gatekeepers/page.tsx']
 
 describe('Champion tables and pages on phones (Fix Q3)', () => {
@@ -160,6 +162,12 @@ describe('Champion tables and pages on phones (Fix Q3)', () => {
   it('the list above covers every Champion file with a table', () => {
     const withTables = filesUnder('app/(dashboard)/champion').filter(f => /<table[\s>]/.test(readFileSync(f, 'utf8')))
     expect(withTables.sort()).toEqual([...CHAMPION_TABLE_FILES].sort())
+  })
+
+  it('the dashboard Certifications table sits in a named, keyboard-reachable scroll box', () => {
+    const src = readFileSync('components/champion-dashboard/certifications-card.tsx', 'utf8')
+    expect(src).toMatch(/role="region" aria-label=\{T\.table\} tabIndex=\{0\} className="overflow-x-auto[^"]*">\s*<table /)
+    expect(src).toContain('max-[761px]:hidden')
   })
 
   it('no Champion page keeps its wide desktop edges (p-6 / p-8) on a phone', () => {
