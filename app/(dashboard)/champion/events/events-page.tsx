@@ -6,7 +6,8 @@
 // calendar card (search, type and club filters; Month · Week · Quarter · Year
 // · List) and a right-hand column (Coming up, event types). The view, period
 // and filters are in the web address (router.replace, no scroll). Opening an
-// event, the event panel and Schedule New Event work exactly as before.
+// event, the event panel and Schedule New Event work exactly as before (the
+// panel and the New / Edit sheet: event-details.tsx, event-sheet.tsx).
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -22,7 +23,8 @@ import type { CalendarView } from '@/app/(dashboard)/super-admin/events/date-gri
 import { MONTH_NAMES, dayKey, gridDays, monthGridRange, quarterOf, quarterStartMonth, weekRange } from '@/app/(dashboard)/super-admin/events/date-grid'
 import { EVENT_TYPE_OPTIONS } from '@/app/(dashboard)/super-admin/events/event-type'
 // The event panel is unchanged here (restyled in task 11).
-import { EventDetailPanel, type Registrant } from '@/app/(dashboard)/super-admin/events/event-detail-panel'
+import type { Registrant } from '@/app/(dashboard)/super-admin/events/event-detail-panel'
+import { ChampionEventDetails } from './event-details'
 import {
   BASE_PATH, VIEW_LABEL, VIEW_ORDER, calendarHref, countLabel, dayPills, eventsByDay, hasFilters, inMonth, isPast, stepDate,
   typeMix, typeMixText, type CalendarState, type HrefOverrides,
@@ -196,7 +198,7 @@ export function ChampionEventsPage({ state, headerLine, events, clubs, typeCount
       </div>
 
       {selectedEvent && (
-        <EventDetailPanel
+        <ChampionEventDetails
           event={selectedEvent}
           closeHref={href()}
           editHref={selectedEvent.can_manage ? `${BASE_PATH}/${selectedEvent.id}/edit` : undefined}
