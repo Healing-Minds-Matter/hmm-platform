@@ -1,7 +1,6 @@
 // Super Admin dashboard: certifications by type (Story 10.12 Sc03), portal
-// redesign look (Nov 2026). Same figures as the shared CertificationFiguresCard
-// (loadCertificationFigures), which the Champion dashboard keeps using until
-// the Champion portal is redesigned.
+// redesign look (Nov 2026). Same figures as the Champion dashboard
+// (loadCertificationFigures in components/certifications/certification-figures-card.tsx).
 
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'

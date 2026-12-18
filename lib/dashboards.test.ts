@@ -1,5 +1,5 @@
 // The Super Admin and Champion dashboards show certification figures only per
-// type (CertificationFiguresCard); there is no hard-coded QPR status widget.
+// type (loadCertificationFigures); there is no hard-coded QPR status widget.
 // These pages are server components that need a database, so this guards the
 // source instead of rendering them.
 import { readFileSync } from 'node:fs'
@@ -25,6 +25,8 @@ describe('dashboards no longer show a QPR certification status', () => {
     // Super Admin: the redesigned card, with the same figures as the shared one.
     expect(read(files.superAdminPage)).toContain('<CertTypesCard />')
     expect(read('components/dashboard/cert-types-card.tsx')).toContain("loadCertificationFigures({ kind: 'all' })")
-    expect(read(files.championPage)).toContain("<CertificationFiguresCard scope={{ kind: 'club', clubId: data.clubId }} />")
+    // Champion: the redesigned card, for their own club.
+    expect(read(files.championPage)).toContain("loadCertificationFigures({ kind: 'club', clubId: data.clubId })")
+    expect(read(files.championPage)).toContain("<CertificationsCard figures={figures} validity={validity} />")
   })
 })

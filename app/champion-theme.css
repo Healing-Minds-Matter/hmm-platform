@@ -61,3 +61,17 @@
 @keyframes hmm-ping { 50% { transform: scale(1.25); } }
 .hmm-ping { animation: hmm-ping 2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .hmm-ping { animation: none; } }
+
+/* Dashboard: the live dot before the club name, gently pulsing. */
+@keyframes hmm-live {
+  0% { box-shadow: 0 0 0 0 var(--hmm-ok-soft), 0 0 0 3px var(--hmm-ok-soft); }
+  70% { box-shadow: 0 0 0 9px transparent, 0 0 0 3px var(--hmm-ok-soft); }
+  100% { box-shadow: 0 0 0 0 transparent, 0 0 0 3px var(--hmm-ok-soft); }
+}
+.hmm-live-dot { box-shadow: 0 0 0 3px var(--hmm-ok-soft); animation: hmm-live 2.4s ease-out infinite; }
+
+/* Loading placeholder blocks, fading in and out. */
+@keyframes hmm-skeleton { 50% { opacity: .45; } }
+.hmm-skeleton { animation: hmm-skeleton 1.4s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) { .hmm-live-dot, .hmm-skeleton { animation: none; } }

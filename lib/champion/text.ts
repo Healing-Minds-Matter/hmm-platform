@@ -1,5 +1,5 @@
-// Every word the Champion frame shows (menu, top bar, notifications, account
-// menu, log-out pop-up). English only at launch; kept together here, with
+// Every word the Champion frame (menu, top bar, notifications, account menu,
+// log-out pop-up) and the redesigned Champion pages show. English only at launch; kept together here, with
 // {placeholders} instead of joined-up sentences, so Sinhala and Tamil can be
 // added later without touching the components.
 
@@ -58,6 +58,78 @@ export const SHELL_TEXT = {
 /** Sign-in pages: only the words the Champion design adds. The rest is shared with Super Admin. */
 export const AUTH_TEXT = {
   setupLinkNote: 'The link in your welcome email works once and expires after {hours} hours.',
+} as const
+
+/** Dashboard (app/(dashboard)/champion/page.tsx). Live wording, plus the few
+ *  lines the Champion design adds. */
+export const DASHBOARD_TEXT = {
+  yourClub: 'Your Club',
+  welcome: 'Welcome, {name}',
+  intro: 'A center-level view of your club’s Gatekeeper roster, certifications, and upcoming events.',
+  keyFigures: 'Key figures',
+  kpi: {
+    active: 'Active Gatekeepers',
+    activeNote: 'Currently active in your club',
+    ofTotal: 'of {n}',
+    activeGauge: '{pct}% of Gatekeepers active',
+    inactive: 'Inactive Gatekeepers',
+    inactiveNote: 'Deactivated in your club',
+    newThisMonth: 'New This Month',
+    newNote: 'Gatekeepers onboarded this month',
+    health: 'Certification health',
+    certified: 'certified',
+    expiringSoon: '{n} expiring soon',
+    expired: '{n} expired',
+    withNone: '{n} with none',
+    includesChampions: 'Includes Champions',
+  },
+  certifications: {
+    title: 'Certifications',
+    sub: 'Your club’s active Gatekeepers and Champions, by certification',
+    current: 'People with a current certification: {x} of {n}',
+    currentWithNew: 'People with a current certification: {x} of {n} (+{m} this month)',
+    none: 'No certifications: {x} of {n}',
+    table: 'Certifications table',
+    type: 'Certification',
+    share: 'Share',
+    valid: 'Valid',
+    expiringSoon: 'Expiring soon',
+    expired: 'Expired',
+    holders: 'Holders',
+    countLink: '{n} {type}, {column}',
+    unknownType: 'Unknown type',
+    empty: 'No one in your club holds a certification yet.',
+  },
+  overview: {
+    title: 'Gatekeepers Overview',
+    sub: 'Active vs. inactive Gatekeepers at a glance',
+    total: 'Total Gatekeepers',
+    active: 'Active',
+    inactive: 'Inactive',
+    chart: 'Active {a}, Inactive {i}',
+  },
+  trend: {
+    title: 'Monthly Onboarding Trend',
+    sub: 'New Gatekeepers joining your club',
+  },
+  onboarding: {
+    title: 'Onboarding Status',
+    sub: 'Added to the system but not yet logged in',
+    notLoggedIn: 'Not logged in',
+    more: '+{n} more',
+    allIn: 'Every active Gatekeeper in your club has logged in at least once.',
+  },
+  events: {
+    upcoming: 'Upcoming in Next 14 Days ({n})',
+    upcomingSub: 'Upcoming sessions for your club',
+    calendar: 'View Club Calendar',
+    noUpcoming: 'No upcoming events in the next 14 days.',
+    completed: 'Recently Completed Sessions',
+    completedSub: 'Last 30 days',
+    noCompleted: 'No sessions completed in the last 30 days.',
+    capacity: 'Capacity: {n}',
+  },
+  loading: 'Loading page…',
 } as const
 
 /** Puts values into a text's {placeholders}. */
