@@ -307,7 +307,10 @@ export async function searchAssignableUsersAction(query: string): Promise<Assign
   if (trimmed.length < 2) return []
 
   const guard = await requirePermissionManager()
-  if (!guard.ok) return []
+  if (!guard.ok) {
+    if (guard.reason === 'unauthenticated') redirect(await loginPath())
+    return []
+  }
   const supabase = guard.caller.supabase
 
   const { data: matches } = await supabase
