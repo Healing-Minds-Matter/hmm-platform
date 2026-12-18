@@ -62,7 +62,7 @@ export function TypeVersions({ typeId, typeName, versions, assets, sample, place
   return (
     <>
       {error && <p role="alert" className="mb-3 rounded-xl bg-hmm-err-soft px-3.5 py-2.5 text-[13px] text-hmm-err">{error}</p>}
-      <ScrollTable label="Design versions" minWidth={520} className="relative rounded-xl border border-hmm-line">
+      <ScrollTable label="Design versions" minWidth={520} className="relative overflow-x-auto rounded-xl border border-hmm-line">
         <table className="w-full border-collapse text-[13.5px] text-hmm-ink">
           <thead>
             <tr>
