@@ -23,7 +23,7 @@ const Svg = ({ children, className }: { children: ReactNode; className?: string 
 )
 
 export function ListDropdown({
-  label, icon, value, options, onChange, highlight = false, heading = false, className = '',
+  label, icon, value, options, onChange, highlight = false, heading = false, showLabel = true, disabled = false, className = '',
 }: {
   /** What it chooses, e.g. "District". */
   label: string
@@ -36,6 +36,10 @@ export function ListDropdown({
   highlight?: boolean
   /** Repeat the label as a heading at the top of the list. */
   heading?: boolean
+  /** Show "Label:" before the choice. The Champion design shows only the choice (the label is still read out). */
+  showLabel?: boolean
+  /** Can't be opened (e.g. a status filter while "No certifications" is chosen). */
+  disabled?: boolean
   className?: string
 }) {
   const id = useId()
@@ -102,14 +106,15 @@ export function ListDropdown({
         aria-expanded={open}
         aria-controls={open ? `${id}-list` : undefined}
         aria-label={`${label}: ${current?.label ?? ''}`}
+        disabled={disabled || undefined}
         onClick={() => (open ? close(false) : show())}
         onKeyDown={onButtonKey}
         className={`inline-flex h-[38px] w-full items-center gap-2 whitespace-nowrap rounded-[10px] border pl-3 pr-2.5 text-[13.5px] text-hmm-ink transition-colors focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-hmm-focus ${
           open ? 'border-hmm-amber shadow-[0_0_0_3px_var(--hmm-amber-tint)]' : highlight ? 'border-hmm-amber/45 bg-hmm-amber-tint' : 'border-hmm-line-strong bg-hmm-glass-strong hover:border-hmm-ink-2'
-        }`}
+        }${disabled ? ' cursor-not-allowed opacity-50' : ''}`}
       >
         <Svg className={`h-4 w-4 flex-none ${highlight ? 'text-hmm-amber-ink' : 'text-hmm-muted'}`}>{icon}</Svg>
-        <span className="font-medium text-hmm-muted">{label}:</span>
+        {showLabel && <span className="font-medium text-hmm-muted">{label}:</span>}
         <span className="max-w-[150px] flex-1 truncate text-left font-semibold max-sm:max-w-none">{current?.label}</span>
         <Svg className={`h-3.5 w-3.5 flex-none text-hmm-muted transition-transform ${open ? 'rotate-180' : ''}`}>{chevron}</Svg>
       </button>

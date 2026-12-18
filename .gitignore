@@ -43,3 +43,7 @@ next-env.d.ts
 # Claude Code (local only)
 .claude/settings.local.json
 .claude/worktrees/
+
+# claude.ai wrapper files of the Champion prototype (only pages/ is the design reference)
+/Design/champion-portal-v2/*.html
+/Design/champion-portal-v2/*_files/

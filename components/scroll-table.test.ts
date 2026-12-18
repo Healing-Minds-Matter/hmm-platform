@@ -145,12 +145,13 @@ describe('Super Admin tables on phones (Fix Q2)', () => {
   })
 })
 
-// Fix Q3: Champion pages. The Gatekeepers list is the only table in the
-// Champion folder; the 2 certification tables are shared components. The
-// dashboard's Certifications table (redesign, step 3) fits a phone as the
-// Champion design does (fewer columns, tighter cells) and only scrolls if it
-// still can't fit, in a keyboard-reachable box.
-const CHAMPION_TABLE_FILES = ['app/(dashboard)/champion/gatekeepers/page.tsx']
+// Fix Q3: Champion pages. The 2 certification tables are shared components.
+// The redesigned Champion tables fit the screen as the Champion design does
+// instead of scrolling with a pinned column: the dashboard's Certifications
+// table (step 3) has fewer columns and tighter cells on phones, and the
+// Gatekeepers list (step 4) turns each row into a card on phones. Both only
+// scroll if they still can't fit, in a named, keyboard-reachable box.
+const CHAMPION_TABLE_FILES: string[] = []
 
 describe('Champion tables and pages on phones (Fix Q3)', () => {
   it.each([...CHAMPION_TABLE_FILES, ...SHARED_WITH_CHAMPION])('%s: every table is inside ScrollTable', file => {
@@ -162,6 +163,17 @@ describe('Champion tables and pages on phones (Fix Q3)', () => {
   it('the list above covers every Champion file with a table', () => {
     const withTables = filesUnder('app/(dashboard)/champion').filter(f => /<table[\s>]/.test(readFileSync(f, 'utf8')))
     expect(withTables.sort()).toEqual([...CHAMPION_TABLE_FILES].sort())
+  })
+
+  it('the Gatekeepers list fits the screen: rows become cards on phones, in a keyboard-reachable box', () => {
+    const src = readFileSync('components/champion-gatekeepers/gatekeepers-list.tsx', 'utf8')
+    expect(src).toMatch(/<div role="region" aria-label=\{`\$\{T\.title\} table`\} tabIndex=\{0\} className=\{`overflow-x-auto [^`]*`\}>\s*<table /)
+    expect(unwrappedTables(src.replace(/<div role="region"[^>]*>/, '<ScrollTable>').replace('</table>\n            </div>', '</table></ScrollTable>'))).toBe(0)
+    // Phones (≤760px): the header is read out but not shown, and each row is a two-column card.
+    expect(src).toContain('<thead className="max-[761px]:sr-only">')
+    expect(src).toContain('max-[761px]:grid max-[761px]:grid-cols-[minmax(0,1fr)_auto]')
+    // Narrower screens: chips may wrap so the Edit / Reactivate button stays in view.
+    expect(src).toContain('max-[1181px]:[&_span]:whitespace-normal')
   })
 
   it('the dashboard Certifications table sits in a named, keyboard-reachable scroll box', () => {
