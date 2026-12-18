@@ -1,9 +1,7 @@
 'use client'
 
-import { useState, type FormEvent, type ReactNode } from 'react'
-import { CsvDropZone } from '@/components/csv-drop-zone'
+import { useState, type FormEvent } from 'react'
 import { parseCsv } from '@/lib/csv'
-import { downloadCsv } from '@/lib/csv-download'
 import {
   PROBLEM_COLUMN,
   countBulkResults,
@@ -12,29 +10,24 @@ import {
   type BulkRowResult,
   type BulkUploadState,
 } from '@/lib/bulk-upload'
+import { downloadCsv } from '@/lib/csv-download'
+
+// The "Bulk CSV Upload" steps of the Add Gatekeeper and Create New Club panels:
+// choose a file (its header is checked at once) → "Check file" shows every
+// row as ready or with its problem, saving nothing → "Register N" saves the
+// ready rows and skips the rest → results, with the failed rows as a download
+// to fix and upload again. Only the state and steps live here; each panel
+// draws them its own way (Champion: components/champion-gatekeepers/
+// gatekeeper-csv-upload.tsx; Super Admin: clubs/bulk-club-upload.tsx,
+// gatekeepers/bulk-gatekeeper-upload.tsx).
 
 type Props = {
   action: (prev: BulkUploadState, formData: FormData) => Promise<BulkUploadState>
   batchSize: number // rows per request — BULK_BATCH_SIZE in lib/bulk-upload.ts
   noun: { one: string; many: string } // e.g. club / clubs
-  formatHelp: ReactNode
-  template: { fileName: string; rows: string[][] }
   checkHeader: (header: string[]) => string | null
-  options?: ReactNode // extra form fields that apply when saving
-  onClose: () => void
 }
 
-// The "Bulk CSV Upload" tab of the Add Gatekeeper and Create New Club modals.
-// Steps: choose a file (its header is checked at once) → "Check file" shows
-// every row as ready or with its problem, saving nothing → "Register N" saves
-// the ready rows and skips the rest → results, with the failed rows as a
-// download to fix and upload again. "Upload another file" starts over.
-export function BulkCsvUpload(props: Props) {
-  const [attempt, setAttempt] = useState(0)
-  return <BulkCsvUploadSteps key={attempt} {...props} onRestart={() => setAttempt(a => a + 1)} />
-}
-
-const code = 'rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-[11px]'
 export const plural = (n: number, noun: { one: string; many: string }) => `${n} ${n === 1 ? noun.one : noun.many}`
 export const rows = (n: number) => `${n} ${n === 1 ? 'row' : 'rows'}`
 
@@ -131,131 +124,4 @@ export function useBulkCsvUpload({ action, batchSize, checkHeader, noun }: Uploa
   }
 
   return { state, file, headerError, pendingIntent, progress, isPending, step, counts, chooseFile, submit, downloadFailed }
-}
-
-function BulkCsvUploadSteps({ action, noun, formatHelp, template, checkHeader, options, batchSize, onClose, onRestart }: Props & { onRestart: () => void }) {
-  const { state, file, headerError, pendingIntent, progress, isPending, step, counts, chooseFile, submit, downloadFailed } =
-    useBulkCsvUpload({ action, batchSize, checkHeader, noun })
-
-  return (
-    <form onSubmit={submit} className="flex flex-1 flex-col overflow-hidden">
-      <div className="flex flex-1 flex-col gap-4 overflow-y-auto bg-[#F8FAFC] p-6">
-        {state?.error && step === 'choose' && (
-          <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">{state.error}</div>
-        )}
-
-        {step === 'choose' ? (
-          <div className="flex flex-col gap-3 rounded-xl bg-white p-5">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-[11px] font-bold uppercase tracking-[0.55px] text-[#64748B]">CSV Format</h2>
-              <button
-                type="button"
-                onClick={() => downloadCsv(template.fileName, template.rows)}
-                className="text-[12px] font-semibold text-[#003495] underline-offset-2 hover:underline"
-              >
-                Download template
-              </button>
-            </div>
-            {formatHelp}
-            <CsvDropZone fileName={file?.name ?? null} onFile={chooseFile} />
-            {headerError && <p className="text-[12px] text-[#DC2626]" role="alert">{headerError}</p>}
-          </div>
-        ) : (
-          <div className="flex items-center justify-between gap-3 rounded-xl bg-white px-5 py-3 text-[13px]">
-            <span className="min-w-0 truncate font-medium text-[#0F172A]">{file?.name}</span>
-            {step === 'preview' && !isPending && (
-              <button type="button" onClick={onRestart} className="shrink-0 text-[12px] font-semibold text-[#003495] underline-offset-2 hover:underline">
-                Change file
-              </button>
-            )}
-          </div>
-        )}
-
-        <div role="status" aria-live="polite" className="flex flex-col gap-4">
-          {step !== 'choose' && state?.results && (
-            <div className="flex flex-col gap-2 rounded-xl bg-white p-5">
-              <h2 className="text-[13px] font-semibold text-[#0F172A]">
-                {step === 'preview'
-                  ? counts.failed === 0
-                    ? `All ${rows(counts.ready)} are ready to register.`
-                    : `${rows(counts.ready)} ready. ${rows(counts.failed)} ${counts.failed === 1 ? 'has a problem' : 'have problems'} and will be skipped.`
-                  : `${plural(counts.created, noun)} registered${counts.failed ? `, ${counts.failed} failed` : ''}.`}
-              </h2>
-              {state.stopped && (
-                <p className="rounded-lg bg-red-50 p-3 text-[12px] text-red-700" role="alert">{state.stopped}</p>
-              )}
-              {step === 'preview' && counts.ready === 0 && !state.stopped && (
-                <p className="text-[12px] text-[#475569]">Nothing can be registered yet. Fix the problems below, then choose the file again.</p>
-              )}
-              <ResultList results={state.results} />
-              {step === 'done' && counts.failed > 0 && (
-                <p className="text-[12px] text-[#475569]">
-                  Download the failed rows: the last column, <code className={code}>{PROBLEM_COLUMN}</code>, explains each one. Fix
-                  them and upload that file. Rows already registered aren&apos;t in it.
-                </p>
-              )}
-            </div>
-          )}
-        </div>
-
-        {step === 'preview' && counts.ready > 0 && !state?.stopped && options}
-      </div>
-
-      <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#E2E8F0] px-6 py-4">
-        {step === 'done' ? (
-          <>
-            {counts.failed > 0 && file && (
-              <button type="button" onClick={downloadFailed} className="mr-auto text-[13px] font-semibold text-[#003495] underline-offset-2 hover:underline">
-                Download failed rows
-              </button>
-            )}
-            <button type="button" onClick={onRestart} className="flex h-10 items-center rounded-lg bg-[#F1F5F9] px-4 text-[13px] font-medium text-[#0F172A] transition-colors hover:bg-[#E2E8F0]">
-              Upload another file
-            </button>
-            <button type="button" onClick={onClose} className="flex h-10 items-center rounded-lg bg-[#F4AC1E] px-5 text-[13px] font-semibold text-on-amber shadow-[0_1px_1px_rgba(0,0,0,0.05)] hover:bg-[#E09B0F]">
-              Close
-            </button>
-          </>
-        ) : (
-          <>
-            <button type="button" onClick={onClose} disabled={isPending} className="flex h-10 items-center rounded-lg bg-[#F1F5F9] px-4 text-[13px] font-medium text-[#0F172A] transition-colors hover:bg-[#E2E8F0] disabled:opacity-60">
-              Cancel
-            </button>
-            {step === 'choose' ? (
-              <button
-                type="submit" name="intent" value="check" disabled={isPending || !file || !!headerError}
-                className="flex h-10 items-center rounded-lg bg-[#F4AC1E] px-5 text-[13px] font-semibold text-on-amber shadow-[0_1px_1px_rgba(0,0,0,0.05)] transition-colors hover:bg-[#E09B0F] disabled:opacity-60"
-              >
-                {isPending ? `Checking… ${progress?.done ?? 0} of ${rows(progress?.total ?? 0)}` : 'Check file'}
-              </button>
-            ) : counts.ready > 0 && !state?.stopped ? (
-              <button
-                type="submit" name="intent" value="save" disabled={isPending}
-                className="flex h-10 items-center rounded-lg bg-[#F4AC1E] px-5 text-[13px] font-semibold text-on-amber shadow-[0_1px_1px_rgba(0,0,0,0.05)] transition-colors hover:bg-[#E09B0F] disabled:opacity-60"
-              >
-                {isPending && pendingIntent === 'save' ? `Registering… ${progress?.done ?? 0} of ${rows(progress?.total ?? 0)}` : `Register ${plural(counts.ready, noun)}`}
-              </button>
-            ) : null}
-          </>
-        )}
-      </div>
-    </form>
-  )
-}
-
-function ResultList({ results }: { results: BulkRowResult[] }) {
-  return (
-    <ul className="flex flex-col gap-1">
-      {results.map(r => (
-        <li key={r.row} className="flex flex-col gap-0.5 text-[12px]">
-          <div className={`flex gap-2 ${r.status === 'failed' ? 'text-[#DC2626]' : 'text-[#0D8275]'}`}>
-            <span className="shrink-0 font-mono">Row {r.row}</span>
-            <span className="shrink-0 font-medium">{r.label}</span>
-            <span>{r.status === 'ready' ? 'Ready' : r.status === 'created' ? '✓ Created' : `✗ ${r.error}`}</span>
-          </div>
-          {r.note && <div className="ml-6 text-[11px] text-[#64748B]">{r.note}</div>}
-        </li>
-      ))}
-    </ul>
-  )
 }

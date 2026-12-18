@@ -1,7 +1,8 @@
 import { notFound, redirect } from 'next/navigation'
 import { loginPath } from '@/lib/login-redirect.server'
 import { createClient } from '@/lib/supabase/server'
-import { ReactivateGatekeeperForm } from '@/app/(dashboard)/super-admin/gatekeepers/[id]/reactivate/reactivate-gatekeeper-form'
+import { PanelPage } from '@/components/champion-gatekeepers/panel-ui'
+import { ReactivateGatekeeperForm } from './reactivate-gatekeeper-form'
 
 export const metadata = { title: 'Reactivate Gatekeeper — HMM Champion' }
 
@@ -39,12 +40,12 @@ export default async function ChampionReactivateGatekeeperPage({ params }: { par
   const ownClub = callerProfile.clubs as any
 
   return (
-    <div className="flex justify-center p-8 max-sm:p-4">
+    <PanelPage>
       <ReactivateGatekeeperForm
         gatekeeper={{ id: gatekeeper.id, full_name: gatekeeper.full_name, email: gatekeeper.email, club_id: gatekeeper.club_id }}
         currentClub={ownClub}
         activeClubs={ownClub ? [ownClub] : []}
       />
-    </div>
+    </PanelPage>
   )
 }

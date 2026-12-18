@@ -2,7 +2,7 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { PendingArea, PendingLink, PendingNavProvider } from '@/components/hmm/pending-nav'
 import { CertChips } from '@/components/certifications/cert-chips'
-import { BulkAwardButton, type BulkPerson } from '@/components/certifications/bulk-award-button'
+import type { BulkPerson } from '@/components/certifications/bulk-award-button'
 import type { AwardableType } from '@/lib/certifications.server'
 import type { CertSummary } from '@/lib/cert-summary.server'
 import { pageNumbers } from '@/lib/club-list'
@@ -13,6 +13,7 @@ import {
 import { fill, GATEKEEPERS_TEXT as T } from '@/lib/champion/text'
 import { PERSON_CERT_STATUS_LABEL } from '@/app/(dashboard)/super-admin/gatekeepers/gatekeeper-status'
 import { GatekeeperToolbar } from './gatekeeper-toolbar'
+import { AddToSeveralButton } from './add-to-several'
 import {
   GatekeeperQuickViewLink, GatekeeperQuickViewProvider, GatekeeperQuickViewRow, Pill, type QuickViewGatekeeper,
 } from './gatekeeper-quick-view'
@@ -91,7 +92,7 @@ export function GatekeepersList({
         </div>
         <div className="ml-auto flex flex-wrap gap-2.5 max-[641px]:ml-0 max-[641px]:w-full max-[641px]:[&>*]:flex-1">
           {bulk && (
-            <BulkAwardButton
+            <AddToSeveralButton
               types={bulk.types}
               today={today}
               people={bulk.people}
