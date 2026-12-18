@@ -20,6 +20,7 @@ import { attachmentLinkAction, type CertActionState } from '@/actions/certificat
 import { removeSelfReportedAction, verifySelfReportedAction } from '@/actions/self-reported'
 import { BTN, BTN_PRIMARY, BTN_SECONDARY, CONTROL, Icon, LABEL, Required, SI, Sheet, SheetFooter, SheetHeader, SheetSection } from '../../clubs/club-sheet'
 import type { ReviewRow } from './load-reviews'
+import { decidedOn } from './decided-on'
 
 const BASE = '/super-admin/certifications/reviews'
 const FILTERS: { key: ReviewFilter; label: string }[] = [
@@ -197,16 +198,19 @@ function ReviewCell({ row: r, perms, onVerify, onDismiss }: {
             <button type="button" onClick={onDismiss} className="rounded text-[12px] font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus">Dismiss</button>
           )}
         </span>
-        <small className="text-[12px] text-hmm-muted">Verified by {r.reviewer ?? 'a reviewer'}</small>
+        <small className="text-[12px] text-hmm-muted">Verified by {r.reviewer ?? 'a reviewer'}{decidedOn(r.reviewed_at)}</small>
       </span>
     )
   }
   return (
     <span className="inline-flex flex-col items-end gap-1">
       <Badge tone="grey" theme="hmm">Dismissed</Badge>
-      <small className="max-w-[220px] text-[12px] text-hmm-muted" title={r.removed_reason ?? undefined}>
-        {r.removed_reason_category}{r.reviewer ? ` · ${r.reviewer}` : ''}
-      </small>
+      <small className="text-[12px] text-hmm-muted">Dismissed by {r.reviewer ?? 'a reviewer'}{decidedOn(r.reviewed_at)}</small>
+      {(r.removed_reason_category || r.removed_reason) && (
+        <small className="max-w-[260px] text-right text-[12px] text-hmm-muted break-words">
+          {[r.removed_reason_category, r.removed_reason].filter(Boolean).join(': ')}
+        </small>
+      )}
     </span>
   )
 }
