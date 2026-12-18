@@ -34,6 +34,7 @@ const PEN = <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 
 const REACTIVATE = <><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></>
 const PLUS = <path d="M12 5v14M5 12h14" />
 const SHIELD = <><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" /><path d="m9 12 2 2 4-4" /></>
+const INFO = <><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></>
 const PEOPLE = <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6" /></>
 
 const FOCUS = 'focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-hmm-focus'
@@ -55,7 +56,7 @@ const ROW = [
 ].join(' ')
 
 export function GatekeepersList({
-  rows, shared, params, page, selfListed, clubName, summaryTypes, mayRenew, bulk, today,
+  rows, shared, params, page, selfListed, ownNote = false, clubName, summaryTypes, mayRenew, bulk, today,
 }: {
   rows: ChampionListRow[]
   /** `gatekeeper=<id>` from a shared link, when that Gatekeeper isn't on this page. */
@@ -64,6 +65,8 @@ export function GatekeepersList({
   page: { page: number; total: number; totalPages: number; showingFrom: number; showingTo: number }
   /** The Champion's own row is in the list (the count then says "people"). */
   selfListed: boolean
+  /** Filtered by certification and the Champion matches: say the dashboard figure counts them. */
+  ownNote?: boolean
   clubName: string
   summaryTypes: CertSummary['types']
   mayRenew: boolean
@@ -126,6 +129,16 @@ export function GatekeepersList({
               {T.clearAll}
             </PendingLink>
           </div>
+        )}
+
+        {ownNote && (
+          <p className="mx-5 mb-1 mt-3.5 flex items-start gap-2.5 rounded-xl bg-hmm-navy-soft px-3.5 py-[11px] text-[13px] max-[761px]:mx-4">
+            <Icon className="mt-px h-[17px] w-[17px] flex-none text-hmm-navy">{INFO}</Icon>
+            <span>
+              {T.ownNote}{' '}
+              <Link href="/champion/profile" className={`rounded font-semibold text-hmm-link underline underline-offset-2 [overflow-wrap:anywhere] ${FOCUS}`}>{T.myProfile}</Link>
+            </span>
+          </p>
         )}
 
         {rows.length === 0 ? (

@@ -44,14 +44,13 @@ export default async function ChampionGatekeepersPage({
   const userId = user.id
   // HMM-463: the typed text is plain text, never part of the filter itself.
   const search = orIlikeContains(['full_name', 'email', 'phone', 'gatekeeper_code'], q)
-  // The club's Gatekeepers, or just the Champion's own row (`self`).
+  // The club's Gatekeepers, or the Gatekeepers and the Champion's own row
+  // (`both`: the Champion is certified like a Gatekeeper, and the dashboard's
+  // certification figures count them).
   // `countOnly`: the database counts the matches and sends no rows.
-  function listQuery(who: 'gatekeepers' | 'self' | 'both', countOnly = false) {
+  function listQuery(who: 'gatekeepers' | 'both', countOnly = false) {
     let query = supabase.from('profiles').select(LIST_COLUMNS, countOnly ? { count: 'exact', head: true } : undefined).eq('club_id', clubId)
     if (who === 'gatekeepers') query = query.eq('role', 'gatekeeper')
-    else if (who === 'self') query = query.eq('id', userId)
-    // The Champion is certified like a Gatekeeper, so their own row is listed
-    // too; the dashboard's certification figures count them.
     else query = query.or(`role.eq.gatekeeper,id.eq.${userId}`)
     if (search) query = query.or(search)
     return query
@@ -74,12 +73,15 @@ export default async function ChampionGatekeepersPage({
 
   // Status and certification filters are worked out here from the certificates,
   // so they need every matching row (read in batches). Otherwise the database
-  // counts the matches and sends just this page's rows, with the Champion's own
-  // row first on page 1 (HMM-442).
+  // counts the matches and sends just this page's rows (HMM-442).
+  // Champion design (redesign step 4): the Champion's own row is not listed,
+  // as they are not a Gatekeeper. A list filtered by certification (e.g. opened
+  // from a dashboard figure, which counts them) says so when they match.
   let pageRows: (ListRow & { isSelf: boolean })[]
   let summary: CertSummary
   let pageWindow: ReturnType<typeof listPageWindow>
-  let selfListed: boolean
+  const selfListed = false
+  let ownNote = false
   if (status || cert || cstatus) {
     const [allMatching, fullSummary] = await Promise.all([fetchAllRows<ListRow>((from, to) => listRows('both', from, to)), loadCertSummary(supabase)])
     summary = fullSummary
@@ -90,25 +92,21 @@ export default async function ChampionGatekeepersPage({
       // One certification status across all of the person's current certificates.
       .filter(g => !status || personCertStatus(g.is_active, summary.byHolder.get(g.id)) === status)
       .filter(g => matchesCertFilter(summary.byHolder.get(g.id) ?? [], cert, cstatus))
-    selfListed = filtered.some(g => g.isSelf)
-    pageWindow = listPageWindow({ requestedPage, pageSize: PAGE_SIZE, pagedTotal: filtered.length })
-    pageRows = pageWindow.rangeFrom === null ? [] : filtered.slice(pageWindow.rangeFrom, pageWindow.rangeTo! + 1)
+    ownNote = !!(cert || cstatus) && filtered.some(g => g.isSelf)
+    const gatekeepersOnly = filtered.filter(g => !g.isSelf)
+    pageWindow = listPageWindow({ requestedPage, pageSize: PAGE_SIZE, pagedTotal: gatekeepersOnly.length })
+    pageRows = pageWindow.rangeFrom === null ? [] : gatekeepersOnly.slice(pageWindow.rangeFrom, pageWindow.rangeTo! + 1)
   } else {
-    const [{ count, error }, { data: self, error: selfError }] = await Promise.all([
-      listQuery('gatekeepers', true),
-      listQuery('self'),
-    ])
-    if (error || selfError) throw new Error(`Could not count Gatekeepers: ${(error ?? selfError)!.message}`)
-    const selfRows = ((self ?? []) as ListRow[]).map(g => ({ ...g, isSelf: true }))
-    selfListed = selfRows.length > 0
-    pageWindow = listPageWindow({ requestedPage, pageSize: PAGE_SIZE, pagedTotal: count ?? 0, pinned: selfRows.length })
+    const { count, error } = await listQuery('gatekeepers', true)
+    if (error) throw new Error(`Could not count Gatekeepers: ${error.message}`)
+    pageWindow = listPageWindow({ requestedPage, pageSize: PAGE_SIZE, pagedTotal: count ?? 0 })
     let gatekeepers: ListRow[] = []
     if (pageWindow.rangeFrom !== null) {
       const { data, error: rowsError } = await listRows('gatekeepers', pageWindow.rangeFrom, pageWindow.rangeTo!)
       if (rowsError) throw new Error(`Could not read Gatekeepers: ${rowsError.message}`)
       gatekeepers = (data ?? []) as ListRow[]
     }
-    pageRows = [...selfRows.slice(0, pageWindow.pinnedOnPage), ...gatekeepers.map(g => ({ ...g, isSelf: false }))]
+    pageRows = gatekeepers.map(g => ({ ...g, isSelf: false }))
     summary = await loadCertSummary(supabase, pageRows.map(g => g.id))
   }
   const { page, total, totalPages, showingFrom, showingTo } = pageWindow
@@ -140,6 +138,7 @@ export default async function ChampionGatekeepersPage({
       params={params}
       page={{ page, total, totalPages, showingFrom, showingTo }}
       selfListed={selfListed}
+      ownNote={ownNote}
       clubName={clubName}
       summaryTypes={summary.types}
       mayRenew={mayRenew}

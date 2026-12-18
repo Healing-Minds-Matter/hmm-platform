@@ -133,3 +133,23 @@ describe('behaviour kept (redesign changes the look only)', () => {
     expect(src.match(/<Link\b/g)).toHaveLength(2)   // the name/eye link, and Open full page
   })
 })
+
+// Agreed for step 4 (design): the Champion is not a Gatekeeper, so their own
+// row is no longer listed (it was pinned first, "sheet row 19"). This is one
+// commit, so it can be reverted on its own if that row is wanted back.
+describe('the Champion’s own row', () => {
+  it('is not listed, and nothing is pinned to page 1', () => {
+    const src = read(PAGE)
+    expect(src).toContain('const selfListed = false')
+    expect(src).toContain('pageRows = gatekeepers.map(g => ({ ...g, isSelf: false }))')
+    expect(src).toContain('pageRows = pageWindow.rangeFrom === null ? [] : gatekeepersOnly.slice(')
+    expect(src).not.toMatch(/pinned:/)
+  })
+
+  it('a list filtered by certification says the dashboard figure also counts them, when they match', () => {
+    expect(read(PAGE)).toContain('ownNote = !!(cert || cstatus) && filtered.some(g => g.isSelf)')
+    const list = read(LIST)
+    expect(list).toContain('{ownNote && (')
+    expect(list).toContain('<Link href="/champion/profile"')
+  })
+})
