@@ -96,7 +96,7 @@ export function MobileNavDrawer({
         data-testid="mobile-nav-backdrop"
         aria-hidden="true"
         onClick={onClose}
-        className={`fixed inset-0 z-40 bg-[rgba(86,86,86,0.41)] transition-opacity duration-200 motion-reduce:transition-none ${
+        className={`fixed inset-0 z-40 bg-hmm-scrim backdrop-blur-[2px] transition-opacity duration-200 motion-reduce:transition-none ${
           open ? 'opacity-100' : 'opacity-0'
         }`}
       />
@@ -108,7 +108,7 @@ export function MobileNavDrawer({
         aria-label="Main menu"
         tabIndex={-1}
         onClick={handleClick}
-        className={`fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col overflow-y-auto bg-white shadow-xl outline-none transition-[transform,visibility] duration-200 motion-reduce:transition-none font-[family-name:var(--font-inter)] ${
+        className={`hmm-chrome fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col overflow-y-auto bg-hmm-surface text-hmm-ink shadow-hmm-lg outline-none transition-[transform,visibility] duration-200 motion-reduce:transition-none font-[family-name:var(--font-inter)] ${
           open ? 'visible translate-x-0' : 'invisible -translate-x-full'
         }`}
       >
@@ -118,7 +118,7 @@ export function MobileNavDrawer({
             type="button"
             onClick={onClose}
             aria-label="Close menu"
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-50 hover:text-gray-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#265BA2]"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-hmm-muted hover:bg-hmm-subtle hover:text-hmm-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-hmm-focus"
           >
             <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
               <path d="M4 4l10 10M14 4 4 14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />

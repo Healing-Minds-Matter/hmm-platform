@@ -1,15 +1,14 @@
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import {
-  ILLUSTRATION_IMAGES,
   ILLUSTRATION_MEDIA_QUERY,
   isIllustrationScreen,
   subscribeToIllustrationScreen,
 } from './auth-illustration'
 
 const root = join(__dirname, '..')
-const panelSource = readFileSync(join(root, 'components/auth/auth-illustration-panel.tsx'), 'utf8')
+const panelSource = readFileSync(join(root, 'components/auth/auth-shell.tsx'), 'utf8')
 
 function fakeWindow(matches: boolean) {
   const query = {
@@ -56,34 +55,20 @@ describe('subscribeToIllustrationScreen', () => {
   })
 })
 
-describe('breakpoint matches the panel', () => {
-  it('uses the same width as Tailwind lg, which the panel uses to show itself', () => {
+// Redesign (HMM-319): the old picture panel became the calm video panel in
+// auth-shell.tsx. The same rule applies: phones must not download it.
+describe('panel media is for wide screens only', () => {
+  it('uses the same width as Tailwind lg, where the panel becomes full height', () => {
     expect(ILLUSTRATION_MEDIA_QUERY).toBe('(min-width: 1024px)')
-    expect(panelSource).toContain('lg:flex')
-  })
-})
-
-describe('illustration images', () => {
-  const files = Object.values(ILLUSTRATION_IMAGES).map((p) => join(root, 'public', p))
-
-  it('all exist', () => {
-    for (const f of files) expect(existsSync(f), f).toBe(true)
+    expect(panelSource).toContain('lg:order-last')
   })
 
-  it('stay small (under 200 KB together; was ~880 KB)', () => {
-    const total = files.reduce((sum, f) => sum + statSync(f).size, 0)
-    expect(total).toBeLessThan(200 * 1024)
+  it('only draws the video behind the wide-screen check', () => {
+    expect(panelSource.match(/<video\s/g)).toHaveLength(1)
+    expect(panelSource).toMatch(/\{wide && <video\s/)
   })
 
-  it('are only drawn behind the wide-screen check, never with hard-coded paths', () => {
-    expect(panelSource).not.toMatch(/href="\/images\/login\//)
-    const imageTags = panelSource.match(/<image\s/g) ?? []
-    const guarded = panelSource.match(/showImages && \(?\s*<image\s/g) ?? []
-    expect(imageTags.length).toBe(3)
-    expect(guarded.length).toBe(imageTags.length)
-  })
-
-  it('starts hidden on the server render (server snapshot is false)', () => {
-    expect(panelSource).toMatch(/useSyncExternalStore\([\s\S]*?\(\) => false,?\s*\)/)
+  it('starts without it on the server render (server snapshot is false)', () => {
+    expect(panelSource).toMatch(/isIllustrationScreen\(\), \(\) => false\)/)
   })
 })

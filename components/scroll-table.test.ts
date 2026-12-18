@@ -46,7 +46,7 @@ describe('ScrollTable (wide tables on phones)', () => {
   })
 
   it('is used on the Super Admin Clubs table (the Q1 example)', () => {
-    const src = readFileSync('app/(dashboard)/super-admin/clubs/page.tsx', 'utf8')
+    const src = readFileSync('app/(dashboard)/super-admin/clubs/clubs-list.tsx', 'utf8')
     expect(src).toMatch(/<ScrollTable label="Clubs"[^>]*>\s*<table/)
   })
 
@@ -63,27 +63,34 @@ describe('ScrollTable (wide tables on phones)', () => {
 // Shared tables that Champion pages also use are checked in the Q3 block below.
 const SUPER_ADMIN_TABLE_FILES = [
   'app/(dashboard)/super-admin/certifications/audit/page.tsx',
-  'app/(dashboard)/super-admin/champions/page.tsx',
-  'app/(dashboard)/super-admin/champions/[id]/page.tsx',
-  'app/(dashboard)/super-admin/clubs/page.tsx',
-  'app/(dashboard)/super-admin/clubs/[id]/page.tsx',
+  'app/(dashboard)/super-admin/certifications/types-list.tsx',
+  'app/(dashboard)/super-admin/champions/champions-list.tsx',
+  'app/(dashboard)/super-admin/clubs/clubs-list.tsx',
+  // The club and champion pages' tables live in one shared file.
+  'components/hmm/club-page-parts.tsx',
+  'app/(dashboard)/super-admin/certifications/[id]/type-versions.tsx',
   'app/(dashboard)/super-admin/events/event-detail-panel.tsx',
-  'app/(dashboard)/super-admin/gatekeepers/page.tsx',
+  'app/(dashboard)/super-admin/events/sa-events-page.tsx',
+  'app/(dashboard)/super-admin/gatekeepers/gatekeepers-list.tsx',
   'app/(dashboard)/super-admin/permissions/audit/page.tsx',
   'app/(dashboard)/super-admin/permissions/delegations/page.tsx',
   'app/(dashboard)/super-admin/permissions/effective/effective-permissions-table.tsx',
   'app/(dashboard)/super-admin/permissions/exceptions/page.tsx',
   'app/(dashboard)/super-admin/permissions/groups/page.tsx',
   'app/(dashboard)/super-admin/permissions/groups/[id]/page.tsx',
+  // Profile (HMM-475): the Cover history tab.
+  'app/(dashboard)/super-admin/profile/cover-history.tsx',
   'app/(dashboard)/super-admin/resources/categories/page.tsx',
-  'components/certifications/design-versions.tsx',
-  'components/dashboard/bar-chart-widget.tsx',
-  'components/dashboard/onboarding-widget.tsx',
-  'components/dashboard/stacked-bar-widget.tsx',
+  // Resources redesign (HMM-340): the list, and the Manage categories sheet.
+  'app/(dashboard)/super-admin/resources/resources-list.tsx',
+  'app/(dashboard)/super-admin/resources/@modal/(.)categories/categories-sheet.tsx',
+  'app/(dashboard)/super-admin/certifications/reviews/reviews-table.tsx',
+  // The dashboard's per-club charts share one "View all clubs" table.
+  'components/dashboard/club-table-modal.tsx',
+  'components/dashboard/cert-types-card.tsx',
 ]
 const SHARED_WITH_CHAMPION = [
   'components/certifications/types-table.tsx',
-  'components/certifications/certification-figures-card.tsx',
   'components/certifications/certificates-panel.tsx',
 ]
 
@@ -119,7 +126,16 @@ describe('Super Admin tables on phones (Fix Q2)', () => {
 
   it('shared certification tables still scroll sideways in their own box', () => {
     for (const file of SHARED_WITH_CHAMPION) {
-      expect(readFileSync(file, 'utf8'), file).toMatch(/overflow-x-auto[^"]*">\s*<table className="w-full min-w-\[\d+px\]/)
+      const src = readFileSync(file, 'utf8')
+      if (file.endsWith('certificates-panel.tsx')) {
+        // The panel picks its table box classes per theme (LOOK.classic / LOOK.hmm); both must scroll sideways.
+        expect(src, file).toMatch(/className=\{L\.table\}>\s*<table className="w-full min-w-\[\d+px\]/)
+        const tables = [...src.matchAll(/^\s*table: '([^']*)'/gm)].map(m => m[1])
+        expect(tables, file).toHaveLength(2)
+        for (const t of tables) expect(t, file).toContain('overflow-x-auto')
+      } else {
+        expect(src, file).toMatch(/overflow-x-auto[^"]*">\s*<table className="w-full min-w-\[\d+px\]/)
+      }
     }
   })
 
@@ -129,9 +145,13 @@ describe('Super Admin tables on phones (Fix Q2)', () => {
   })
 })
 
-// Fix Q3: Champion pages. The Gatekeepers list is the only table in the
-// Champion folder; the 3 certification tables are shared components.
-const CHAMPION_TABLE_FILES = ['app/(dashboard)/champion/gatekeepers/page.tsx']
+// Fix Q3: Champion pages. The 2 certification tables are shared components.
+// The redesigned Champion tables fit the screen as the Champion design does
+// instead of scrolling with a pinned column: the dashboard's Certifications
+// table (step 3) has fewer columns and tighter cells on phones, and the
+// Gatekeepers list (step 4) turns each row into a card on phones. Both only
+// scroll if they still can't fit, in a named, keyboard-reachable box.
+const CHAMPION_TABLE_FILES: string[] = []
 
 describe('Champion tables and pages on phones (Fix Q3)', () => {
   it.each([...CHAMPION_TABLE_FILES, ...SHARED_WITH_CHAMPION])('%s: every table is inside ScrollTable', file => {
@@ -145,6 +165,23 @@ describe('Champion tables and pages on phones (Fix Q3)', () => {
     expect(withTables.sort()).toEqual([...CHAMPION_TABLE_FILES].sort())
   })
 
+  it('the Gatekeepers list fits the screen: rows become cards on phones, in a keyboard-reachable box', () => {
+    const src = readFileSync('components/champion-gatekeepers/gatekeepers-list.tsx', 'utf8')
+    expect(src).toMatch(/<div role="region" aria-label=\{`\$\{T\.title\} table`\} tabIndex=\{0\} className=\{`overflow-x-auto [^`]*`\}>\s*<table /)
+    expect(unwrappedTables(src.replace(/<div role="region"[^>]*>/, '<ScrollTable>').replace('</table>\n            </div>', '</table></ScrollTable>'))).toBe(0)
+    // Phones (≤760px): the header is read out but not shown, and each row is a two-column card.
+    expect(src).toContain('<thead className="max-[761px]:sr-only">')
+    expect(src).toContain('max-[761px]:grid max-[761px]:grid-cols-[minmax(0,1fr)_auto]')
+    // Narrower screens: chips may wrap so the Edit / Reactivate button stays in view.
+    expect(src).toContain('max-[1181px]:[&_span]:whitespace-normal')
+  })
+
+  it('the dashboard Certifications table sits in a named, keyboard-reachable scroll box', () => {
+    const src = readFileSync('components/champion-dashboard/certifications-card.tsx', 'utf8')
+    expect(src).toMatch(/role="region" aria-label=\{T\.table\} tabIndex=\{0\} className="overflow-x-auto[^"]*">\s*<table /)
+    expect(src).toContain('max-[761px]:hidden')
+  })
+
   it('no Champion page keeps its wide desktop edges (p-6 / p-8) on a phone', () => {
     const wide: string[] = []
     for (const file of filesUnder('app/(dashboard)/champion')) {
@@ -153,5 +190,24 @@ describe('Champion tables and pages on phones (Fix Q3)', () => {
       }
     }
     expect(wide).toEqual([])
+  })
+})
+
+// HMM-505: at 1280 px with the sidebar open, the Super Admin lists are wider
+// than the page. They must scroll inside their own card on every screen size,
+// not push the whole page sideways.
+describe('Super Admin tables on laptops (HMM-505)', () => {
+  it.each([
+    // The shared pinned-table theme (Resources, club and champion pages) and the lists' own copies.
+    'components/hmm/club-page-parts.tsx',
+    'app/(dashboard)/super-admin/clubs/clubs-list.tsx',
+    'app/(dashboard)/super-admin/champions/champions-list.tsx',
+    'app/(dashboard)/super-admin/gatekeepers/gatekeepers-list.tsx',
+    'app/(dashboard)/super-admin/certifications/types-list.tsx',
+    'app/(dashboard)/super-admin/certifications/reviews/reviews-table.tsx',
+    'app/(dashboard)/super-admin/certifications/audit/page.tsx',
+    'app/(dashboard)/super-admin/certifications/[id]/type-versions.tsx',
+  ])('%s: its table scrolls at every width', file => {
+    expect(readFileSync(file, 'utf8')).toMatch(/['" ]overflow-x-auto['" ]/)
   })
 })

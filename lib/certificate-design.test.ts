@@ -76,10 +76,10 @@ describe('designer buttons', () => {
     expect(EDIT_COPY_HINT).toBe('Creates a new version based on this one. Certificates already issued keep their design.')
   })
   it('the versions list no longer has a separate "Edit" label for the current version', () => {
-    const src = readFileSync('components/certifications/design-versions.tsx', 'utf8')
+    const src = readFileSync('app/(dashboard)/super-admin/certifications/[id]/type-versions.tsx', 'utf8')
     expect(src).not.toMatch(/\?\s*'Edit'\s*:/)
-    expect(src.match(/^\s*\{EDIT_COPY_LABEL\}\s*$/gm)?.length).toBe(2)   // button text: table row and version pop-up
-    expect(src).toContain('<Badge tone="ok">Current</Badge>')
+    expect(src.match(/^\s*\{EDIT_COPY_LABEL\}\s*$/gm)?.length).toBe(1)   // button text in the version pop-up
+    expect(src).toContain('<Badge tone="ok" theme="hmm">Current</Badge>')
   })
   it('the designer says it is editing a copy, and which version saving creates', () => {
     expect(editStartLabel(null, null)).toBe('New design.')

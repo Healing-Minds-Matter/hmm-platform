@@ -3,6 +3,8 @@
 // plus how many people have no certifications. Super Admins see active
 // Champions and Gatekeepers in active clubs (the people the dashboards
 // count); a Champion sees their club's active Gatekeepers and Champions.
+// Shown by the Super Admin dashboard (components/dashboard/cert-types-card.tsx)
+// and the Champion dashboard (components/champion-dashboard/certifications-card.tsx).
 //
 // A Champion's own access rules only show them themselves and their club's
 // Gatekeepers, not the club's other Champions. So for a Champion's own club the
@@ -10,16 +12,20 @@
 // club (checked against the signed-in user), and only counts are shown. This
 // keeps the figures the same as club_certified_people() on the mobile app
 // (sheet rows 59/78).
-import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { loadCertSummary } from '@/lib/cert-summary.server'
 import { byHolder, certificationFigures, certifiedFigures, certifiedThisMonth, CURRENT_CERT_COLUMNS, type CurrentCert } from '@/lib/cert-summary'
 import { todayDateString } from '@/lib/org-date'
 import { fetchAllRows, inBatches } from '@/lib/fetch-all-rows'
-import { ScrollTable } from '@/components/scroll-table'
 
-export async function CertificationFiguresCard({ scope }: { scope: { kind: 'all' } | { kind: 'club'; clubId: string } }) {
+export type CertFiguresScope = { kind: 'all' } | { kind: 'club'; clubId: string }
+
+export type CertificationFigures = NonNullable<Awaited<ReturnType<typeof loadCertificationFigures>>>
+
+/** The figures both dashboards show, or null when the signed-in user may not
+ *  see this club's figures. */
+export async function loadCertificationFigures(scope: CertFiguresScope) {
   const supabase = await createClient()
   let people: string[]
   let clubCerts: Map<string, CurrentCert[]> | null = null
@@ -51,71 +57,11 @@ export async function CertificationFiguresCard({ scope }: { scope: { kind: 'all'
   const rows = [...summary.byHolder.values()].flat()
   const { perType, withoutCertifications } = certificationFigures(rows, people)
   // Sheet rows 59/78: people with at least one current (valid or expiring soon)
-  // certificate, any type — the same figure as the mobile Home tile.
-  const { certified } = certifiedFigures(summary.byHolder, people)
+  // certificate, any type — the same figure as the mobile Home tile. Of those,
+  // expiringSoon have only certificates that are expiring soon (Champion
+  // dashboard "Certification health").
+  const { certified, expiringSoon } = certifiedFigures(summary.byHolder, people)
   const newThisMonth = certifiedThisMonth(summary.byHolder, people, `${todayDateString().slice(0, 7)}-01`)
   const typeName = new Map(summary.types.map(t => [t.id, t]))
-  // A Champion's numbers open their Gatekeepers list with the same filter.
-  const link = (typeId: string | null, status?: string) => scope.kind === 'club'
-    ? `/champion/gatekeepers?${new URLSearchParams({ cert: typeId ?? 'none', ...(status ? { cstatus: status } : {}) })}`
-    : null
-  const cell = (n: number, typeId: string, status?: string, tone = 'text-[#0F172A]') => {
-    const href = link(typeId, status)
-    const text = <span className={`tabular-nums ${n ? tone : 'text-[#94A3B8]'}`}>{n}</span>
-    return href && n ? <Link href={href} className="hover:underline">{text}</Link> : text
-  }
-  const noneHref = link(null)
-
-  return (
-    <section className="rounded-2xl bg-white p-6 max-sm:p-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div>
-          <h2 className="font-[family-name:var(--font-jakarta)] text-base font-bold text-[#0F172A]">Certifications</h2>
-          <p className="mt-1 text-[11px] text-[#64748B]">
-            {scope.kind === 'club' ? 'Your club’s active Gatekeepers and Champions, by certification' : 'Active Champions and Gatekeepers in active clubs, by certification'}
-          </p>
-        </div>
-        <p className="text-[13px] text-[#475569]">
-          People with a current certification:{' '}
-          <span className="font-semibold text-[#0F172A]">{certified}</span>
-          <span className="text-[#94A3B8]"> of {people.length}</span>
-          {newThisMonth > 0 && <span className="text-[#0D8275]"> (+{newThisMonth} this month)</span>}
-          <span aria-hidden className="mx-2 text-[#CBD5E1]">·</span>
-          No certifications:{' '}
-          {noneHref && withoutCertifications
-            ? <Link href={noneHref} className="font-semibold text-[#0F172A] hover:underline">{withoutCertifications}</Link>
-            : <span className="font-semibold text-[#0F172A]">{withoutCertifications}</span>}
-          <span className="text-[#94A3B8]"> of {people.length}</span>
-        </p>
-      </div>
-      {perType.length === 0 ? (
-        <p className="mt-4 text-sm text-[#64748B]">No one {scope.kind === 'club' ? 'in your club ' : ''}holds a certification yet.</p>
-      ) : (
-        <ScrollTable label="Certification figures" minWidth={520} className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[520px] text-left text-[13px]">
-            <thead>
-              <tr className="border-b border-[#E2E8F0] text-[11px] font-bold uppercase tracking-[0.55px] text-[#64748B]">
-                <th className="py-2 pr-4">Certification</th>
-                <th className="py-2 pr-4 text-right">Valid</th>
-                <th className="py-2 pr-4 text-right">Expiring soon</th>
-                <th className="py-2 pr-4 text-right">Expired</th>
-                <th className="py-2 text-right">Holders</th>
-              </tr>
-            </thead>
-            <tbody>
-              {perType.map(f => (
-                <tr key={f.typeId} className="border-b border-[#F1F5F9] last:border-0">
-                  <td className="py-2.5 pr-4 font-semibold text-[#0F172A]">{typeName.get(f.typeId)?.name ?? 'Unknown type'}</td>
-                  <td className="py-2.5 pr-4 text-right">{cell(f.valid, f.typeId, 'valid', 'text-[#0D8275]')}</td>
-                  <td className="py-2.5 pr-4 text-right">{cell(f.expiringSoon, f.typeId, 'expiring_soon', 'text-[#B45309]')}</td>
-                  <td className="py-2.5 pr-4 text-right">{cell(f.expired, f.typeId, 'expired', 'text-[#DC2626]')}</td>
-                  <td className="py-2.5 text-right">{cell(f.holders, f.typeId)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </ScrollTable>
-      )}
-    </section>
-  )
+  return { people, perType, withoutCertifications, certified, expiringSoon, newThisMonth, typeName }
 }
