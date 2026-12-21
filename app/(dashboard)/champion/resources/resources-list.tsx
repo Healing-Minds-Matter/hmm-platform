@@ -15,7 +15,7 @@ import { useRef, useState, type CSSProperties } from 'react'
 import { HmmPage, PageHeader } from '@/components/hmm/page-header'
 import { ListToolbar } from '@/components/hmm/list-toolbar'
 import { ListDropdown } from '@/components/hmm/list-dropdown'
-import { EmptyState } from '@/components/hmm/list-states'
+import { EmptyState, ErrorState } from '@/components/hmm/list-states'
 import { BTN_SECONDARY } from '@/components/hmm/ui'
 import { ScrollTable } from '@/components/scroll-table'
 import { PINNED_THEME, td, th } from '@/components/hmm/club-page-parts'
@@ -30,7 +30,7 @@ const TYPE_TABS: TypeFilter[] = ['', 'video', 'document', 'article']
 const SECONDARY = `${BTN_SECONDARY} focus-visible:outline-solid`
 const CATEGORY_MENU_ALIGN = 'lg:[&>[role=listbox]]:left-auto lg:[&>[role=listbox]]:right-0'
 
-export function ResourcesList({ rows }: { rows: ChampionResource[] }) {
+export function ResourcesList({ rows, loadFailed = false }: { rows: ChampionResource[]; loadFailed?: boolean }) {
   const router = useRouter()
   const sp = useSearchParams()
   const fromUrl = () => parseListParams({ q: sp.get('q'), type: sp.get('type'), category: sp.get('category'), sort: sp.get('sort'), view: sp.get('view') })
@@ -116,7 +116,10 @@ export function ResourcesList({ rows }: { rows: ChampionResource[] }) {
           <ViewSwitch view={params.view} onChange={view => setParams({ view })} />
         </ListToolbar>
 
-        {rows.length === 0 ? (
+        {/* As on the Super Admin list: a failed load is not shown as an empty library. */}
+        {loadFailed ? (
+          <ErrorState title="We couldn’t load the resources" onRetry={() => router.refresh()} />
+        ) : rows.length === 0 ? (
           <EmptyState icon={RI.book} title="No resources available yet." />
         ) : shown.length === 0 ? (
           <EmptyState

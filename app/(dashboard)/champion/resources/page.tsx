@@ -17,6 +17,6 @@ export default async function ChampionResourcesPage() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect(await loginPath())
 
-  const { rows } = await loadChampionResources(supabase, { withLinks: true })
-  return <ResourcesList rows={rows} />
+  const { rows, failed } = await loadChampionResources(supabase, { withLinks: true })
+  return <ResourcesList rows={rows} loadFailed={failed} />
 }

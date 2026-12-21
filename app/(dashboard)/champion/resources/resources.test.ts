@@ -128,6 +128,14 @@ describe('loading (the Champion’s own session, published only, links as before
     expect(f.signed).toEqual([['abc.pdf', 3600]])
   })
 
+  it('reports a failed read, so the list can show its error', async () => {
+    const { loadChampionResources } = await import('./resource-data')
+    const failing = { from: () => ({ select: () => ({ eq: () => Promise.resolve({ data: null, error: { message: 'down' } }) }) }) }
+    expect(await loadChampionResources(failing as never, { withLinks: true })).toEqual({ rows: [], failed: true })
+    const ok = fakeSupabase([])
+    expect((await loadChampionResources(ok.client as never, { withLinks: true })).failed).toBe(false)
+  })
+
   it('one resource: published only, and nothing for a malformed id', async () => {
     const { loadChampionResource } = await import('./resource-data')
     const f = fakeSupabase([row('11111111-1111-1111-1111-111111111111', null)])
@@ -206,6 +214,16 @@ describe('the list page', () => {
     expect(screen.queryByRole('table')).toBeNull()
     expect(screen.getAllByRole('listitem').map(li => within(li).getByRole('heading').textContent)).toEqual(['Talking to a young person', 'Safety plan template', 'Spotting the warning signs'])
     expect(screen.getByText('What to look for.')).toBeTruthy()
+  })
+
+  it('a failed load shows an error with Try again, not an empty library', async () => {
+    nav.search = ''
+    const { ResourcesList } = await import('./resources-list')
+    render(h(ResourcesList, { rows: [], loadFailed: true }))
+    expect(screen.getByRole('alert').textContent).toContain('We couldn’t load the resources')
+    expect(screen.queryByText('No resources available yet.')).toBeNull()
+    act(() => { fireEvent.click(screen.getByRole('button', { name: /Try again/ })) })
+    expect(nav.refresh).toHaveBeenCalled()
   })
 
   it('the Category menu opens from its right edge from lg up, so it never scrolls the page sideways', async () => {
