@@ -1,14 +1,8 @@
-'use client'
+import { NewGroupPageBody } from './new-group-page'
 
-import { useRouter } from 'next/navigation'
-import { NewGroupForm } from './new-group-form'
-import { FormCard } from '../../form-card'
+// Tab title (HMM-508). The form is a client component, so the title is set here.
+export const metadata = { title: 'Create Group — HMM Super Admin' }
 
 export default function NewGroupPage() {
-  const router = useRouter()
-  return (
-    <FormCard title="Create group" sub="Give a set of people the same extra (or reduced) access.">
-      <NewGroupForm onClose={() => router.push('/super-admin/permissions/groups')} />
-    </FormCard>
-  )
+  return <NewGroupPageBody />
 }

@@ -35,6 +35,8 @@ const initials = (name: string) => name.trim().split(/[\s-]+/).filter(Boolean).m
 // gatekeeper column pinned (ScrollTable), on the theme's own solid background.
 const PINNED_THEME = [
   'relative',
+  // HMM-505: scrolls inside its card on laptops too, not the whole page.
+  'overflow-x-auto',
   'max-lg:[&_thead_tr>*:first-child]:bg-hmm-surface!',
   'max-lg:[&_tbody_tr>*:first-child]:bg-hmm-surface!',
   'max-lg:[&_tr>*:first-child]:shadow-[1px_0_0_var(--hmm-line)]!',

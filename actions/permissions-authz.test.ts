@@ -118,9 +118,17 @@ describe('Super Admin (verified)', () => {
 })
 
 describe('searchAssignableUsersAction (read-only)', () => {
-  it.each([['not signed in', null], ['Gatekeeper', GK], ['Champion', CH]] as const)('%s → no results', async (_l, who) => {
+  it('not signed in → sent to the login page (HMM-501)', async () => {
+    await expect(searchAssignableUsersAction('XX')).rejects.toThrow('NEXT_REDIRECT /login')
+  })
+  it.each([['Gatekeeper', GK], ['Champion', CH], ['deactivated Super Admin', SA_OFF]] as const)('%s → no results', async (_l, who) => {
     h.me = who
-    expect(await searchAssignableUsersAction('X X')).toEqual([])
+    expect(await searchAssignableUsersAction('XX')).toEqual([])
+  })
+  it('Super Admin without two-step verification → no results', async () => {
+    h.me = SA
+    h.db.aal = 'aal1'
+    expect(await searchAssignableUsersAction('XX')).toEqual([])
   })
 })
 
