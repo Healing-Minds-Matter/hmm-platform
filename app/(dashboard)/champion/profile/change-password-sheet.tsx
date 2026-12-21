@@ -222,7 +222,7 @@ export function ChangePasswordSheet({ standalone = false }: {
               </span>
             </p>
           </SheetBody>
-          <SheetFooter>
+          <SheetFooter hint="* Required">
             <button type="button" onClick={close} className={SECONDARY}>Cancel</button>
             <button type="submit" disabled={isPending || !!state?.success} className={PRIMARY}>
               <Icon>{LOCK}</Icon>{isPending ? 'Saving…' : 'Update Password'}

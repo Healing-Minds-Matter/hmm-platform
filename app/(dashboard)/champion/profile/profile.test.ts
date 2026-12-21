@@ -241,7 +241,7 @@ describe('Change password sheet', () => {
       'Change Account Password', 'Forgot current password?', 'Password Requirements',
       'Minimum 12 characters in length', 'At least one uppercase letter (A-Z)', 'At least one lowercase letter (a-z)',
       'At least one numeric digit (0-9)', 'At least one special symbol (!@#$%^&*)', 'Cannot match last 5 previous passwords',
-      'Session Revocation Guarantee:',
+      'Session Revocation Guarantee:', '* Required',
     ]) expect(sheet.textContent, text).toContain(text)
     for (const id of ['currentPassword', 'newPassword', 'confirm']) expect(document.getElementById(id)!.className).toContain('text-[16px]')
     expect((screen.getByRole('button', { name: /Update Password/ }) as HTMLButtonElement).disabled).toBe(false)
