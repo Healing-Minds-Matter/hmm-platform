@@ -68,9 +68,9 @@ export function passwordAgeText(changedAt: string | null, now: Date = new Date()
   return `Last changed ${days} day${days === 1 ? '' : 's'} ago`
 }
 
-/** "Feb 2026": the month the account was created, in Sri Lanka time. */
+/** "February 2026": the month the account was created, in Sri Lanka time. */
 export function memberSince(createdAt: string): string {
-  return formatOrgDate(createdAt, { month: 'short', year: 'numeric' }, 'en-US')
+  return formatOrgDate(createdAt, { month: 'long', year: 'numeric' }, 'en-US')
 }
 
 /** Same honest strength tiers as the live form; the server still decides. */
