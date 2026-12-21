@@ -131,7 +131,7 @@ export function ProfileScreen({ data }: { data: ChampionProfileData }) {
         </div>
       </section>
 
-      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(300px,340px)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-5 min-[1281px]:grid-cols-[360px_minmax(0,1fr)]">
 
         {/* ── Left panel ── */}
         <aside className="hmm-card hmm-rise flex min-w-0 flex-col divide-y divide-hmm-line hover:transform-none!" style={{ '--d': '60ms' } as CSSProperties} aria-label="Account summary">
@@ -181,8 +181,8 @@ export function ProfileScreen({ data }: { data: ChampionProfileData }) {
 
         {/* ── Right column ── */}
         <div className="flex min-w-0 flex-col gap-5">
-          <section aria-label="Summary" className="@container min-w-0">
-            <div className="grid grid-cols-1 gap-4 @lg:grid-cols-2 @3xl:grid-cols-3">
+          <section aria-label="Summary" className="min-w-0">
+            <div className="grid grid-cols-1 gap-4 min-[901px]:grid-cols-3">
               <FigureCard icon={PI.shield} label="Certification status" delay={80}>
                 <p className={`col-span-2 m-0 font-[family-name:var(--font-jakarta)] text-[24px] font-extrabold leading-tight tracking-[-0.02em] ${STATUS_TONE[myCertStatus]}`}>{PERSON_CERT_STATUS_LABEL[myCertStatus]}</p>
                 {myCerts.length > 0 && (
