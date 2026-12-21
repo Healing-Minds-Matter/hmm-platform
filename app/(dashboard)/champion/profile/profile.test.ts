@@ -148,7 +148,9 @@ describe('the page', () => {
   // so a busy full-suite run can't time out a test half-way (and leave its render behind).
   let mods: [typeof import('./load-profile'), typeof import('./profile-screen')]
   beforeAll(async () => { mods = await Promise.all([import('./load-profile'), import('./profile-screen')]) }, 60_000)
-  afterEach(cleanup)
+  // "Last changed N days ago" depends on today: fix the date (Date only, so waitFor's timers still run).
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-12-18T09:00:00Z')) })
+  afterEach(() => { cleanup(); vi.useRealTimers() })
   const show = async () => {
     db.role = 'champion'; db.clubId = 'club-1'
     const [{ loadChampionProfile }, { ProfileScreen }] = mods
