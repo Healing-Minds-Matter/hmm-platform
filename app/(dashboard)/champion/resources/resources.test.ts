@@ -10,6 +10,10 @@ import {
   categoryOptions, filterResources, formatDate, formatLabel, listHref, matchesSearch, moreResources, openLabel,
   parseListParams, sortResources, typeCounts, type ChampionResource,
 } from './resource-list'
+// Loaded once with the file (vi.mock above is hoisted), not inside a test: the
+// first load of the page and its shared parts is slow on a busy machine and
+// used to eat into the first page test's 5 s limit.
+import { ResourcesList } from './resources-list'
 
 const nav = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn(), search: '' }))
 vi.mock('next/navigation', () => ({
@@ -161,7 +165,6 @@ describe('the list page', () => {
   ]
   const show = async (search = '', list = rows) => {
     nav.search = search
-    const { ResourcesList } = await import('./resources-list')
     return render(h(ResourcesList, { rows: list }))
   }
   beforeEach(() => { nav.replace.mockClear(); nav.push.mockClear() })
@@ -218,7 +221,6 @@ describe('the list page', () => {
 
   it('a failed load shows an error with Try again, not an empty library', async () => {
     nav.search = ''
-    const { ResourcesList } = await import('./resources-list')
     render(h(ResourcesList, { rows: [], loadFailed: true }))
     expect(screen.getByRole('alert').textContent).toContain('We couldn’t load the resources')
     expect(screen.queryByText('No resources available yet.')).toBeNull()
