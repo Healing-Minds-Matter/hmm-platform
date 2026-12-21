@@ -28,6 +28,7 @@ import { ICON_BTN, OpenLink, RI, RING, RING_FIX, ResourcePicture, SMALL_BTN, Svg
 
 const TYPE_TABS: TypeFilter[] = ['', 'video', 'document', 'article']
 const SECONDARY = `${BTN_SECONDARY} focus-visible:outline-solid`
+const CATEGORY_MENU_ALIGN = 'lg:[&>[role=listbox]]:left-auto lg:[&>[role=listbox]]:right-0'
 
 export function ResourcesList({ rows }: { rows: ChampionResource[] }) {
   const router = useRouter()
@@ -89,6 +90,11 @@ export function ResourcesList({ rows }: { rows: ChampionResource[] }) {
             icon={RI.tag}
             heading
             showLabel={false}
+            // From lg (sidebar shown) the menu opens from the button's right edge:
+            // Category often ends a toolbar row there, and a left-aligned 280 px
+            // menu ran off the screen and scrolled the page sideways (QA, 1280 px).
+            // Below lg it can start a row at the left edge, so it opens rightwards.
+            className={CATEGORY_MENU_ALIGN}
             highlight={params.category !== ''}
             value={params.category}
             onChange={v => setParams({ category: v })}

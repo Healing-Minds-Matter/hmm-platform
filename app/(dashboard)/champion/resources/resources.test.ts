@@ -208,6 +208,15 @@ describe('the list page', () => {
     expect(screen.getByText('What to look for.')).toBeTruthy()
   })
 
+  it('the Category menu opens from its right edge from lg up, so it never scrolls the page sideways', async () => {
+    await show()
+    const wrapper = screen.getByRole('button', { name: /^Category:/ }).parentElement!
+    expect(wrapper.className).toContain('lg:[&>[role=listbox]]:left-auto')
+    expect(wrapper.className).toContain('lg:[&>[role=listbox]]:right-0')
+    // Below lg it still opens rightwards (no unprefixed override).
+    expect(wrapper.className).not.toMatch(/(^|\s)\[&>\[role=listbox\]\]:right-0/)
+  })
+
   it('the live messages, and Clear filters when nothing matches', async () => {
     await show('q=zzqx')
     expect(screen.getByText('No resources match your filters.')).toBeTruthy()
