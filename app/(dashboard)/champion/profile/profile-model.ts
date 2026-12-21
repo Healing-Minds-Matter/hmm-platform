@@ -64,6 +64,7 @@ export function daysSince(iso: string, now: Date = new Date()): number {
 export function passwordAgeText(changedAt: string | null, now: Date = new Date()): string {
   if (!changedAt) return 'Never changed since account creation'
   const days = daysSince(changedAt, now)
+  if (days === 0) return 'Last changed today'
   return `Last changed ${days} day${days === 1 ? '' : 's'} ago`
 }
 

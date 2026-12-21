@@ -93,6 +93,7 @@ describe('helpers', () => {
   it('password line and member since, in the live wording and Sri Lanka time', () => {
     const now = new Date('2026-12-18T09:00:00Z')
     expect(passwordAgeText(null, now)).toBe('Never changed since account creation')
+    expect(passwordAgeText('2026-12-18T02:00:00Z', now)).toBe('Last changed today')
     expect(passwordAgeText('2026-12-17T09:00:00Z', now)).toBe('Last changed 1 day ago')
     expect(passwordAgeText('2026-11-13T09:00:00Z', now)).toBe('Last changed 35 days ago')
     expect(memberSince('2026-01-31T20:00:00Z')).toBe('Feb 2026') // 1 Feb, 1:30 am in Sri Lanka
