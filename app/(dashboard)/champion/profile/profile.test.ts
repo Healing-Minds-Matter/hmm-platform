@@ -178,6 +178,9 @@ describe('the page', () => {
     expect(screen.getByText('Last changed 35 days ago')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Copy sign-in email' })).toBeTruthy()
     expect(screen.getAllByRole('radio').map(r => (r as HTMLInputElement).value)).toEqual(['en'])
+    // No job title: the side panel says "Champion" under the name (prototype).
+    expect(document.querySelector('aside small')!.textContent).toBe('Champion')
+    expect(screen.getByText('February 2026')).toBeTruthy()
   })
 
   it('figure cards: status, count and the club’s active Gatekeepers', async () => {

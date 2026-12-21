@@ -141,7 +141,7 @@ export function ProfileScreen({ data }: { data: ChampionProfileData }) {
             </span>
             <div className="flex min-w-0 flex-col gap-0.5">
               <b className="break-words text-[17px] font-semibold text-hmm-ink">{profile.full_name}</b>
-              {profile.title && <small className="break-words text-[13px] text-hmm-ink-2">{profile.title}</small>}
+              <small className="break-words text-[13px] text-hmm-ink-2">{profile.title || 'Champion'}</small>
             </div>
           </div>
 
