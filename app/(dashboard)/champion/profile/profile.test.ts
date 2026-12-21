@@ -192,10 +192,27 @@ describe('the page', () => {
   it('saving uses the same action, shows the live message and refreshes the side panel', async () => {
     await show()
     nav.refresh.mockClear()
+    fireEvent.change(document.getElementById('title')!, { target: { value: 'ZZ Club Coordinator' } })
     await act(async () => { fireEvent.submit(document.querySelector('form')!) })
     await waitFor(() => expect(screen.getByText('Profile updated successfully.')).toBeTruthy())
     expect(actions.updateProfile).toHaveBeenCalled()
     expect(nav.refresh).toHaveBeenCalled()
+  })
+
+  it('Discard and Save stay off until something changes; Discard puts back the saved values (prototype)', async () => {
+    await show()
+    const discard = screen.getByRole('button', { name: 'Discard' }) as HTMLButtonElement
+    const save = screen.getByRole('button', { name: /Save Changes/ }) as HTMLButtonElement
+    expect([discard.disabled, save.disabled]).toEqual([true, true])
+    expect(screen.queryByText('Unsaved changes')).toBeNull()
+    const title = document.getElementById('title') as HTMLInputElement
+    fireEvent.change(title, { target: { value: 'ZZ Club Coordinator' } })
+    expect([discard.disabled, save.disabled]).toEqual([false, false])
+    expect(screen.getByText('Unsaved changes')).toBeTruthy()
+    fireEvent.click(discard)
+    expect(title.value).toBe('')
+    expect(screen.getByText('Changes discarded.')).toBeTruthy()
+    expect([discard.disabled, save.disabled]).toEqual([true, true])
   })
 })
 

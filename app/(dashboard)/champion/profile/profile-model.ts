@@ -36,6 +36,20 @@ export function languageLabel(value: string | null | undefined): string {
   return LANGUAGES.find(l => l.value === (value || 'en'))?.label ?? value ?? ''
 }
 
+/** The five editable fields, as the form holds them. */
+export type ProfileDraft = {
+  full_name: string
+  title: string
+  phone: string
+  office_location: string
+  preferred_language: string
+}
+
+/** True when any field differs from what is saved (spaces at the ends don't count). */
+export function isDirty(saved: ProfileDraft, draft: ProfileDraft): boolean {
+  return (Object.keys(saved) as (keyof ProfileDraft)[]).some(k => (draft[k] ?? '').trim() !== (saved[k] ?? '').trim())
+}
+
 export const initialsOf = (name: string) =>
   name.trim().split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase()
 
