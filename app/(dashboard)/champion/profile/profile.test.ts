@@ -8,7 +8,7 @@ import { createElement as h, type ReactElement } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { languageOptions as superAdminLanguageOptions } from '@/app/(dashboard)/super-admin/profile/profile-model'
-import { certFigures, languageLabel, languageOptions, memberSince, passwordAgeText } from './profile-model'
+import { certFigures, languageLabel, languageOptions, memberSince, OFFERED_LANGUAGES, passwordAgeText } from './profile-model'
 
 const nav = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn(), back: vi.fn(), refresh: vi.fn() }))
 vi.mock('next/navigation', () => ({
@@ -81,6 +81,14 @@ describe('helpers', () => {
     expect(languageOptions('si').map(l => l.label)).toEqual(['English (Primary)', 'Sinhala'])
     expect(languageLabel('ta')).toBe('Tamil')
     expect(languageLabel('')).toBe('English (Primary)')
+  })
+  it('language: only English is offered, Sinhala/Tamil commented out the HMM-507 way', () => {
+    expect(OFFERED_LANGUAGES.map(l => l.value)).toEqual(['en'])
+    expect(languageOptions('ta').map(l => l.value)).toEqual(['en', 'ta'])
+    expect(languageOptions('fr').map(l => l.value)).toEqual(['en'])
+    const src = readFileSync(`${DIR}/profile-model.ts`, 'utf8')
+    expect(src).toContain('remove the comment marks below to offer them again (HMM-507)')
+    expect(src).toMatch(/\/\/ \{ value: 'si', label: 'Sinhala' \},\r?\n\s*\/\/ \{ value: 'ta', label: 'Tamil' \},/)
   })
   it('password line and member since, in the live wording and Sri Lanka time', () => {
     const now = new Date('2026-12-18T09:00:00Z')

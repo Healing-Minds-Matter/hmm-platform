@@ -13,13 +13,23 @@ export const LANGUAGES = [
   { value: 'ta', label: 'Tamil' },
 ] as const
 
+/** The languages the form offers. */
+export const OFFERED_LANGUAGES: ReadonlyArray<{ value: string; label: string }> = [
+  { value: 'en', label: 'English (Primary)' },
+  // Phase 1 is English only. Sinhala/Tamil are planned for later:
+  // remove the comment marks below to offer them again (HMM-507).
+  // { value: 'si', label: 'Sinhala' },
+  // { value: 'ta', label: 'Tamil' },
+]
+
 /**
- * Phase 1 is English only (HMM-503, as on the Super Admin profile): English,
- * plus a saved Sinhala or Tamil value if the Champion already has one, so a
- * stored value never changes without them seeing it.
+ * The options to show: those offered, plus the Champion's saved language if
+ * it isn't offered, so a stored value never changes without them seeing it.
  */
 export function languageOptions(savedLanguage: string | null | undefined) {
-  return LANGUAGES.filter(l => l.value === 'en' || l.value === savedLanguage)
+  if (!savedLanguage || OFFERED_LANGUAGES.some(l => l.value === savedLanguage)) return OFFERED_LANGUAGES
+  const saved = LANGUAGES.find(l => l.value === savedLanguage)
+  return saved ? [...OFFERED_LANGUAGES, saved] : OFFERED_LANGUAGES
 }
 
 export function languageLabel(value: string | null | undefined): string {
