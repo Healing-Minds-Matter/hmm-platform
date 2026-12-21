@@ -4,6 +4,7 @@
 // signed-in user's own role, opened at the section for the page they came from
 // (the header's ? icon links to #<section>), with a support contact.
 import { useEffect, useId, useState } from 'react'
+import { HmmPage, PageHeader } from '@/components/hmm/page-header'
 import type { HelpManual } from '@/lib/help/types'
 import { searchManual } from '@/lib/help/topics'
 
@@ -22,14 +23,17 @@ export function HelpCentre({ manual, supportEmail }: { manual: HelpManual; suppo
   }, [])
 
   return (
-    <div className="flex flex-col gap-6 p-8 max-sm:p-4 font-[family-name:var(--font-inter)]">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-[24px] font-bold tracking-[-0.7px] text-[#0F172A]">Help</h1>
-        <p className="max-w-[720px] text-[14px] leading-5 text-[#475569]">
-          {manual.title}: how to do the main tasks in the portal. Search, or pick a topic.
-        </p>
-      </div>
+    <HmmPage>
+      <PageHeader
+        section={manual.title}
+        title="Help"
+        intro={`${manual.title}: how to do the main tasks in the portal. Search, or pick a topic.`}
+      />
 
+      {/* Everything below the header keeps its old look until the Help page is redesigned.
+          HmmPage makes the content area see-through, so this part keeps the old light-grey
+          background as its own panel: its dark text stays readable in dark mode. */}
+      <div className="rounded-[20px] bg-[#F5F7FA] p-6 max-sm:p-4 font-[family-name:var(--font-inter)]">
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
         <aside className="flex flex-col gap-4 lg:sticky lg:top-4 lg:self-start">
           <div>
@@ -110,7 +114,8 @@ export function HelpCentre({ manual, supportEmail }: { manual: HelpManual; suppo
           ))}
         </div>
       </div>
-    </div>
+      </div>
+    </HmmPage>
   )
 }
 
