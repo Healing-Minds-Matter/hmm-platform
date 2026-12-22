@@ -137,6 +137,14 @@ describe('the "registered" message', () => {
   })
 })
 
+describe('a refused deactivation', () => {
+  it('keeps the box open and says why', () => {
+    const src = read('components/deactivation-controls.tsx')
+    expect(src).toMatch(/if \(result\?\.error\) \{ setError\(result\.error\); return \}[\s\S]*setConfirm\(false\)/)
+    expect(src).toContain('{error && <Note tone="err" role="alert">{error}</Note>}')
+  })
+})
+
 describe('no new ways to add, import, edit, deactivate or reactivate', () => {
   it('the forms link nowhere new', () => {
     for (const file of [ADD, CSV, EDIT, REACTIVATE, SEVERAL, PANEL]) {

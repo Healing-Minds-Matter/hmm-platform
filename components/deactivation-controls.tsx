@@ -1,10 +1,11 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ModalOverlay } from '@/components/modal-overlay'
-import { ERR_BTN, GHOST_ERR_BTN, I, Icon, PRIMARY_BTN, SECONDARY_BTN } from '@/components/champion-gatekeepers/panel-ui'
+import { ERR_BTN, GHOST_ERR_BTN, I, Icon, Note, PRIMARY_BTN, SECONDARY_BTN } from '@/components/champion-gatekeepers/panel-ui'
 
 interface ActionResult {
   error?: string
@@ -20,7 +21,9 @@ interface ActionResult {
 //
 // Only the Champion's Gatekeeper page uses it now. Redesign step 4b (Dec 2026)
 // gave it the Champion design's look (the red confirm box); the words, the
-// server action and the Reactivate link are the same as before.
+// server action and the Reactivate link are the same as before. If the server
+// refuses, the box stays open and says why. The box is drawn in <body>, so it
+// covers the whole screen when opened from inside a side panel too.
 export function DeactivationControls<TState extends ActionResult>({
   entityId,
   entityIdFieldName,
@@ -39,6 +42,7 @@ export function DeactivationControls<TState extends ActionResult>({
   extraWarning?: (result: TState | null) => string | null | undefined
 }) {
   const [confirm, setConfirm] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [warning, setWarning] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
   const router = useRouter()
@@ -63,11 +67,11 @@ export function DeactivationControls<TState extends ActionResult>({
 
   return (
     <>
-      <button onClick={() => setConfirm(true)} className={GHOST_ERR_BTN}>
+      <button type="button" onClick={() => { setError(null); setConfirm(true) }} className={GHOST_ERR_BTN}>
         Deactivate
       </button>
 
-      {confirm && (
+      {confirm && createPortal(
         <ModalOverlay onClose={() => setConfirm(false)} maxWidth={460} backdropClassName="z-[60] bg-hmm-scrim">
           <div className="overflow-hidden rounded-[20px] border border-hmm-glass-line bg-hmm-glass-strong font-[family-name:var(--font-inter)] text-hmm-ink shadow-[var(--hmm-shadow-lg)] backdrop-blur-[18px] backdrop-saturate-150">
             <div className="flex items-start gap-3.5 border-b border-hmm-line px-6 pb-[18px] pt-[22px]">
@@ -84,7 +88,8 @@ export function DeactivationControls<TState extends ActionResult>({
                 <Icon className="h-[19px] w-[19px]">{I.x}</Icon>
               </button>
             </div>
-            <div className="px-6 py-5">
+            <div className="flex flex-col gap-3 px-6 py-5">
+              {error && <Note tone="err" role="alert">{error}</Note>}
               <div className="flex items-start gap-3 rounded-hmm-lg border border-hmm-glass-line bg-hmm-hover px-4 py-3.5 text-[13.5px] leading-[1.55] text-hmm-ink">
                 <Icon className="mt-px h-[18px] w-[18px] text-hmm-err">{I.info}</Icon>
                 <p className="m-0">
@@ -95,7 +100,9 @@ export function DeactivationControls<TState extends ActionResult>({
             </div>
             <form
               action={(fd) => startTransition(async () => {
+                setError(null)
                 const result = await deactivateAction(null, fd)
+                if (result?.error) { setError(result.error); return }
                 const nextWarning = extraWarning?.(result)
                 if (nextWarning) setWarning(nextWarning)
                 setConfirm(false)
@@ -112,7 +119,8 @@ export function DeactivationControls<TState extends ActionResult>({
               </button>
             </form>
           </div>
-        </ModalOverlay>
+        </ModalOverlay>,
+        document.body,
       )}
     </>
   )
