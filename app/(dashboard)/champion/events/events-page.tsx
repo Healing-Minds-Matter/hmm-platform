@@ -466,13 +466,18 @@ function MiniMonths({ view, year, month, events, href, go, todayKey }: { view: '
 }
 
 // ── List ────────────────────────────────────────────────────────────────────
-// Below 1024px the table scrolls sideways with the date pinned (ScrollTable,
-// Fix Q2), on the page's own surface colour so it works in dark mode too.
+// The calendar card is narrower than the table on computers too (about 620px
+// at 1280px next to the side column), so the table can scroll sideways at
+// every width. The date stays pinned whenever it does (ScrollTable pins it
+// only below 1024px), on the page's own surface colour so it works in dark
+// mode too, and takes the row's hover colour.
 const PINNED_THEME = [
   'relative',
-  'max-lg:[&_thead_tr>*:first-child]:bg-hmm-surface!',
-  'max-lg:[&_tbody_tr>*:first-child]:bg-hmm-surface!',
-  'max-lg:[&_tr>*:first-child]:shadow-[1px_0_0_var(--hmm-line)]!',
+  '[&_tr>*:first-child]:sticky [&_tr>*:first-child]:left-0 [&_tr>*:first-child]:z-[1]',
+  '[&_thead_tr>*:first-child]:bg-hmm-surface!',
+  '[&_tbody_tr>*:first-child]:bg-hmm-surface!',
+  '[&_tbody_tr:hover>*:first-child]:bg-hmm-subtle!',
+  '[&_tr>*:first-child]:shadow-[1px_0_0_var(--hmm-line)]!',
 ].join(' ')
 
 function ListView({ events, href, open: openEvent, now, filtered, onClear }: { events: ChampionEvent[]; href: Href; open: (to: string) => void; now: Date; filtered: boolean; onClear: () => void }) {
@@ -501,15 +506,15 @@ function ListView({ events, href, open: openEvent, now, filtered, onClear }: { e
               <tr key={ev.id} onClick={() => openEvent(open)} className={`cursor-pointer border-b border-hmm-line last:border-b-0 hover:bg-hmm-subtle ${past ? 'text-hmm-muted' : 'text-hmm-ink'}`}>
                 <td className="whitespace-nowrap px-5 py-3 align-middle">
                   <b className={`block text-[13.5px] font-semibold tabular-nums ${past ? 'text-hmm-muted' : 'text-hmm-ink'}`}>{formatOrgDate(ev.starts_at, { day: 'numeric', month: 'short', year: 'numeric' })}</b>
-                  <small className="text-[12.5px] text-hmm-muted">{timeRange(ev.starts_at, ev.ends_at)}</small>
-                  {past && <span className="ml-1.5 rounded-full bg-hmm-subtle px-1.5 text-[11px] font-semibold text-hmm-muted">Past</span>}
+                  <small className="block text-[12.5px] text-hmm-muted">{timeRange(ev.starts_at, ev.ends_at)}</small>
+                  {past && <span className="mt-1 inline-block rounded-full bg-hmm-subtle px-1.5 text-[11px] font-semibold text-hmm-muted">Past</span>}
                 </td>
-                <th scope="row" className="max-w-[320px] px-3 py-3 text-left align-middle font-normal">
+                <th scope="row" className="max-w-[260px] px-3 py-3 text-left align-middle font-normal">
                   <b className={`block truncate font-semibold ${past ? 'text-hmm-muted' : 'text-hmm-ink'}`}>{ev.title}</b>
                   <small className="block truncate text-[12.5px] text-hmm-muted">{ev.venue}</small>
                 </th>
                 <td className="px-3 py-3 align-middle"><TypePill type={ev.type} description={ev.type_description} /></td>
-                <td className="max-w-[200px] truncate px-3 py-3 align-middle text-[13px]">{ev.club_name}</td>
+                <td className="max-w-[160px] truncate px-3 py-3 align-middle text-[13px]" title={ev.club_name}>{ev.club_name}</td>
                 <td className="px-5 py-3 text-right align-middle">
                   <Link href={open} scroll={false} onClick={e => e.stopPropagation()} aria-label={`View ${ev.title}`} className={`${ICON_BTN} ml-auto h-8! w-8!`}>
                     <Svg className="h-4 w-4">{EV_ICON.eye}</Svg>

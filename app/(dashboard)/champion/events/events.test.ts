@@ -228,6 +228,15 @@ describe('the page', () => {
     expect(nav.replace).toHaveBeenLastCalledWith('/champion/events?view=agenda&year=2026&month=12', { scroll: false })
   })
 
+  it('List: the date column stays pinned at every width, not only below 1024px (QA gap, 1280px)', async () => {
+    await show({ state: { ...S, view: 'agenda' } })
+    const box = screen.getByRole('table').parentElement!
+    for (const c of ['[&_tr>*:first-child]:sticky', '[&_tr>*:first-child]:left-0', '[&_tbody_tr>*:first-child]:bg-hmm-surface!', '[&_tbody_tr:hover>*:first-child]:bg-hmm-subtle!']) {
+      expect(box.className.split(' ')).toContain(c)
+    }
+    expect(screen.getAllByRole('row')).toHaveLength(3)
+  })
+
   it('List: the live empty wording, and no Schedule button there', async () => {
     await show({ state: { ...S, view: 'agenda', q: 'zz' }, events: [] })
     expect(screen.getByText('No events match your filters.')).toBeTruthy()
