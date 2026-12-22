@@ -61,9 +61,13 @@ export default async function ChampionAnnouncementsPage() {
       // one read-only, and platform-wide Super-Admin-authored ones are
       // always read-only here too.
       canManage: own && canPublish === true,
+      // Delete (redesign 13): their own, with delete_announcements, as the
+      // delete action and soft_delete_announcement() require. Publishing is
+      // no longer needed for it.
+      canDelete: own && canDelete === true,
       recipient_count: own ? Number(people) : null,
     }
   })
 
-  return <AnnouncementsList rows={rows} nowIso={new Date().toISOString()} canPublish={canPublish === true} canDelete={canDelete === true} />
+  return <AnnouncementsList rows={rows} nowIso={new Date().toISOString()} canPublish={canPublish === true} />
 }

@@ -32,8 +32,8 @@ export function AnnouncementSheet({ title, eyebrow, extra, onClose, width = 560,
   )
 }
 
-/** Header with the megaphone badge, title and Close. */
-function SheetHead({ title, eyebrow, extra, onClose }: { title: string; eyebrow?: string; extra?: ReactNode; onClose: () => void }) {
+/** Header with the megaphone badge, title and Close (also the New / Edit sheet's, task 13). */
+export function SheetHead({ title, eyebrow, extra, onClose }: { title: string; eyebrow?: string; extra?: ReactNode; onClose: () => void }) {
   return (
     <div className="flex items-start gap-3.5 border-b border-hmm-line px-6 pb-[18px] pt-[22px] max-sm:px-4">
       <span aria-hidden="true" className="grid h-12 w-12 flex-none place-items-center rounded-[13px] bg-hmm-amber-tint text-hmm-amber-ink">

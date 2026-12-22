@@ -1,17 +1,19 @@
 'use client'
 
-// Read-only view of one announcement (Champion redesign 12), copied from the
+// View of one announcement (Champion redesign 12), copied from the
 // Super Admin view panel (super-admin/announcements/announcement-view-panel.tsx).
-// The full message and its details. No phone preview, and no Edit or Delete
-// here: those stay on the card exactly as before (task 13 decides).
+// The full message and its details. No phone preview. Edit and Delete in the
+// footer on the Champion's own announcements, under the card's checks (QA
+// 22 Dec 2026, as in the prototype and on Super Admin).
 
+import Link from 'next/link'
 import { SheetBody } from '@/components/hmm/side-sheet'
 import { EYEBROW } from '@/components/hmm/ui'
-import { PRIORITY_LABEL, STATUS_LABEL, audienceText, dateTime, type ChampionAnnouncement, type AnnouncementTab } from './announcement-list'
-import { AI, SECONDARY, Svg, Tags } from './announcement-parts'
+import { BASE, PRIORITY_LABEL, STATUS_LABEL, audienceText, dateTime, type ChampionAnnouncement, type AnnouncementTab } from './announcement-list'
+import { AI, DANGER, PRIMARY, SECONDARY, Svg, Tags } from './announcement-parts'
 import { AnnouncementSheet } from './announcement-sheet'
 
-export function AnnouncementViewPanel({ a, tab, onClose }: { a: ChampionAnnouncement; tab: AnnouncementTab; onClose: () => void }) {
+export function AnnouncementViewPanel({ a, tab, onClose, onDelete }: { a: ChampionAnnouncement; tab: AnnouncementTab; onClose: () => void; onDelete: () => void }) {
   const rows: [string, string][] = [
     ['Status', STATUS_LABEL[tab]],
     ['Audience', audienceText(a)],
@@ -45,13 +47,25 @@ export function AnnouncementViewPanel({ a, tab, onClose }: { a: ChampionAnnounce
         </section>
       </SheetBody>
       <div className="flex flex-wrap items-center gap-2.5 border-t border-hmm-line px-6 py-4 max-sm:px-4">
-        {!a.canManage && (
+        {/* Delete: their own, with the delete permission (the card's rule). */}
+        {a.canDelete && (
+          <button type="button" onClick={onDelete} aria-haspopup="dialog" className={DANGER}>
+            <Svg>{AI.trash}</Svg>Delete
+          </button>
+        )}
+        {!a.canManage && !a.canDelete && (
           <span className="inline-flex items-center gap-1.5 text-[13px] text-hmm-ink-2">
             <Svg className="h-4 w-4">{AI.eye}</Svg>View only
           </span>
         )}
         <span className="flex-1" />
         <button type="button" onClick={onClose} className={SECONDARY}>Close</button>
+        {/* Edit: their own, with the publish permission (the card's rule). */}
+        {a.canManage && (
+          <Link href={`${BASE}/${a.id}/edit`} className={PRIMARY}>
+            <Svg>{AI.edit}</Svg>Edit
+          </Link>
+        )}
       </div>
     </AnnouncementSheet>
   )

@@ -33,8 +33,10 @@ export type ChampionAnnouncement = {
   is_all_clubs: boolean
   /** "Specific clubs": the clubs' names, A to Z. */
   club_names: string[]
-  /** As before: the Champion wrote it and may publish (shows Edit, and Delete with that permission). */
+  /** As before: the Champion wrote it and may publish (shows Edit). */
   canManage: boolean
+  /** The Champion wrote it and may delete announcements (shows Delete), the same rule as the delete action and the database. */
+  canDelete: boolean
   /** People picked inside the club, for the Champion's own announcements only (0 = everyone); null otherwise. */
   recipient_count: number | null
 }

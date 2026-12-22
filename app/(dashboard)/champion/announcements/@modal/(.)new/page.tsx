@@ -1,8 +1,8 @@
 import { championAnnouncementContext } from '../../champion-announcement-context'
-import { NewAnnouncementModal } from './new-announcement-modal'
+import { ChampionAnnouncementSheetModal } from '../../announcement-form-sheet'
 
 export default async function InterceptedNewChampionAnnouncementPage() {
   const ctx = await championAnnouncementContext()
   if (!ctx) return null
-  return <NewAnnouncementModal ownClub={ctx.ownClub} canPublish={ctx.canPublish} />
+  return <ChampionAnnouncementSheetModal ownClub={ctx.ownClub} canPublish={ctx.canPublish} />
 }
