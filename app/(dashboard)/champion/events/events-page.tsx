@@ -115,33 +115,39 @@ export function ChampionEventsPage({ state, headerLine, events, clubs, typeCount
         <span>You see events from every club. You can change only events you created for your own club.</span>
       </p>
 
-      <div className="grid grid-cols-[minmax(0,1fr)_330px] items-start gap-5 max-[1280px]:grid-cols-1">
-        <section aria-label="Event calendar" aria-busy={pending} className="hmm-card min-w-0 hover:transform-none!">
-          <ListToolbar searchLabel="Search event or venue" placeholder="Search event or venue..." query={q} onSearch={text => go(href({ q: text }))}>
-            <ListDropdown
-              label="Type"
-              heading
-              icon={EV_ICON.type}
-              value={type}
-              highlight={!!type}
-              onChange={v => go(href({ type: v }))}
-              options={[
-                { value: '', label: 'All event types', count: totalCount, separator: true },
-                ...EVENT_TYPE_OPTIONS.map(t => ({ value: t.value, label: t.label, count: typeCounts[t.value] ?? 0 })),
-              ]}
-            />
-            <ListDropdown
-              label="Club"
-              heading
-              icon={EV_ICON.club}
-              value={club}
-              highlight={!!club}
-              onChange={v => go(href({ club: v }))}
-              options={[{ value: '', label: 'All Clubs', separator: true }, ...clubs.map(c => ({ value: c.id, label: c.name }))]}
-            />
-          </ListToolbar>
-          <FilterChips chips={chips} onClearAll={clearFilters} />
+      {/* As in the prototype: search and filters above the calendar card, not inside it. */}
+      <div className="flex min-w-0 flex-col gap-3 [&>div]:border-0! [&>div]:p-0! sm:[&_label]:max-w-[280px]">
+        <ListToolbar searchLabel="Search event or venue" placeholder="Search event or venue..." query={q} onSearch={text => go(href({ q: text }))}>
+          <ListDropdown
+            label="Type"
+            heading
+            showLabel={false}
+            icon={EV_ICON.type}
+            value={type}
+            highlight={!!type}
+            onChange={v => go(href({ type: v }))}
+            options={[
+              { value: '', label: 'All event types', count: totalCount, separator: true },
+              ...EVENT_TYPE_OPTIONS.map(t => ({ value: t.value, label: t.label, count: typeCounts[t.value] ?? 0 })),
+            ]}
+          />
+          <ListDropdown
+            label="Club"
+            heading
+            showLabel={false}
+            icon={EV_ICON.club}
+            value={club}
+            highlight={!!club}
+            onChange={v => go(href({ club: v }))}
+            options={[{ value: '', label: 'All Clubs', separator: true }, ...clubs.map(c => ({ value: c.id, label: c.name }))]}
+          />
+        </ListToolbar>
+        <FilterChips chips={chips} onClearAll={clearFilters} />
+      </div>
 
+      {/* One column up to and including 1280px, as in the prototype. */}
+      <div className="grid grid-cols-[minmax(0,1fr)_330px] items-start gap-5 max-[1281px]:grid-cols-1">
+        <section aria-label="Event calendar" aria-busy={pending} className="hmm-card min-w-0 hover:transform-none!">
           <div className="flex flex-wrap items-center justify-between gap-3 px-[18px] pb-2.5 pt-4 max-sm:px-4">
             <div className={`flex items-center gap-1.5 max-sm:w-full max-sm:justify-between ${view === 'agenda' ? 'max-sm:hidden' : ''}`}>
               <button type="button" onClick={() => move(-1)} aria-label="Previous" className={`${ICON_BTN} h-[34px]! w-[34px]! rounded-full! border border-hmm-line-strong ${view === 'agenda' ? 'hidden' : ''}`}>
@@ -182,7 +188,7 @@ export function ChampionEventsPage({ state, headerLine, events, clubs, typeCount
           </div>
         </section>
 
-        <aside aria-label="Event summary" className="sticky top-[84px] flex flex-col gap-5 max-[1280px]:static max-[1280px]:grid max-[1280px]:grid-cols-2 max-[760px]:grid-cols-1">
+        <aside aria-label="Event summary" className="sticky top-[84px] flex flex-col gap-5 max-[1281px]:static max-[1281px]:grid max-[1281px]:grid-cols-2 max-[760px]:grid-cols-1">
           <ComingUpCard upcoming={upcoming} href={href} go={go} />
           <section aria-labelledby="ev-types-h" className="hmm-card flex flex-col gap-1 px-[22px] py-5 hover:transform-none!">
             <h2 id="ev-types-h" className={EYEBROW}>Event types</h2>
@@ -238,16 +244,16 @@ function Pill({ ev, href, withTime = false, shortTimeOnly = false, dotOnPhone = 
       title={ev.title}
       aria-label={`${ev.title}, ${timeRange(ev.starts_at, ev.ends_at)}`}
       style={typeVars(ev.type)}
-      className={`flex w-full min-w-0 items-center gap-[5px] rounded-[7px] px-1.5 py-0.5 text-[11px] leading-[1.35] hover:shadow-[inset_0_0_0_1px_var(--td)] ${TONED} ${RING} ${
+      className={`flex w-full min-w-0 items-center gap-[5px] rounded-[7px] ${shortTimeOnly ? 'px-1 @min-[840px]:px-1.5' : 'px-1.5'} py-0.5 text-[11px] leading-[1.35] hover:shadow-[inset_0_0_0_1px_var(--td)] ${TONED} ${RING} ${
         dotOnPhone ? 'max-sm:h-6 max-sm:w-6 max-sm:justify-center max-sm:bg-transparent! max-sm:p-0' : ''
       }`}
     >
       <i aria-hidden="true" className={`h-1.5 w-1.5 flex-none rounded-full bg-[var(--td)] ${dotOnPhone ? 'max-sm:h-2 max-sm:w-2' : ''}`} />
       {withTime && <b className="flex-none font-bold">{timeOf(ev.starts_at)}</b>}
       {shortTimeOnly ? (
-        // Month cells are narrow (about 80px at 1280px): the time sits above the title so both show.
-        <span className={`flex min-w-0 flex-col leading-[1.25] ${dotOnPhone ? 'max-sm:hidden' : ''}`}>
-          <b className="font-bold tabular-nums">{shortTime(ev.starts_at)}</b>
+        // Time and title on one line, as in the prototype; in a narrow calendar the time sits above so both show.
+        <span className={`flex min-w-0 flex-col leading-[1.25] @min-[840px]:flex-row @min-[840px]:gap-[5px] ${dotOnPhone ? 'max-sm:hidden' : ''}`}>
+          <b className="flex-none whitespace-nowrap font-bold tracking-[-0.02em]">{shortTime(ev.starts_at)}</b>
           <span className="truncate font-medium">{ev.title}</span>
         </span>
       ) : (
