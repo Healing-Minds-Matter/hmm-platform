@@ -24,7 +24,7 @@ import {
   BASE, TYPE_PLURAL, categoryOptions, filterResources, formatDate, formatLabel, listHref, parseListParams,
   showingLine, typeCounts, typeLabel, type ChampionResource, type ListParams, type TypeFilter, type ViewMode,
 } from './resource-list'
-import { ICON_BTN, OpenLink, RI, RING, RING_FIX, ResourcePicture, SMALL_BTN, Svg, TypeDot, TypeTile } from './resource-parts'
+import { ICON_BTN, OpenLink, RI, RING, RING_FIX, ResourcePicture, SMALL_BTN, Svg, TypeDot, TypeRing, TypeTile } from './resource-parts'
 
 const TYPE_TABS: TypeFilter[] = ['', 'video', 'document', 'article']
 const SECONDARY = `${BTN_SECONDARY} focus-visible:outline-solid`
@@ -190,7 +190,7 @@ function ResourceTable({ rows, sort }: { rows: ChampionResource[]; sort: 'newest
               <LinkRow key={r.id} href={href} className="cursor-pointer transition-colors hover:bg-hmm-subtle [&:last-child>*]:border-b-0">
                 <th scope="row" className={`${td} text-left font-normal`}>
                   <span className="flex min-w-[220px] items-center gap-3">
-                    <TypeTile type={r.type} />
+                    <TypeRing type={r.type} />
                     {/* w-0 + flex-1: the title fills the column but never sets its width. */}
                     <span className="flex w-0 min-w-0 flex-1 flex-col">
                       <Link href={href} className={`truncate rounded font-semibold hover:underline ${RING}`} title={r.title}>{r.title}</Link>

@@ -3,6 +3,8 @@ import { loginPath } from '@/lib/login-redirect.server'
 import { createClient } from '@/lib/supabase/server'
 import { ChampionEventSheetModal } from '../../event-sheet'
 
+export const metadata = { title: 'Schedule Event — HMM Champion' }
+
 export default async function InterceptedNewChampionEventPage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()

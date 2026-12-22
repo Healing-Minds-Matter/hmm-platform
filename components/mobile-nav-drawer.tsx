@@ -12,7 +12,9 @@ import { FOCUSABLE_SELECTOR, isTabbable, isTopModal, nextTrapTarget, popModal, p
 // lib/modal-focus.ts); when it closes, focus goes back to the menu button.
 //
 // Always rendered (so it can slide), but `invisible` while closed, which
-// also takes it out of the tab order and away from screen readers.
+// also takes it out of the tab order and away from screen readers. Only closing
+// animates the visibility: while opening it must be visible at once, or the
+// close button can't take focus.
 
 export const DESKTOP_QUERY = '(min-width: 1024px)'
 
@@ -108,8 +110,8 @@ export function MobileNavDrawer({
         aria-label="Main menu"
         tabIndex={-1}
         onClick={handleClick}
-        className={`hmm-chrome fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col overflow-y-auto bg-hmm-surface text-hmm-ink shadow-hmm-lg outline-none transition-[transform,visibility] duration-200 motion-reduce:transition-none font-[family-name:var(--font-inter)] ${
-          open ? 'visible translate-x-0' : 'invisible -translate-x-full'
+        className={`hmm-chrome fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col overflow-y-auto bg-hmm-surface text-hmm-ink shadow-hmm-lg outline-none duration-200 motion-reduce:transition-none font-[family-name:var(--font-inter)] ${
+          open ? 'visible translate-x-0 transition-transform' : 'invisible -translate-x-full transition-[transform,visibility]'
         }`}
       >
         <div className="flex justify-end px-3 pt-3">

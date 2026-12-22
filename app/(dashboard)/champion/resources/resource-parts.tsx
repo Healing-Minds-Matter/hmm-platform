@@ -46,6 +46,15 @@ const TYPE_TONE: Record<string, string> = {
 
 export const typeIcon = (type: string): ReactNode => TYPE_ICON[type] ?? RI.doc
 
+/** The list's icon for a resource type: a plain outlined circle, as in the prototype (the marker in the Type column has the colour). */
+export function TypeRing({ type }: { type: string }) {
+  return (
+    <span aria-hidden="true" className="grid h-9 w-9 flex-none place-items-center rounded-full border border-hmm-line-strong text-hmm-ink-2">
+      <Svg className="h-[15px] w-[15px]">{type === 'video' ? <path d="m8 5.5 11 6.5-11 6.5z" /> : typeIcon(type)}</Svg>
+    </span>
+  )
+}
+
 /** The rounded icon tile for a resource type. */
 export function TypeTile({ type, size = 'md' }: { type: string; size?: 'sm' | 'md' | 'lg' }) {
   const box = size === 'lg' ? 'h-12 w-12 rounded-[13px]' : size === 'sm' ? 'h-8 w-8 rounded-[9px]' : 'h-9 w-9 rounded-[10px]'
@@ -56,13 +65,14 @@ export function TypeTile({ type, size = 'md' }: { type: string; size?: 'sm' | 'm
   )
 }
 
-const DOT: Record<string, string> = { video: 'bg-hmm-navy', document: 'bg-hmm-amber', article: 'bg-hmm-teal', other: 'bg-hmm-muted' }
+// Video is the prototype's blue: the theme's navy turns light grey in dark mode.
+const DOT: Record<string, string> = { video: 'bg-[#2A6FDB]', document: 'bg-hmm-amber', article: 'bg-hmm-teal', other: 'bg-hmm-muted' }
 
-/** "● Video" for the Type column. */
+/** "■ Video" for the Type column. */
 export function TypeDot({ type }: { type: string }) {
   return (
     <span className="inline-flex items-center gap-2 whitespace-nowrap text-hmm-ink-2">
-      <i aria-hidden="true" className={`h-2 w-2 rounded-full ${DOT[type] ?? DOT.other}`} />{typeLabel(type)}
+      <i aria-hidden="true" className={`h-2 w-2 flex-none rounded-[2px] ${DOT[type] ?? DOT.other}`} />{typeLabel(type)}
     </span>
   )
 }

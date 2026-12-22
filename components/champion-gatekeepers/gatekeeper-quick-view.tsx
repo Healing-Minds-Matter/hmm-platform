@@ -302,7 +302,7 @@ function Drawer({ gatekeeper: g, types, clubName, today, onClose }: {
 function Tile({ value, label }: { value: ReactNode; label: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-0.5 rounded-xl border border-hmm-glass-line bg-hmm-hover px-3.5 py-3">
-      <b className="truncate font-[family-name:var(--font-hmm-display)] text-[22px] font-extrabold leading-[1.1] tracking-[-0.02em] tabular-nums">{value}</b>
+      <b className="truncate font-[family-name:var(--font-hmm-display)] text-[22px] font-extrabold leading-[1.3] tracking-[-0.02em] tabular-nums">{value}</b>
       <span className="truncate text-[12px] text-hmm-muted" title={label}>{label}</span>
     </div>
   )
