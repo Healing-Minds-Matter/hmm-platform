@@ -244,8 +244,15 @@ function Pill({ ev, href, withTime = false, shortTimeOnly = false, dotOnPhone = 
     >
       <i aria-hidden="true" className={`h-1.5 w-1.5 flex-none rounded-full bg-[var(--td)] ${dotOnPhone ? 'max-sm:h-2 max-sm:w-2' : ''}`} />
       {withTime && <b className="flex-none font-bold">{timeOf(ev.starts_at)}</b>}
-      {shortTimeOnly && <b className={`flex-none font-bold tabular-nums ${dotOnPhone ? 'max-sm:hidden' : ''}`}>{shortTime(ev.starts_at)}</b>}
-      <span className={`truncate font-medium ${dotOnPhone ? 'max-sm:hidden' : ''}`}>{ev.title}</span>
+      {shortTimeOnly ? (
+        // Month cells are narrow (about 80px at 1280px): the time sits above the title so both show.
+        <span className={`flex min-w-0 flex-col leading-[1.25] ${dotOnPhone ? 'max-sm:hidden' : ''}`}>
+          <b className="font-bold tabular-nums">{shortTime(ev.starts_at)}</b>
+          <span className="truncate font-medium">{ev.title}</span>
+        </span>
+      ) : (
+        <span className={`truncate font-medium ${dotOnPhone ? 'max-sm:hidden' : ''}`}>{ev.title}</span>
+      )}
     </Link>
   )
 }
