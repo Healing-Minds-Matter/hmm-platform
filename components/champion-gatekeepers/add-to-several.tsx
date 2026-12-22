@@ -14,6 +14,7 @@ import { FORMAT_LABEL, type CertificateFormat } from '@/lib/certificates'
 import type { AwardableType } from '@/lib/certifications.server'
 import { initials } from '@/lib/champion/gatekeepers'
 import { fill, GATEKEEPER_FORMS_TEXT } from '@/lib/champion/text'
+import { Counts } from './gatekeeper-csv-upload'
 import {
   BODY, HELP, I, INPUT, LABEL, LINK_BTN, PRIMARY_BTN, SECONDARY_BTN,
   ChampionSheet, Field, Icon, Note, Panel, PanelFoot, PanelHead, Required,
@@ -48,7 +49,7 @@ export function AddToSeveralButton({ className, label, ...props }: Props & { cla
 function AddToSeveral({ people, types, today, onClose }: Props & { onClose: () => void }) {
   const {
     state, pending, onSubmit, typeId, setTypeId, date, setDate, format, setFormat,
-    search, setSearch, picked, type, expiry, shown, toggle, allShownPicked, toggleAllShown,
+    search, setSearch, picked, type, expiry, shown, toggle, allShownPicked, setShown,
   } = useBulkAward({ people, types, initialClub: '' })
 
   if (state?.done) {
@@ -62,6 +63,7 @@ function AddToSeveral({ people, types, today, onClose }: Props & { onClose: () =
           onClose={onClose}
         />
         <div className={BODY}>
+          <Counts a={ok} b={state.done.length - ok} labelA={T.added} labelB={T.notAdded} />
           <ul className="m-0 list-none overflow-hidden rounded-[14px] border border-hmm-line p-0">
             {state.done.map((d, i) => (
               <li key={i} className={`flex items-center gap-3 border-t border-hmm-line px-3.5 py-2.5 text-[13px] first:border-t-0 ${d.ok ? '' : 'bg-hmm-err-soft/40'}`}>
@@ -138,20 +140,22 @@ function AddToSeveral({ people, types, today, onClose }: Props & { onClose: () =
 
         <section className="flex min-w-0 flex-col gap-2.5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 aria-live="polite" className="m-0 font-[family-name:var(--font-inter)]! text-[11px] font-semibold! uppercase leading-normal tracking-[0.08em]! text-hmm-muted">
-              {fill(T.who, { n: picked.size })}
+            <h3 className="m-0 font-[family-name:var(--font-inter)]! text-[11px] font-semibold! uppercase leading-normal tracking-[0.08em]! text-hmm-muted">
+              {T.who}<Required />
             </h3>
-            <button type="button" onClick={toggleAllShown} disabled={!shown.length} className={LINK_BTN}>
-              {allShownPicked ? T.clearShown : T.selectShown}
-            </button>
+            <span aria-live="polite" className="text-[12.5px] font-medium text-hmm-ink-2">{fill(T.selected, { n: picked.size })}</span>
           </div>
           <div className="relative flex items-center">
             <Icon className="pointer-events-none absolute left-3 h-4 w-4 text-hmm-muted">{I.search}</Icon>
             <input type="search" aria-label={T.search} placeholder={T.searchPlaceholder} value={search} onChange={e => setSearch(e.target.value)} className={`${INPUT} pl-[38px]`} />
           </div>
+          <div className="flex flex-wrap gap-4">
+            <button type="button" onClick={() => setShown(true)} disabled={!shown.length || allShownPicked} className={`${LINK_BTN} min-h-6`}>{T.selectShown}</button>
+            <button type="button" onClick={() => setShown(false)} disabled={!shown.some(p => picked.has(p.id))} className={`${LINK_BTN} min-h-6`}>{T.clearShown}</button>
+          </div>
           <div className="max-h-[280px] overflow-y-auto rounded-xl border border-hmm-line p-1">
             {shown.length === 0 ? (
-              <p className="m-0 px-4 py-5 text-center text-[13px] text-hmm-muted">{T.nobody}</p>
+              <p className="m-0 px-4 py-5 text-center text-[13px] text-hmm-muted">{people.length ? T.nobodyFound : T.nobody}</p>
             ) : shown.map(p => (
               <label key={p.id} className="flex cursor-pointer items-center gap-2.5 rounded-[10px] px-2.5 py-2 hover:bg-hmm-subtle">
                 <input type="checkbox" checked={picked.has(p.id)} onChange={() => toggle(p.id)} className="h-4 w-4 flex-none accent-hmm-navy [.hmm-dark_&]:accent-hmm-amber" />
@@ -172,7 +176,7 @@ function AddToSeveral({ people, types, today, onClose }: Props & { onClose: () =
         <button type="button" onClick={onClose} className={SECONDARY_BTN}>{F.cancel}</button>
         <button type="submit" form={FORM_ID} disabled={pending || picked.size === 0} className={PRIMARY_BTN}>
           {!pending && <Icon>{I.shield}</Icon>}
-          {pending ? T.adding : fill(T.addTo, { n: picked.size || '', people: picked.size === 1 ? T.person : T.people }).replace('  ', ' ')}
+          {pending ? T.adding : picked.size ? fill(T.addTo, { n: picked.size, people: picked.size === 1 ? T.person : T.people }) : T.addToNobody}
         </button>
       </PanelFoot>
     </Panel>

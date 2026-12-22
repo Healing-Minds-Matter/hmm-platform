@@ -56,7 +56,7 @@ function Step({ n, state, title, children }: { n: number; state: StepState; titl
   )
 }
 
-function Counts({ a, b, labelA, labelB }: { a: number; b: number; labelA: string; labelB: string }) {
+export function Counts({ a, b, labelA, labelB }: { a: number; b: number; labelA: string; labelB: string }) {
   return (
     <div className="grid grid-cols-2 gap-2.5">
       <p className="m-0 flex flex-col rounded-[14px] border border-hmm-ok/35 bg-hmm-ok-soft px-3.5 py-3">

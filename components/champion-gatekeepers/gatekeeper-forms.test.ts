@@ -89,6 +89,15 @@ describe('the forms send the same fields as before', () => {
     expect(html).toContain('Confirm or change the club before restoring access.')
   })
 
+  it('Add certification to several: the button, empty search and results read as in the design', () => {
+    const src = read(SEVERAL)
+    expect(src).toContain(': T.addToNobody')
+    expect(src).toContain('{people.length ? T.nobodyFound : T.nobody}')
+    expect(src).toContain('labelA={T.added} labelB={T.notAdded}')
+    // The two links are at least 24px high to press.
+    expect(src.match(/`\$\{LINK_BTN\} min-h-6`/g)).toHaveLength(2)
+  })
+
   it('Add certification to several: type, date, format and the people ticked', () => {
     const src = read(SEVERAL)
     for (const name of ['type_id', 'achieved_on', 'format', 'holder_ids']) expect(src).toContain(`name="${name}"`)
