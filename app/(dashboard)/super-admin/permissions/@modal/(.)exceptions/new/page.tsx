@@ -1,6 +1,9 @@
 import { createClient } from '@/lib/supabase/server'
 import { NewExceptionModal } from './new-exception-modal'
 
+// Tab title while this page or its sheet is open (HMM-508).
+export const metadata = { title: 'Add Individual Exception — HMM Super Admin' }
+
 export default async function InterceptedNewExceptionPage() {
   const supabase = await createClient()
 

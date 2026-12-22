@@ -153,8 +153,11 @@ describe('Super Admin tables on phones (Fix Q2)', () => {
 // scroll if they still can't fit, in a named, keyboard-reachable box.
 // The Events List view (Champion redesign 10) scrolls sideways with its date
 // column pinned, as the Super Admin events list it copies.
+// The Learning Resources list view (Champion redesign 14) scrolls sideways with
+// its title column pinned, as the Super Admin resources list it copies.
 const CHAMPION_TABLE_FILES: string[] = [
   'app/(dashboard)/champion/events/events-page.tsx',
+  'app/(dashboard)/champion/resources/resources-list.tsx',
 ]
 
 describe('Champion tables and pages on phones (Fix Q3)', () => {
@@ -194,5 +197,24 @@ describe('Champion tables and pages on phones (Fix Q3)', () => {
       }
     }
     expect(wide).toEqual([])
+  })
+})
+
+// HMM-505: at 1280 px with the sidebar open, the Super Admin lists are wider
+// than the page. They must scroll inside their own card on every screen size,
+// not push the whole page sideways.
+describe('Super Admin tables on laptops (HMM-505)', () => {
+  it.each([
+    // The shared pinned-table theme (Resources, club and champion pages) and the lists' own copies.
+    'components/hmm/club-page-parts.tsx',
+    'app/(dashboard)/super-admin/clubs/clubs-list.tsx',
+    'app/(dashboard)/super-admin/champions/champions-list.tsx',
+    'app/(dashboard)/super-admin/gatekeepers/gatekeepers-list.tsx',
+    'app/(dashboard)/super-admin/certifications/types-list.tsx',
+    'app/(dashboard)/super-admin/certifications/reviews/reviews-table.tsx',
+    'app/(dashboard)/super-admin/certifications/audit/page.tsx',
+    'app/(dashboard)/super-admin/certifications/[id]/type-versions.tsx',
+  ])('%s: its table scrolls at every width', file => {
+    expect(readFileSync(file, 'utf8')).toMatch(/['" ]overflow-x-auto['" ]/)
   })
 })
