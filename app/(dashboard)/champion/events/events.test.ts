@@ -306,6 +306,7 @@ describe('the event panel, and New / Edit (redesign 11)', () => {
     await show({ ...selected, can_manage: true })
     act(() => { fireEvent.click(screen.getByRole('button', { name: 'Cancel Event' })) })
     const ask = screen.getByRole('alertdialog', { name: 'Cancel this event?' })
+    expect(within(ask).getByText('It disappears from the calendar for everyone.')).toBeTruthy()
     await act(async () => { fireEvent.click(within(ask).getByRole('button', { name: 'Yes, Cancel Event' })) })
     expect((cancel.mock.calls[0][1] as FormData).get('event_id')).toBe('a')
     expect(within(ask).getByText('ZZ refused by the server')).toBeTruthy()

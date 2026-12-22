@@ -128,6 +128,7 @@ export function ChampionEventDetails({ event, closeHref, editHref }: { event: Ch
           onDone={() => { setConfirming(false); close() }}
         >
           <p className="m-0"><b className="text-hmm-ink">{event.title}</b> · {shortDate(event.starts_at)}</p>
+          <p className="m-0 mt-1.5">It disappears from the calendar for everyone.</p>
         </ConfirmDialog>
       )}
     </>
