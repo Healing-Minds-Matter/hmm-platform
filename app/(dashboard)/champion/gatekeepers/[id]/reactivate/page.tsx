@@ -1,7 +1,9 @@
 import { notFound, redirect } from 'next/navigation'
 import { loginPath } from '@/lib/login-redirect.server'
 import { createClient } from '@/lib/supabase/server'
-import { ReactivateGatekeeperForm } from '@/app/(dashboard)/super-admin/gatekeepers/[id]/reactivate/reactivate-gatekeeper-form'
+import { PanelPage } from '@/components/champion-gatekeepers/panel-ui'
+import { AlreadyActive } from './already-active'
+import { ReactivateGatekeeperForm } from './reactivate-gatekeeper-form'
 
 export const metadata = { title: 'Reactivate Gatekeeper — HMM Champion' }
 
@@ -20,7 +22,7 @@ export default async function ChampionReactivateGatekeeperPage({ params }: { par
 
   const { data: gatekeeper } = await supabase
     .from('profiles')
-    .select('id, full_name, email, club_id, is_active')
+    .select('id, full_name, email, gatekeeper_code, club_id, is_active')
     .eq('id', id)
     .eq('role', 'gatekeeper')
     .eq('club_id', callerProfile.club_id)
@@ -29,9 +31,9 @@ export default async function ChampionReactivateGatekeeperPage({ params }: { par
   if (!gatekeeper) notFound()
   if (gatekeeper.is_active) {
     return (
-      <div className="p-8 max-sm:p-4">
-        <p className="text-sm text-gray-600">This gatekeeper is already active.</p>
-      </div>
+      <PanelPage>
+        <AlreadyActive id={gatekeeper.id} name={gatekeeper.full_name} />
+      </PanelPage>
     )
   }
 
@@ -39,12 +41,12 @@ export default async function ChampionReactivateGatekeeperPage({ params }: { par
   const ownClub = callerProfile.clubs as any
 
   return (
-    <div className="flex justify-center p-8 max-sm:p-4">
+    <PanelPage>
       <ReactivateGatekeeperForm
-        gatekeeper={{ id: gatekeeper.id, full_name: gatekeeper.full_name, email: gatekeeper.email, club_id: gatekeeper.club_id }}
+        gatekeeper={{ id: gatekeeper.id, full_name: gatekeeper.full_name, email: gatekeeper.email, gatekeeper_code: gatekeeper.gatekeeper_code, club_id: gatekeeper.club_id }}
         currentClub={ownClub}
         activeClubs={ownClub ? [ownClub] : []}
       />
-    </div>
+    </PanelPage>
   )
 }

@@ -2,7 +2,8 @@ import { redirect } from 'next/navigation'
 import { loginPath } from '@/lib/login-redirect.server'
 import { createClient } from '@/lib/supabase/server'
 import { awardableTypes } from '@/lib/certifications.server'
-import { CreateGatekeeperForm } from '@/app/(dashboard)/super-admin/gatekeepers/create-gatekeeper-form'
+import { PanelPage } from '@/components/champion-gatekeepers/panel-ui'
+import { CreateGatekeeperForm } from '../create-gatekeeper-form'
 
 export const metadata = { title: 'Add Gatekeeper — HMM Champion' }
 
@@ -24,12 +25,12 @@ export default async function NewGatekeeperPage() {
   const certTypes = await awardableTypes(supabase)
 
   return (
-    <div className="flex justify-center p-8 max-sm:p-4">
+    <PanelPage>
       <CreateGatekeeperForm
-        scope={{ mode: 'fixed', clubName: club?.name ?? 'Your Club' }}
+        clubName={club?.name ?? 'Your Club'}
         redirectPath="/champion/gatekeepers"
         certTypes={certTypes}
       />
-    </div>
+    </PanelPage>
   )
 }

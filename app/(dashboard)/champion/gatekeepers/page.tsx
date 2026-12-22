@@ -71,6 +71,9 @@ export default async function ChampionGatekeepersPage({
         .order('full_name').order('id').range(from, to))
     : []
 
+  // Their current certificates, shown beside each name there.
+  const bulkSummary = activeGatekeepers.length ? await loadCertSummary(supabase, activeGatekeepers.map(g => g.id)) : null
+
   // Status and certification filters are worked out here from the certificates,
   // so they need every matching row (read in batches). Otherwise the database
   // counts the matches and sends just this page's rows (HMM-442).
@@ -143,7 +146,7 @@ export default async function ChampionGatekeepersPage({
       summaryTypes={summary.types}
       mayRenew={mayRenew}
       bulk={certTypes && certTypes.length > 0
-        ? { types: certTypes, people: activeGatekeepers.map(g => ({ id: g.id, name: g.full_name, code: g.gatekeeper_code, clubId: profile.club_id, clubName: null })) }
+        ? { types: certTypes, people: activeGatekeepers.map(g => ({ id: g.id, name: g.full_name, code: g.gatekeeper_code, clubId: profile.club_id, clubName: null })), certs: bulkSummary?.byHolder ?? new Map(), certTypes: bulkSummary?.types ?? [] }
         : null}
       today={todayStr}
     />
