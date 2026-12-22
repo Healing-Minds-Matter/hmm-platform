@@ -262,6 +262,11 @@ describe('the page', () => {
     await show({ selectedEvent: { ...sel, can_manage: false } })
     expect(screen.queryByRole('link', { name: /Edit Event/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /Cancel Event/ })).toBeNull()
+    // QA gap (prototype): events they can't change say "View only".
+    expect(screen.getByText('View only')).toBeTruthy()
+    cleanup()
+    await show({ selectedEvent: { ...sel, can_manage: true } })
+    expect(screen.queryByText('View only')).toBeNull()
   })
 })
 

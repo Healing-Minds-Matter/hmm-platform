@@ -96,7 +96,14 @@ export function ChampionEventDetails({ event, closeHref, editHref }: { event: Ch
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 border-t border-hmm-line px-6 py-4 max-sm:px-4">
-            {editHref && <button type="button" onClick={() => setConfirming(true)} className={DANGER}>Cancel Event</button>}
+            {editHref ? (
+              <button type="button" onClick={() => setConfirming(true)} className={DANGER}>Cancel Event</button>
+            ) : (
+              // As in the prototype: events the Champion can't change say so.
+              <span className="inline-flex items-center gap-1.5 text-[13px] text-hmm-muted">
+                <Svg className="h-4 w-4 flex-none">{EV_ICON.eye}</Svg>View only
+              </span>
+            )}
             <span className="flex-1" />
             <button type="button" onClick={close} className={SECONDARY}>Close</button>
             {editHref && <Link href={editHref} className={PRIMARY}><Svg className="h-4 w-4">{EV_ICON.edit}</Svg>Edit Event</Link>}
