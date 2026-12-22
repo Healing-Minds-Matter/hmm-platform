@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { hasResetGrant } from '@/lib/password-reset-grant.server'
+import { hasResetGrant, requestNewLinkPath } from '@/lib/password-reset-grant.server'
 import { LOGIN_PATH, portalForRole } from '@/lib/portals'
 import { ResetPasswordForm } from './reset-password-form'
 
@@ -16,7 +16,7 @@ export default async function ResetPasswordPage() {
 
   if (!user || !(await hasResetGrant())) {
     // A signed-in user is bounced on to their own dashboard by middleware.
-    redirect('/forgot-password?error=link_expired')
+    redirect(await requestNewLinkPath())
   }
 
   const { data: profile } = await supabase
