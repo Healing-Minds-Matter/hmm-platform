@@ -338,6 +338,10 @@ export const GATEKEEPER_FORMS_TEXT = {
     status: 'Certification status',
     certifications: 'Certifications',
     counts: '{a} valid, {b} expiring soon',
+    // The design says "Used in the mobile app and emails", but emails don't use it: Super Admin's words.
+    languageHint: 'From their profile',
+    champion: 'Champion',
+    myProfile: 'My profile',
     languageNames: { en: 'English', si: 'Sinhala', ta: 'Tamil' },
   },
 } as const

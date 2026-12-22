@@ -14,7 +14,7 @@ import { fill, GATEKEEPER_FORMS_TEXT } from '@/lib/champion/text'
 import { PERSON_CERT_STATUS_LABEL, type PersonCertStatus } from '@/app/(dashboard)/super-admin/gatekeepers/gatekeeper-status'
 import { Pill } from './gatekeeper-quick-view'
 import { Note } from './panel-ui'
-import { FOCUS, I, Icon, SECONDARY_BTN } from './panel-styles'
+import { FOCUS, I, Icon, LINK_BTN, SECONDARY_BTN } from './panel-styles'
 
 const T = GATEKEEPER_FORMS_TEXT.detail
 
@@ -63,13 +63,15 @@ function SideSection({ title, children }: { title?: string; children: ReactNode 
   )
 }
 
-export function GatekeeperDetail({ gatekeeper: g, status, certs, types, today, clubName, actions, certificates }: {
+export function GatekeeperDetail({ gatekeeper: g, status, certs, types, today, clubName, champion, actions, certificates }: {
   gatekeeper: DetailGatekeeper
   status: PersonCertStatus
   certs: CurrentCert[]
   types: Map<string, { code: string; name: string; status: string }>
   today: string
   clubName: string | null
+  /** The signed-in Champion, shown under the club as in the design. */
+  champion: { full_name: string; email: string }
   /** Edit, Send welcome email, Deactivate / Reactivate: as before. */
   actions: ReactNode
   certificates: ReactNode
@@ -148,6 +150,15 @@ export function GatekeeperDetail({ gatekeeper: g, status, certs, types, today, c
                 <b className="text-[15px] font-semibold [overflow-wrap:anywhere]">{clubName}</b>
                 <small className="text-[12.5px] text-hmm-muted">{T.yourClub}</small>
               </div>
+              <div className="flex flex-col items-start gap-[3px] rounded-[14px] border border-hmm-glass-line bg-hmm-hover px-3.5 py-3">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.06em] text-hmm-amber-ink">
+                  <Icon className="h-3.5 w-3.5">{I.user}</Icon>
+                  {T.champion}
+                </span>
+                <b className="text-[15px] font-semibold [overflow-wrap:anywhere]">{champion.full_name}</b>
+                <small className="text-[12.5px] text-hmm-muted [overflow-wrap:anywhere]">{champion.email}</small>
+                <Link href="/champion/profile" className={`${LINK_BTN} min-h-6 inline-flex items-center gap-1`}>{T.myProfile} <span aria-hidden="true">→</span></Link>
+              </div>
             </SideSection>
           )}
         </aside>
@@ -162,7 +173,7 @@ export function GatekeeperDetail({ gatekeeper: g, status, certs, types, today, c
             <Figure icon={I.file} label={T.certifications} sub={fill(T.counts, { a: count('valid'), b: count('expiring_soon') })}>
               <p className="m-0 font-[family-name:var(--font-hmm-display)] text-[32px] font-extrabold leading-none tracking-[-0.02em] tabular-nums">{certs.length}</p>
             </Figure>
-            <Figure icon={I.globe} label={T.language}>
+            <Figure icon={I.globe} label={T.language} sub={T.languageHint}>
               <p className="m-0 font-[family-name:var(--font-hmm-display)] text-[32px] font-extrabold leading-none tracking-[-0.02em] max-[400px]:text-[26px]">{language}</p>
             </Figure>
           </section>

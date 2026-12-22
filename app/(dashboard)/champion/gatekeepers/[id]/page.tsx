@@ -19,7 +19,7 @@ export default async function ChampionGatekeeperDetailPage({ params, searchParam
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect(await loginPath())
 
-  const { data: callerProfile } = await supabase.from('profiles').select('club_id, clubs!profiles_club_id_fkey(name)').eq('id', user.id).single()
+  const { data: callerProfile } = await supabase.from('profiles').select('club_id, full_name, email, clubs!profiles_club_id_fkey(name)').eq('id', user.id).single()
   if (!callerProfile?.club_id) redirect('/champion')
 
 
@@ -50,6 +50,7 @@ export default async function ChampionGatekeeperDetailPage({ params, searchParam
       types={new Map(summary.types.map(t => [t.id, t]))}
       today={todayDateString()}
       clubName={club?.name ?? null}
+      champion={{ full_name: callerProfile.full_name, email: callerProfile.email }}
       actions={(
         <>
           {gatekeeper.is_active && <EditGatekeeperLink id={id} />}
