@@ -163,7 +163,7 @@ export function ChampionTypesList({ types, holders }: { types: CertificationType
       <table className="w-full border-collapse text-[13.5px] text-hmm-ink">
         <thead>
           <tr>
-            <th scope="col" className={th}>Name</th>
+            <th scope="col" className={th}>Certification</th>
             <th scope="col" className={th}>Code</th>
             <th scope="col" className={th}>Validity</th>
             <th scope="col" className={th}>Offered</th>

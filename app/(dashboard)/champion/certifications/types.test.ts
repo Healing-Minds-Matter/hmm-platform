@@ -160,7 +160,7 @@ describe('tabs and table', () => {
     const types = [type('a'), type('b', { status: 'retiring', retire_on: '2027-03-31' } as never), type('c', { status: 'retired', created_from_existing: true, validity_value: null, validity_unit: null } as never)]
     const { container } = render(h(ChampionTypesList, { types, holders: { a: 3, b: 4 } }))
     const table = screen.getByRole('table')
-    expect(within(table).getAllByRole('columnheader').map(c => c.textContent)).toEqual(['Name', 'Code', 'Validity', 'Offered', 'Status', 'Holders'])
+    expect(within(table).getAllByRole('columnheader').map(c => c.textContent)).toEqual(['Certification', 'Code', 'Validity', 'Offered', 'Status', 'Holders'])
     expect(within(table).getAllByRole('row').slice(1).map(r => r.lastElementChild!.textContent)).toEqual(['3', '4', '0'])
     expect(table.textContent).toContain('Active · retires')
     expect(table.textContent).toContain('Retired')
