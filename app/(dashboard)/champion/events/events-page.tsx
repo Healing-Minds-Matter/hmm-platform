@@ -153,7 +153,7 @@ export function ChampionEventsPage({ state, headerLine, events, clubs, typeCount
               <button type="button" onClick={() => move(1)} aria-label="Next" className={`${ICON_BTN} h-[34px]! w-[34px]! rounded-full! border border-hmm-line-strong ${view === 'agenda' ? 'hidden' : ''}`}>
                 <Svg className="h-[17px] w-[17px]">{EV_ICON.right}</Svg>
               </button>
-              <button type="button" onClick={goToday} className={`${SECONDARY} ml-2 h-[34px]! rounded-full! px-3! text-[12.5px]! ${view === 'agenda' ? 'hidden' : ''}`}>Today</button>
+              <button type="button" onClick={goToday} className={`${SECONDARY} ml-2 h-[34px]! rounded-full! px-3! text-[12.5px]! ${view === 'agenda' ? 'hidden!' : ''}`}>Today</button>
             </div>
             <div className="ml-auto max-sm:ml-0 max-sm:w-full max-sm:[&>div]:flex max-sm:[&>div]:w-full">
               <SegmentedFilter

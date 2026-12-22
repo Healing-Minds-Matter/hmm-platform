@@ -237,6 +237,15 @@ describe('the page', () => {
     expect(nav.replace).toHaveBeenLastCalledWith('/champion/events?view=agenda&year=2026&month=12', { scroll: false })
   })
 
+  it('List: Previous, Next and Today are hidden (not just invisible), so the heading starts at the left', async () => {
+    await show({ state: { ...S, view: 'agenda' } })
+    for (const name of ['Previous', 'Next', 'Today']) {
+      const cls = screen.getByRole('button', { name, hidden: true }).className.split(' ')
+      expect(cls.some(c => c === 'hidden' || c === 'hidden!'), name).toBe(true)
+    }
+    expect(screen.getByRole('button', { name: 'Today', hidden: true }).className.split(' ')).toContain('hidden!')
+  })
+
   it('the Type menu starts with "All event types", as in the prototype', async () => {
     const { container } = await show()
     expect(container.textContent).toContain('All event types')
