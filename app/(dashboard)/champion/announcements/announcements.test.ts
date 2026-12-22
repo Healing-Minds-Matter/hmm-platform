@@ -3,6 +3,9 @@
 // Champion read, searched in the title and message; status and audience
 // filters in the address with router.replace; the message panel; Pinned and
 // Coming up from the loaded announcements only; create, edit and delete as before.
+// Redesign 13: the New / Edit sheet (same fields, actions and wording), Delete
+// by the delete permission alone (the action's and the database's rule), and
+// "Create your first announcement" only with the publish permission.
 import { readFileSync, readdirSync } from 'node:fs'
 import { createElement as h, type ReactElement } from 'react'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
@@ -28,7 +31,11 @@ vi.mock('next/link', () => ({
   },
 }))
 vi.mock('server-only', () => ({}))
-vi.mock('@/actions/announcements', () => ({ deleteAnnouncementAction: vi.fn() }))
+vi.mock('@/actions/announcements', () => ({
+  deleteAnnouncementAction: vi.fn(), createAnnouncementAction: vi.fn(), updateAnnouncementAction: vi.fn(),
+  listCohortPeopleAction: vi.fn(async () => [{ id: 'g1', full_name: 'ZZ Alex Perera', role: 'gatekeeper', club_id: 'mine' }]),
+  countAnnouncementRecipientsAction: vi.fn(async () => ({ count: 6 })),
+}))
 vi.mock('@/lib/login-redirect.server', () => ({ loginPath: async () => '/champion/login' }))
 
 // ── A fake Supabase that records every query ────────────────────────────────
@@ -60,7 +67,7 @@ const DIR = 'app/(dashboard)/champion/announcements'
 const NOW = new Date('2026-12-18T09:00:00Z') // 2:30 pm in Sri Lanka
 const ann = (id: string, over: Partial<ChampionAnnouncement> = {}): ChampionAnnouncement => ({
   id, title: `ZZ ${id}`, body: 'Body text.', publish_date: '2026-12-10T03:00:00Z', expiry_date: null, priority: 'standard', audience: 'all',
-  status: 'published', is_pinned: false, is_all_clubs: false, club_names: [], canManage: false, recipient_count: null, ...over,
+  status: 'published', is_pinned: false, is_all_clubs: false, club_names: [], canManage: false, canDelete: false, recipient_count: null, ...over,
 })
 
 describe('search: the whole phrase, ignoring case, in the title or the message', () => {
@@ -125,7 +132,7 @@ describe('loading (what the database lets the Champion read, plus the one club-n
   beforeEach(() => { db.queries = []; db.rpcs = []; db.rows = []; db.perms = { publish_club_announcements: true, delete_announcements: true } })
   const load = async () => {
     const { default: Page } = await import('./page')
-    return (await Page()) as ReactElement<{ rows: ChampionAnnouncement[]; canPublish: boolean; canDelete: boolean }>
+    return (await Page()) as ReactElement<{ rows: ChampionAnnouncement[]; canPublish: boolean }>
   }
   const raw = (id: string, created_by: string, over: object = {}) => ({
     id, title: id, body: 'b', publish_date: '2026-12-10T03:00:00Z', expiry_date: null, priority: 'standard', audience: 'specific_clubs', status: 'published',
@@ -146,7 +153,7 @@ describe('loading (what the database lets the Champion read, plus the one club-n
     expect(db.rpcs).toEqual([['cert_can', { p_permission: 'publish_club_announcements' }], ['cert_can', { p_permission: 'delete_announcements' }]])
   })
 
-  it('Edit and Delete only on own announcements with the publish permission; people counted on own ones only', async () => {
+  it('Edit only on own announcements with the publish permission; people counted on own ones only', async () => {
     db.rows = [raw('mine', 'me'), raw('theirs', 'someone')]
     let page = await load()
     expect(page.props.rows.map(r => [r.id, r.canManage, r.recipient_count, r.club_names.join(' | ')])).toEqual([
@@ -158,13 +165,26 @@ describe('loading (what the database lets the Champion read, plus the one club-n
     expect(page.props.canPublish).toBe(false)
   })
 
-  it('no other admin use, no service key, and only the delete button from the Super Admin folder', () => {
+  it('Delete on own announcements with the delete permission alone, as the action and the database allow (redesign 13)', async () => {
+    db.rows = [raw('mine', 'me'), raw('theirs', 'someone')]
+    const rule = async (publish: boolean, del: boolean) => {
+      db.perms = { publish_club_announcements: publish, delete_announcements: del }
+      return (await load()).props.rows.map(r => [r.id, r.canDelete])
+    }
+    expect(await rule(true, true)).toEqual([['mine', true], ['theirs', false]])
+    expect(await rule(false, true)).toEqual([['mine', true], ['theirs', false]]) // publish no longer needed
+    expect(await rule(true, false)).toEqual([['mine', false], ['theirs', false]])
+    expect(await rule(false, false)).toEqual([['mine', false], ['theirs', false]])
+  })
+
+  it('no other admin use, no service key, and only unchanged form parts from the Super Admin folder', () => {
     const files = readdirSync(DIR, { recursive: true, encoding: 'utf8' }).filter(f => /\.tsx?$/.test(f) && !f.endsWith('.test.ts') && !f.includes('@modal') && !f.includes('[id]') && !f.startsWith('new') && f !== 'champion-announcement-context.ts')
     for (const f of files) {
       const src = readFileSync(`${DIR}/${f}`, 'utf8')
       expect(src, f).not.toMatch(/SERVICE_ROLE|SERVICE_KEY/)
       const sa = [...src.matchAll(/from\s+['"]@\/app\/\(dashboard\)\/super-admin\/announcements\/([^'"]+)['"]/g)].map(m => m[1])
-      expect(sa.every(m => m === 'announcement-delete-button'), `${f}: ${sa}`).toBe(true)
+      expect(sa.every(m => ['announcement-form', 'sheet-fields'].includes(m)), `${f}: ${sa}`).toBe(true)
+      expect(src, f).not.toMatch(/from\s+['"][^'"]*announcement-delete-button['"]/)
       expect((src.match(/createAdminClient\(\)/g) ?? []).length, f).toBe(f === 'page.tsx' ? 1 : 0)
     }
   })
@@ -172,14 +192,14 @@ describe('loading (what the database lets the Champion read, plus the one club-n
 
 describe('the page', () => {
   const rows = [
-    ann('mine', { title: 'ZZ Hall closed for repairs', body: 'Sessions move to Room 2.', priority: 'urgent', audience: 'specific_clubs', club_names: ['ZZ Practice Club'], canManage: true, recipient_count: 0, expiry_date: '2026-12-31T12:30:00Z' }),
+    ann('mine', { title: 'ZZ Hall closed for repairs', body: 'Sessions move to Room 2.', priority: 'urgent', audience: 'specific_clubs', club_names: ['ZZ Practice Club'], canManage: true, canDelete: true, recipient_count: 0, expiry_date: '2026-12-31T12:30:00Z' }),
     ann('sched', { title: 'ZZ January cohort sign-up', audience: 'specific_clubs', club_names: ['ZZ Practice Club'], publish_date: '2026-12-21T03:30:00Z' }),
     ann('pin', { title: 'ZZ Updated crisis contact sheet', body: 'Read the new version.\n\n- Check the new numbers', priority: 'mandatory', is_pinned: true }),
   ]
   const show = async (over: Record<string, unknown> = {}, search = '') => {
     nav.search = search
     const { AnnouncementsList } = await import('./announcements-list')
-    return render(h(AnnouncementsList, { rows, nowIso: NOW.toISOString(), canPublish: true, canDelete: true, ...over } as never))
+    return render(h(AnnouncementsList, { rows, nowIso: NOW.toISOString(), canPublish: true, ...over } as never))
   }
   beforeEach(() => { nav.replace.mockClear(); nav.push.mockClear() })
   afterEach(cleanup)
@@ -194,19 +214,34 @@ describe('the page', () => {
     expect(screen.queryByRole('link', { name: /Add New Announcement/ })).toBeNull()
   })
 
-  it('Edit and Delete only where allowed, as before; never in the message panel', async () => {
-    await show({ canDelete: false })
+  it('Edit and Delete only where allowed, on the card and in the message panel (QA 22 Dec 2026)', async () => {
+    await show({ rows: rows.map(r => ({ ...r, canDelete: false })) })
     expect(screen.getAllByRole('link', { name: /^Edit / }).map(a => a.getAttribute('href'))).toEqual(['/champion/announcements/mine/edit'])
-    expect(screen.queryByRole('button', { name: 'Delete announcement' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Delete ZZ/ })).toBeNull()
     cleanup()
     await show()
-    expect(screen.getAllByRole('button', { name: 'Delete announcement' })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: /^Delete ZZ/ })).toHaveLength(1)
     act(() => { fireEvent.click(screen.getByRole('button', { name: 'View ZZ Hall closed for repairs' })) })
     const panel = screen.getByRole('dialog')
-    expect(within(panel).queryByRole('link', { name: /Edit/ })).toBeNull()
-    expect(within(panel).queryByRole('button', { name: /Delete/ })).toBeNull()
+    expect(within(panel).getByRole('link', { name: 'Edit' }).getAttribute('href')).toBe('/champion/announcements/mine/edit')
+    expect(within(panel).queryByText('View only')).toBeNull()
     expect(within(panel).getByText('Everyone in the club')).toBeTruthy()
     expect(nav.push).toHaveBeenLastCalledWith('/champion/announcements?view=mine', { scroll: false })
+    act(() => { fireEvent.click(within(panel).getByRole('button', { name: 'Delete' })) })
+    expect(screen.getByRole('alertdialog', { name: 'Delete this announcement?' })).toBeTruthy()
+  })
+
+  it('the panel: Delete without Edit with the delete permission alone; View only with neither (QA 22 Dec 2026)', async () => {
+    await show({ canPublish: false, rows: rows.map(r => (r.id === 'mine' ? { ...r, canManage: false, canDelete: true } : r)) }, 'view=mine')
+    let panel = screen.getByRole('dialog')
+    expect(within(panel).getByRole('button', { name: 'Delete' })).toBeTruthy()
+    expect(within(panel).queryByRole('link', { name: 'Edit' })).toBeNull()
+    cleanup()
+    await show({}, 'view=pin')
+    panel = screen.getByRole('dialog')
+    expect(within(panel).queryByRole('button', { name: 'Delete' })).toBeNull()
+    expect(within(panel).queryByRole('link', { name: 'Edit' })).toBeNull()
+    expect(within(panel).getByText('View only')).toBeTruthy()
   })
 
   it('the panel shows the whole message and says View only when the Champion can’t change it', async () => {
@@ -246,6 +281,35 @@ describe('the page', () => {
     expect(nav.push).toHaveBeenLastCalledWith('/champion/announcements?view=sched', { scroll: false })
   })
 
+  it('Delete without Edit when the Champion may delete but not publish (redesign 13)', async () => {
+    await show({ canPublish: false, rows: rows.map(r => (r.id === 'mine' ? { ...r, canManage: false, canDelete: true } : r)) })
+    expect(screen.queryByRole('link', { name: /^Edit / })).toBeNull()
+    expect(screen.getAllByRole('button', { name: /^Delete ZZ/ })).toHaveLength(1)
+  })
+
+  it('Delete opens the "Delete this announcement?" box, sends the same action, and says why when it fails (QA 22 Dec 2026)', async () => {
+    const { deleteAnnouncementAction } = await import('@/actions/announcements')
+    const del = vi.mocked(deleteAnnouncementAction)
+    del.mockReset()
+    del.mockResolvedValueOnce({ error: "You don't have permission to delete announcements." }).mockResolvedValueOnce({})
+    await show()
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Delete ZZ Hall closed for repairs' })) })
+    let box = screen.getByRole('alertdialog', { name: 'Delete this announcement?' })
+    expect(within(box).getByText('ZZ Hall closed for repairs')).toBeTruthy()
+    expect(within(box).getByText('It will be removed for everyone straight away. This can’t be undone.')).toBeTruthy()
+    act(() => { fireEvent.click(within(box).getByRole('button', { name: 'Cancel' })) })
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(del).not.toHaveBeenCalled()
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Delete ZZ Hall closed for repairs' })) })
+    box = screen.getByRole('alertdialog')
+    await act(async () => { fireEvent.click(within(box).getByRole('button', { name: 'Yes, delete' })) })
+    expect((del.mock.calls[0][0] as FormData).get('announcement_id')).toBe('mine')
+    expect(within(box).getByRole('alert').textContent).toBe("You don't have permission to delete announcements.")
+    await act(async () => { fireEvent.click(within(box).getByRole('button', { name: 'Yes, delete' })) })
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.getByRole('status').textContent).toBe('Announcement deleted.')
+  })
+
   it('the Audience menu uses the prototype wording (QA 22 Dec 2026)', async () => {
     const { AUDIENCE_FILTER_LABEL } = await import('./announcement-list')
     expect(AUDIENCE_FILTER_LABEL).toEqual({ all: 'All Champions & Gatekeepers', champions: 'Champions Only', specific_clubs: 'Your club' })
@@ -258,11 +322,72 @@ describe('the page', () => {
     expect(title).toContain('[overflow-wrap:anywhere]')
   })
 
-  it('no announcements: the live message and link, unchanged', async () => {
+  it('no announcements: the live message; the link only with the publish permission', async () => {
+    await show({ rows: [] })
+    expect(screen.getByRole('link', { name: 'Create your first announcement →' }).getAttribute('href')).toBe('/champion/announcements/new')
+    cleanup()
     await show({ rows: [], canPublish: false })
     expect(screen.getByText('No announcements yet.')).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Create your first announcement →' }).getAttribute('href')).toBe('/champion/announcements/new')
+    expect(screen.queryByRole('link', { name: 'Create your first announcement →' })).toBeNull()
     expect(screen.getByText('Nothing pinned.')).toBeTruthy()
     expect(screen.getByText('Nothing is scheduled.')).toBeTruthy()
+  })
+})
+
+describe('New / Edit announcement sheet (redesign 13)', () => {
+  const club = { id: 'mine', name: 'ZZ Practice Club' }
+  afterEach(cleanup)
+  const names = (form: HTMLFormElement) => new Set([...form.querySelectorAll('[name]')].map(e => e.getAttribute('name')))
+
+  it('New: today’s heading, labels and buttons; the audience is their own club', async () => {
+    const { ChampionAnnouncementSheetModal } = await import('./announcement-form-sheet')
+    await act(async () => { render(h(ChampionAnnouncementSheetModal, { ownClub: club, canPublish: true })) })
+    const sheet = screen.getByRole('dialog', { name: 'Create New Announcement' })
+    expect(within(sheet).getByText('Broadcast news, protocol updates, and event alerts across the platform')).toBeTruthy()
+    const form = sheet.querySelector('form')!
+    const fd = new FormData(form)
+    expect([fd.get('audience'), fd.get('club_scope'), fd.getAll('club_ids'), fd.get('priority'), fd.get('schedule_mode')]).toEqual(['specific_clubs', 'selected', ['mine'], 'standard', 'now'])
+    for (const n of ['title', 'body', 'is_pinned']) expect(names(form).has(n), n).toBe(true)
+    for (const l of ['Announcement Title', 'Announcement Content']) expect(within(sheet).getByLabelText(new RegExp('^' + l))).toBeTruthy()
+    for (const t of ['Target Audience & Visibility', 'Priority & Urgency Level', 'Publication Schedule', 'Your club', 'ZZ Practice Club', 'Standard Notice', 'Mandatory / Sign-off', 'Urgent Broadcast', 'Pin to top of Gatekeeper feed', 'Markdown / Rich Text'])
+      expect(within(sheet).getAllByText(t).length, t).toBeGreaterThan(0)
+    expect(await within(sheet).findByText('ZZ Alex Perera')).toBeTruthy()
+    expect(await within(sheet).findByText('This announcement will reach 6 people (each receives it once).')).toBeTruthy()
+    expect(within(sheet).getByRole('button', { name: 'Save as Draft' }).getAttribute('value')).toBe('draft')
+    expect(within(sheet).getByRole('button', { name: /Publish Announcement/ }).getAttribute('value')).toBe('publish')
+    expect(within(sheet).queryByText(/Preview/)).toBeNull()
+  })
+
+  it('Edit: today’s Status choice sends the same intent; Save Changes', async () => {
+    const { ChampionAnnouncementSheetModal } = await import('./announcement-form-sheet')
+    const announcement = { id: 'a1', title: 'ZZ Hall closed', body: 'Room 2.', priority: 'urgent', audience: 'specific_clubs', status: 'draft', is_pinned: true,
+      is_all_clubs: false, club_ids: ['mine'], recipient_ids: [], publish_date: null, expiry_date: null }
+    await act(async () => { render(h(ChampionAnnouncementSheetModal, { ownClub: club, canPublish: true, announcement } as never)) })
+    const sheet = screen.getByRole('dialog', { name: 'Edit Announcement' })
+    const form = sheet.querySelector('form')!
+    expect([new FormData(form).get('announcement_id'), new FormData(form).get('intent'), new FormData(form).get('priority'), new FormData(form).get('is_pinned')]).toEqual(['a1', 'draft', 'urgent', 'true'])
+    act(() => { fireEvent.click(within(sheet).getByRole('radio', { name: 'Published' })) })
+    expect(new FormData(form).get('intent')).toBe('publish')
+    expect(within(sheet).getByRole('button', { name: 'Save Changes' })).toBeTruthy()
+  })
+
+  it('without the publish permission: today’s message, no form', async () => {
+    const { ChampionAnnouncementSheetModal } = await import('./announcement-form-sheet')
+    const { NO_PERMISSION_MESSAGE } = await import('./permission-message')
+    render(h(ChampionAnnouncementSheetModal, { ownClub: club, canPublish: false }))
+    const sheet = screen.getByRole('dialog', { name: 'Create New Announcement' })
+    expect(within(sheet).getByRole('alert').textContent).toBe(NO_PERMISSION_MESSAGE)
+    expect(sheet.querySelector('form')).toBeNull()
+  })
+
+  it('the same routes and checks as before, now showing the Champion sheet', () => {
+    const read = (f: string) => readFileSync(`${DIR}/${f}`, 'utf8')
+    for (const f of ['new/page.tsx', '[id]/edit/page.tsx', '@modal/(.)new/page.tsx', '@modal/(.)[id]/edit/page.tsx']) {
+      const src = read(f)
+      expect(src, f).toMatch(/ChampionAnnouncementSheet(Modal|Standalone)[^\n]*canPublish=\{ctx\.canPublish\}/)
+      expect(src, f).toMatch(/championAnnouncementContext\(\)/)
+      expect(src, f).not.toMatch(/create-announcement-form|super-admin\/announcements\/announcement-form'|createAdminClient/)
+    }
+    for (const f of ['[id]/edit/page.tsx', '@modal/(.)[id]/edit/page.tsx']) expect(read(f), f).toMatch(/loadOwnAnnouncement\(id, ctx\.userId\)[\s\S]*notFound\(\)/)
   })
 })

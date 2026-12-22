@@ -6,7 +6,8 @@
 // once; search, audience and the status tabs filter it here. The filters
 // (q, audience, status) use router.replace with no scroll; opening a message
 // (view=<id>) adds a history entry so Back closes it. Add New Announcement,
-// Edit and Delete work exactly as before (same links, pop-ups and checks).
+// Edit keeps today's link and check; Delete opens the "Delete this
+// announcement?" box (redesign 13), from the card or the message panel.
 
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
@@ -18,14 +19,13 @@ import { TabBar, TabPanel } from '@/components/hmm/tab-bar'
 import { EmptyState } from '@/components/hmm/list-states'
 import { EYEBROW, HI, Icon } from '@/components/hmm/ui'
 import { formatOrgDate, formatOrgTime } from '@/lib/org-date'
-// Unchanged until task 13: the same delete button and confirmation as before.
-import { AnnouncementDeleteButton } from '@/app/(dashboard)/super-admin/announcements/announcement-delete-button'
 import {
   AUDIENCE_FILTERS, AUDIENCE_FILTER_LABEL, BASE, TAB_LABEL, announcementTab, audienceText, comingUp, countsLine, filterAnnouncements,
   listHref, parseListParams, pinnedNow, shortDate, tabCounts, timeElapsedPct, whenLine,
   type AudienceFilter, type ChampionAnnouncement, type ListParams, type StatusFilter,
 } from './announcement-list'
 import { AI, ICON_BTN, PRIMARY, RING, RING_FIX, SECONDARY, Svg, Tags } from './announcement-parts'
+import { ChampionDeleteDialog } from './delete-dialog'
 import { AnnouncementViewPanel } from './announcement-view-panel'
 
 const STATUS_TABS: StatusFilter[] = ['all', 'active', 'scheduled', 'drafts', 'expired']
@@ -33,14 +33,14 @@ const COMING_SHOWN = 5
 const SIDE_CARD = 'hmm-card hmm-rise flex min-w-0 flex-col gap-3 p-[18px] hover:transform-none! max-sm:p-4'
 
 type OnView = (id: string, from: HTMLElement | null) => void
+type OnDelete = (a: ChampionAnnouncement) => void
 
-export function AnnouncementsList({ rows, nowIso, canPublish, canDelete }: {
+export function AnnouncementsList({ rows, nowIso, canPublish }: {
   rows: ChampionAnnouncement[]
   nowIso: string
   /** cert_can('publish_club_announcements'), as before. */
   canPublish: boolean
   /** cert_can('delete_announcements'), as before. */
-  canDelete: boolean
 }) {
   const router = useRouter()
   const pathname = usePathname()
@@ -69,6 +69,8 @@ export function AnnouncementsList({ rows, nowIso, canPublish, canDelete }: {
   const cardRef = useRef<HTMLElement>(null)
   const opener = useRef<HTMLElement | null>(null)
   const pushed = useRef(false)
+  const [deleting, setDeleting] = useState<ChampionAnnouncement | null>(null)
+  const [notice, setNotice] = useState('')
 
   const setParams = (next: Partial<ListParams>) => {
     const p = { ...params, ...next }
@@ -127,6 +129,18 @@ export function AnnouncementsList({ rows, nowIso, canPublish, canDelete }: {
     }
   }, [viewed])
 
+  function afterDelete() {
+    const id = deleting?.id
+    setDeleting(null)
+    if (id && id === viewId) {
+      opener.current = null
+      closeView()
+    }
+    setNotice('Announcement deleted.')
+    // The card that held the Delete button is gone; put focus on the list.
+    setTimeout(() => listRef.current?.focus(), 0)
+  }
+
   return (
     <div data-hmm-page className="flex min-w-0 flex-col gap-5 p-6 max-sm:p-4">
       <PageHeader
@@ -170,11 +184,11 @@ export function AnnouncementsList({ rows, nowIso, canPublish, canDelete }: {
           <TabPanel idBase="ann" value={params.status}>
             <div ref={listRef} tabIndex={-1} className="focus:outline-none">
               {rows.length === 0 ? (
-                // The live wording and link, unchanged.
+                // The live wording; the link only with the publish permission (redesign 13).
                 <EmptyState
                   icon={AI.megaphone}
                   title="No announcements yet."
-                  action={<Link href={`${BASE}/new`} className={`rounded text-sm font-bold text-hmm-link hover:underline ${RING}`}>Create your first announcement →</Link>}
+                  action={canPublish && <Link href={`${BASE}/new`} className={`rounded text-sm font-bold text-hmm-link hover:underline ${RING}`}>Create your first announcement →</Link>}
                 />
               ) : shown.length === 0 ? (
                 <EmptyState
@@ -187,7 +201,7 @@ export function AnnouncementsList({ rows, nowIso, canPublish, canDelete }: {
                 <ul className="m-0 flex list-none flex-col gap-3 p-[18px] max-sm:p-3" aria-label={`${shown.length} announcement${shown.length === 1 ? '' : 's'}`}>
                   {shown.map(a => (
                     <li key={a.id}>
-                      <AnnouncementCard a={a} now={now} canDelete={canDelete} onView={openView} />
+                      <AnnouncementCard a={a} now={now} onView={openView} onDelete={setDeleting} />
                     </li>
                   ))}
                 </ul>
@@ -202,12 +216,15 @@ export function AnnouncementsList({ rows, nowIso, canPublish, canDelete }: {
         </div>
       </div>
 
-      {viewed && <AnnouncementViewPanel key={viewed.id} a={viewed} tab={announcementTab(viewed, now)} onClose={closeView} />}
+      <p role="status" aria-live="polite" className="sr-only">{notice}</p>
+
+      {viewed && <AnnouncementViewPanel key={viewed.id} a={viewed} tab={announcementTab(viewed, now)} onClose={closeView} onDelete={() => setDeleting(viewed)} />}
+      {deleting && <ChampionDeleteDialog announcement={deleting} onClose={() => setDeleting(null)} onDeleted={afterDelete} />}
     </div>
   )
 }
 
-function AnnouncementCard({ a, now, canDelete, onView }: { a: ChampionAnnouncement; now: Date; canDelete: boolean; onView: OnView }) {
+function AnnouncementCard({ a, now, onView, onDelete }: { a: ChampionAnnouncement; now: Date; onView: OnView; onDelete: OnDelete }) {
   const tab = announcementTab(a, now)
   const pct = timeElapsedPct(a, now)
   const urgent = a.priority === 'urgent' && tab === 'active'
@@ -224,14 +241,17 @@ function AnnouncementCard({ a, now, canDelete, onView }: { a: ChampionAnnounceme
           <button type="button" onClick={e => onView(a.id, e.currentTarget)} aria-label={`View ${a.title}`} aria-haspopup="dialog" className={`${ICON_BTN} h-8! w-8!`}>
             <Svg>{AI.eye}</Svg>
           </button>
-          {/* As before: only the Champion's own announcements, with the publish permission; Delete also needs its own. */}
+          {/* As before: Edit on the Champion's own announcements with the publish permission. */}
           {a.canManage && (
-            <>
-              <Link href={`${BASE}/${a.id}/edit`} aria-label={`Edit ${a.title}`} className={`${ICON_BTN} h-8! w-8!`}>
-                <Svg>{AI.edit}</Svg>
-              </Link>
-              {canDelete && <AnnouncementDeleteButton announcementId={a.id} />}
-            </>
+            <Link href={`${BASE}/${a.id}/edit`} aria-label={`Edit ${a.title}`} className={`${ICON_BTN} h-8! w-8!`}>
+              <Svg>{AI.edit}</Svg>
+            </Link>
+          )}
+          {/* Delete: their own, with the delete permission (the action's and the database's rule). */}
+          {a.canDelete && (
+            <button type="button" onClick={() => onDelete(a)} aria-label={`Delete ${a.title}`} aria-haspopup="dialog" className={`${ICON_BTN} h-8! w-8! hover:text-hmm-err`}>
+              <Svg>{AI.trash}</Svg>
+            </button>
           )}
         </span>
       </div>
