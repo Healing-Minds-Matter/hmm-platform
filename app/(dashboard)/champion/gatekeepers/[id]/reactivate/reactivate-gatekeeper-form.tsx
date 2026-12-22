@@ -14,7 +14,9 @@ import { reactivateGatekeeperAction, type GatekeeperActionState } from '@/action
 import { FormErrorsProvider, useFormErrors } from '@/hooks/use-form-errors'
 import { FieldError } from '@/components/field-error'
 import { formLevelError } from '@/lib/form-errors'
-import { initials } from '@/lib/champion/gatekeepers'
+import { PERSON_CERT_STATUS_LABEL } from '@/app/(dashboard)/super-admin/gatekeepers/gatekeeper-status'
+import { Pill } from '@/components/champion-gatekeepers/gatekeeper-quick-view'
+import { CHAMPION_STATUS_TONE, initials } from '@/lib/champion/gatekeepers'
 import { useSavedMessage } from '@/components/hmm/saved-message'
 import { GATEKEEPER_FORMS_TEXT } from '@/lib/champion/text'
 import {
@@ -25,7 +27,7 @@ import {
 const T = GATEKEEPER_FORMS_TEXT.reactivate
 const F = GATEKEEPER_FORMS_TEXT
 
-interface Gatekeeper { id: string; full_name: string; email: string; club_id: string | null }
+interface Gatekeeper { id: string; full_name: string; email: string; gatekeeper_code: string | null; club_id: string | null }
 interface Club { id: string; name: string; is_active?: boolean }
 
 export function ReactivateGatekeeperForm({
@@ -64,7 +66,8 @@ export function ReactivateGatekeeperForm({
         round
         off
         title={T.title}
-        sub={`${gatekeeper.full_name} · ${gatekeeper.email}`}
+        sub={`${gatekeeper.full_name} · ${gatekeeper.gatekeeper_code ?? gatekeeper.email}`}
+        extra={<Pill tone={CHAMPION_STATUS_TONE.inactive}>{PERSON_CERT_STATUS_LABEL.inactive}</Pill>}
         onClose={close}
       />
 
@@ -79,7 +82,7 @@ export function ReactivateGatekeeperForm({
           )}
           {formLevelError(state) && <Note tone="err" role="alert">{formLevelError(state)}</Note>}
 
-          <Section>
+          <Section id="reactivate-gk-club" title={T.clubSection}>
             <Field
               id="club_id" label={T.club} required icon={I.club}
               after={<><FieldError name="club_id" className={FIELD_ERROR} /><p className={HELP}>{T.clubHelp}</p></>}

@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import { ChampionSheet } from '@/components/champion-gatekeepers/panel-ui'
 import { ReactivateGatekeeperForm } from '../../../[id]/reactivate/reactivate-gatekeeper-form'
 
-interface Gatekeeper { id: string; full_name: string; email: string; club_id: string | null }
+interface Gatekeeper { id: string; full_name: string; email: string; gatekeeper_code: string | null; club_id: string | null }
 interface Club { id: string; name: string; is_active?: boolean }
 
 export function ReactivateGatekeeperModal({

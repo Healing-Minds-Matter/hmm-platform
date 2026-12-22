@@ -7,9 +7,12 @@ import { GATEKEEPER_FORMS_TEXT } from '@/lib/champion/text'
 export function GatekeeperStatusControls({
   gatekeeperId,
   isActive,
+  onDone,
 }: {
   gatekeeperId: string
   isActive: boolean
+  /** Closes the Edit panel when opened from there. */
+  onDone?: () => void
 }) {
   return (
     <DeactivationControls
@@ -19,6 +22,7 @@ export function GatekeeperStatusControls({
       isActive={isActive}
       reactivateHref={`/champion/gatekeepers/${gatekeeperId}/reactivate`}
       deactivateAction={deactivateGatekeeperAction}
+      onDone={onDone}
       savedMessage={GATEKEEPER_FORMS_TEXT.edit.deactivated}
     />
   )

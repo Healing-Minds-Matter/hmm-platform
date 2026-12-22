@@ -1,6 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
+import type { PersonCertStatus } from '@/app/(dashboard)/super-admin/gatekeepers/gatekeeper-status'
 import { ChampionSheet } from '@/components/champion-gatekeepers/panel-ui'
 import { GatekeeperEditForm } from '../../../[id]/edit/gatekeeper-edit-form'
 
@@ -12,14 +13,16 @@ interface Gatekeeper {
   preferred_language: string
   club_id: string
   version: number
+  gatekeeper_code: string | null
+  is_active: boolean
 }
 
-export function EditGatekeeperModal({ gatekeeper, clubName }: { gatekeeper: Gatekeeper; clubName: string }) {
+export function EditGatekeeperModal({ gatekeeper, status, clubName }: { gatekeeper: Gatekeeper; status: PersonCertStatus; clubName: string }) {
   const router = useRouter()
   const close = () => router.back()
   return (
     <ChampionSheet onClose={close}>
-      <GatekeeperEditForm gatekeeper={gatekeeper} clubName={clubName} onClose={close} />
+      <GatekeeperEditForm gatekeeper={gatekeeper} status={status} clubName={clubName} onClose={close} />
     </ChampionSheet>
   )
 }

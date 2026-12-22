@@ -21,7 +21,7 @@ export default async function InterceptedReactivateGatekeeperPage({ params }: { 
 
   const { data: gatekeeper } = await supabase
     .from('profiles')
-    .select('id, full_name, email, club_id, is_active')
+    .select('id, full_name, email, gatekeeper_code, club_id, is_active')
     .eq('id', id)
     .eq('role', 'gatekeeper')
     .eq('club_id', callerProfile.club_id)
@@ -35,7 +35,7 @@ export default async function InterceptedReactivateGatekeeperPage({ params }: { 
 
   return (
     <ReactivateGatekeeperModal
-      gatekeeper={{ id: gatekeeper.id, full_name: gatekeeper.full_name, email: gatekeeper.email, club_id: gatekeeper.club_id }}
+      gatekeeper={{ id: gatekeeper.id, full_name: gatekeeper.full_name, email: gatekeeper.email, gatekeeper_code: gatekeeper.gatekeeper_code, club_id: gatekeeper.club_id }}
       currentClub={ownClub}
       activeClubs={ownClub ? [ownClub] : []}
     />

@@ -11,7 +11,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn(), refresh: vi.fn() }) }))
 vi.mock('@/actions/gatekeepers', () => ({
   createGatekeeperAction: vi.fn(), createGatekeepersBulkAction: vi.fn(),
-  updateGatekeeperAction: vi.fn(), reactivateGatekeeperAction: vi.fn(),
+  updateGatekeeperAction: vi.fn(), deactivateGatekeeperAction: vi.fn(), reactivateGatekeeperAction: vi.fn(),
 }))
 vi.mock('@/actions/certificates', () => ({ addCertificateToManyAction: vi.fn() }))
 
@@ -62,9 +62,10 @@ describe('the forms send the same fields as before', () => {
     expect(html).toContain('You don&#x27;t have permission to add certifications.')
   })
 
-  it('Edit: the same hidden fields, the email shown but not changeable, and no Deactivate', () => {
+  it('Edit: the same hidden fields, the email shown but not changeable, and Account status outside the form', () => {
     const html = renderToStaticMarkup(h(GatekeeperEditForm, {
-      gatekeeper: { id: 'g1', full_name: 'Ishara Demo', email: 'i@example.com', phone: '0771234567', preferred_language: 'ta', club_id: 'c1', version: 4 },
+      gatekeeper: { id: 'g1', full_name: 'Ishara Demo', email: 'i@example.com', phone: '0771234567', preferred_language: 'ta', club_id: 'c1', version: 4, gatekeeper_code: 'GK-9001', is_active: true },
+      status: 'certified',
       clubName: 'ZZ Club',
     }))
     expect([...new Set(names(html))]).toEqual(['gatekeeper_id', 'version', 'club_id', 'full_name', 'email', 'phone', 'preferred_language'])
@@ -74,18 +75,24 @@ describe('the forms send the same fields as before', () => {
     expect(field(html, 'preferred_language', 'ta')).toContain('checked=""')
     expect(html).not.toContain('Sinhala')
     expect(html).toContain('Only a Super Admin can change a Gatekeeper’s email.')
-    expect(html).not.toMatch(/Deactivate/)
+    // Header as in the design: the person, their ID and status.
+    expect(html).toMatch(/<h[12][^>]*>Ishara Demo</)
+    expect(html).toContain('Edit Gatekeeper · GK-9001')
+    // Deactivate is its own form, never part of saving.
+    expect(html.indexOf('</form>')).toBeLessThan(html.indexOf('Account status'))
+    expect(html).toContain('>Deactivate</button>')
   })
 
   it('Reactivate: the Gatekeeper and a club, as before', () => {
     const html = renderToStaticMarkup(h(ReactivateGatekeeperForm, {
-      gatekeeper: { id: 'g1', full_name: 'Ishara Demo', email: 'i@example.com', club_id: 'c1' },
+      gatekeeper: { id: 'g1', full_name: 'Ishara Demo', email: 'i@example.com', gatekeeper_code: 'GK-9001', club_id: 'c1' },
       currentClub: { id: 'c1', name: 'ZZ Club', is_active: true }, activeClubs: [{ id: 'c1', name: 'ZZ Club' }],
     }))
     expect(names(html)).toEqual(['gatekeeper_id', 'club_id'])
     // Closing it never leaves the Champion portal.
     expect(read(REACTIVATE)).toContain('router.push(`/champion/gatekeepers/${gatekeeper.id}`)')
     expect(read(REACTIVATE)).not.toContain('push(`/super-admin')
+    expect(html).toContain('Ishara Demo · GK-9001')
     expect(html).toContain('Confirm or change the club before restoring access.')
   })
 

@@ -34,6 +34,7 @@ export function DeactivationControls<TState extends ActionResult>({
   deactivateAction,
   extraWarning,
   savedMessage,
+  onDone,
 }: {
   entityId: string
   entityIdFieldName: string
@@ -44,6 +45,8 @@ export function DeactivationControls<TState extends ActionResult>({
   extraWarning?: (result: TState | null) => string | null | undefined
   /** Shown briefly once the server has confirmed the deactivation. */
   savedMessage?: string
+  /** Inside a side panel: closes it after deactivating, and Reactivate takes its place. */
+  onDone?: () => void
 }) {
   const [confirm, setConfirm] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -54,7 +57,7 @@ export function DeactivationControls<TState extends ActionResult>({
 
   if (!isActive) {
     return (
-      <Link href={reactivateHref} className={PRIMARY_BTN}>
+      <Link href={reactivateHref} replace={!!onDone} className={PRIMARY_BTN}>
         <Icon>{I.reactivate}</Icon>
         Reactivate
       </Link>
@@ -112,7 +115,8 @@ export function DeactivationControls<TState extends ActionResult>({
                 if (nextWarning) setWarning(nextWarning)
                 if (savedMessage && result?.success) showSaved(savedMessage)
                 setConfirm(false)
-                router.refresh()
+                if (onDone) onDone()
+                else router.refresh()
               })}
               className="flex flex-wrap items-center justify-end gap-2.5 border-t border-hmm-line px-6 py-4"
             >
