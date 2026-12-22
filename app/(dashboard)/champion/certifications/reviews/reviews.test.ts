@@ -39,13 +39,13 @@ describe('Reviews page', () => {
     expect([reviews.getAttribute('href'), reviews.getAttribute('aria-current')]).toEqual(['/champion/certifications/reviews', 'page'])
   })
 
-  it('the shared review list, unchanged: Champion portal and the filter from the address', async () => {
+  it('the shared review list in the redesign look: Champion portal, theme hmm and the filter from the address', async () => {
     await show({ show: 'removed' })
     expect(screen.getByTestId('shared-queue')).toBeTruthy()
-    expect(queue.props).toEqual([{ portal: 'champion', filter: 'removed' }])
+    expect(queue.props).toEqual([{ portal: 'champion', filter: 'removed', theme: 'hmm' }])
     cleanup(); queue.props = []
     await show({ show: 'nonsense' })
-    expect(queue.props).toEqual([{ portal: 'champion', filter: 'waiting' }])
+    expect(queue.props).toEqual([{ portal: 'champion', filter: 'waiting', theme: 'hmm' }])
   })
 
   it('as before, the Reviews tab stays here without the review permission (the shared list says why)', async () => {

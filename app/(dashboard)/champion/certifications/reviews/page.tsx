@@ -12,8 +12,7 @@ export const metadata = { title: 'Certification Reviews — HMM Champion' }
 // Champion redesign 9: the redesigned header, key figures and tab bar (as on
 // the Certification types page, task 8) around the shared review list, which
 // is unchanged: same filters, rows, Verify / Remove boxes, permissions and
-// messages. The shared list has no redesign look yet (no theme option), so it
-// keeps its old look here until one is added.
+// messages. It takes the redesign look (light and dark) with theme="hmm".
 export default async function ChampionReviewsPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
   const { show } = await searchParams
   const supabase = await createClient()
@@ -33,7 +32,7 @@ export default async function ChampionReviewsPage({ searchParams }: { searchPara
         {/* As before, the Reviews tab stays on this page (count 0 without the review permission). */}
         <ChampionCertTabBar current="reviews" typeCount={types?.length ?? null} reviews={waiting ?? 0} />
         <div className="p-5 max-sm:p-3">
-          <ReviewQueue portal="champion" filter={reviewFilterFrom(show)} />
+          <ReviewQueue portal="champion" filter={reviewFilterFrom(show)} theme="hmm" />
         </div>
       </section>
     </HmmPage>
