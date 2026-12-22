@@ -201,9 +201,11 @@ h1 { letter-spacing: -0.035em; }
 .hmm-main { background: #F5F7FA; }
 .hmm-main:has([data-hmm-page]) { background: transparent; }
 
-/* Native controls (scrollbars, selects) follow the theme inside redesigned chrome only. */
+/* Native controls (scrollbars, selects) follow the theme inside redesigned chrome,
+   and in the content area once the page inside is redesigned (side sheets too). */
 .hmm-chrome { color-scheme: light; }
-:root.hmm-dark .hmm-chrome { color-scheme: dark; }
+:root.hmm-dark .hmm-chrome,
+:root.hmm-dark .hmm-main:has([data-hmm-page]) { color-scheme: dark; }
 
 .hmm-orbs { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 .hmm-orbs i { position: absolute; filter: blur(60px); will-change: transform, border-radius; opacity: .95; }
