@@ -2,6 +2,7 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { PendingArea, PendingLink, PendingNavProvider } from '@/components/hmm/pending-nav'
 import { CertChips } from '@/components/certifications/cert-chips'
+import type { CurrentCert } from '@/lib/cert-summary'
 import type { BulkPerson } from '@/components/certifications/bulk-award-button'
 import type { AwardableType } from '@/lib/certifications.server'
 import type { CertSummary } from '@/lib/cert-summary.server'
@@ -72,7 +73,7 @@ export function GatekeepersList({
   summaryTypes: CertSummary['types']
   mayRenew: boolean
   /** "Add certification to several", when there is a certification to add. */
-  bulk: { people: BulkPerson[]; types: AwardableType[] } | null
+  bulk: { people: BulkPerson[]; types: AwardableType[]; certs: Map<string, CurrentCert[]>; certTypes: { id: string; name: string; code: string; status: string }[] } | null
   today: string
 }) {
   const chips = championGatekeeperChips(params, summaryTypes)
@@ -96,6 +97,8 @@ export function GatekeepersList({
               types={bulk.types}
               today={today}
               people={bulk.people}
+              certs={bulk.certs}
+              certTypes={bulk.certTypes}
               className={SECONDARY_BTN}
               label={<><Icon>{SHIELD}</Icon>{T.addToSeveral}</>}
             />

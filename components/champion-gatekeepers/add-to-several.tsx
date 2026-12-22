@@ -9,6 +9,8 @@
 
 import { useState, type ReactNode } from 'react'
 import { useBulkAward, type BulkPerson } from '@/components/certifications/bulk-award-button'
+import { CertChips } from '@/components/certifications/cert-chips'
+import type { CurrentCert } from '@/lib/cert-summary'
 import { formatCertDate, lastAwardDate, validityLabel } from '@/lib/certification-types'
 import { FORMAT_LABEL, type CertificateFormat } from '@/lib/certificates'
 import type { AwardableType } from '@/lib/certifications.server'
@@ -24,7 +26,14 @@ const T = GATEKEEPER_FORMS_TEXT.several
 const F = GATEKEEPER_FORMS_TEXT
 const FORM_ID = 'add-to-several-form'
 
-type Props = { people: BulkPerson[]; types: AwardableType[]; today: string }
+type Props = {
+  people: BulkPerson[]
+  types: AwardableType[]
+  today: string
+  /** Each person's current certificates, and the types they are of. */
+  certs: Map<string, CurrentCert[]>
+  certTypes: { id: string; name: string; code: string; status: string }[]
+}
 
 /** The list page's button and its side panel. */
 export function AddToSeveralButton({ className, label, ...props }: Props & { className: string; label: ReactNode }) {
@@ -46,11 +55,13 @@ export function AddToSeveralButton({ className, label, ...props }: Props & { cla
   )
 }
 
-function AddToSeveral({ people, types, today, onClose }: Props & { onClose: () => void }) {
+function AddToSeveral({ people, types, today, certs, certTypes, onClose }: Props & { onClose: () => void }) {
   const {
     state, pending, onSubmit, typeId, setTypeId, date, setDate, format, setFormat,
     search, setSearch, picked, type, expiry, shown, toggle, allShownPicked, setShown,
   } = useBulkAward({ people, types, initialClub: '' })
+
+  const typeMap = new Map(certTypes.map(t => [t.id, t]))
 
   if (state?.done) {
     const ok = state.done.filter(d => d.ok).length
@@ -157,12 +168,15 @@ function AddToSeveral({ people, types, today, onClose }: Props & { onClose: () =
             {shown.length === 0 ? (
               <p className="m-0 px-4 py-5 text-center text-[13px] text-hmm-muted">{people.length ? T.nobodyFound : T.nobody}</p>
             ) : shown.map(p => (
-              <label key={p.id} className="flex cursor-pointer items-center gap-2.5 rounded-[10px] px-2.5 py-2 hover:bg-hmm-subtle">
+              <label key={p.id} className="flex cursor-pointer flex-wrap items-center gap-2.5 rounded-[10px] px-2.5 py-2 hover:bg-hmm-subtle">
                 <input type="checkbox" checked={picked.has(p.id)} onChange={() => toggle(p.id)} className="h-4 w-4 flex-none accent-hmm-navy [.hmm-dark_&]:accent-hmm-amber" />
                 <span aria-hidden="true" className="grid h-8 w-8 flex-none place-items-center rounded-full bg-hmm-navy-soft text-[11px] font-bold text-hmm-ink-2">{initials(p.name)}</span>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <b className="truncate text-[13.5px] font-semibold text-hmm-ink">{p.name}</b>
                   {p.code && <small className="truncate font-mono text-[12px] text-hmm-muted">{p.code}</small>}
+                </span>
+                <span className="flex-none max-[641px]:basis-full max-[641px]:pl-[68px]">
+                  <CertChips certs={certs.get(p.id) ?? []} types={typeMap} today={today} theme="hmm" />
                 </span>
               </label>
             ))}
