@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { loadResourceCategories } from '@/lib/resource-categories.server'
-import { EditResourceForm } from '../../resource-form'
+import { StandaloneEdit } from '../../standalone-forms'
 
 export const metadata = { title: 'Edit Resource — HMM Super Admin' }
 
@@ -21,9 +21,5 @@ export default async function EditResourcePage({
 
   if (!resource) notFound()
 
-  return (
-    <div className="flex justify-center p-8 max-sm:p-4">
-      <EditResourceForm resource={resource} categories={await loadResourceCategories()} />
-    </div>
-  )
+  return <StandaloneEdit resource={resource} categories={await loadResourceCategories()} />
 }

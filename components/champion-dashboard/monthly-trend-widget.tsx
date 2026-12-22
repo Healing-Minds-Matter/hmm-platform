@@ -1,27 +1,30 @@
+// Champion dashboard: new Gatekeepers in each of the last 6 months, this month
+// highlighted.
+
 import type { MonthlyCount } from '@/actions/champion-dashboard'
+import { DASHBOARD_TEXT } from '@/lib/champion/text'
+import { CARD, CardHead } from './dashboard-ui'
+
+const T = DASHBOARD_TEXT.trend
 
 export function MonthlyTrendWidget({ data }: { data: MonthlyCount[] }) {
   const max = Math.max(1, ...data.map(d => d.count))
 
   return (
-    <div className="flex h-full flex-col rounded-2xl bg-white p-5">
-      <h2 className="font-[family-name:var(--font-jakarta)] text-base font-bold text-[#0F172A]">
-        Monthly Onboarding Trend
-      </h2>
-      <p className="mt-1 text-[11px] text-[#64748B]">New Gatekeepers joining your club</p>
-
-      <div className="mt-4 flex flex-1 items-end justify-between gap-2 px-1">
-        {data.map(({ month, count }) => (
-          <div key={month} className="flex flex-1 flex-col items-center gap-1.5">
-            <span className="text-[11px] font-semibold text-[#0F172A]">{count}</span>
-            <div
-              className="w-full max-w-[27px] rounded-t-[4px] bg-[#022C51]"
-              style={{ height: `${Math.max(4, (count / max) * 100)}px` }}
+    <article className={CARD} style={{ '--d': '420ms' } as React.CSSProperties}>
+      <CardHead title={T.title} sub={T.sub} />
+      <div role="img" aria-label={data.map(d => `${d.month} ${d.count}`).join(', ')} className="grid min-h-[170px] flex-1 grid-cols-6 items-end gap-2">
+        {data.map(({ month, count }, i) => (
+          <div key={i} aria-hidden="true" className="flex flex-col items-center gap-1.5">
+            <b className="text-[13px] leading-normal tabular-nums">{count}</b>
+            <i
+              className={`hmm-grow w-[min(34px,80%)] rounded-[8px_8px_3px_3px] ${i === data.length - 1 ? 'bg-hmm-amber' : 'bg-hmm-chart-bar'}`}
+              style={{ height: `${Math.max(3, (count / max) * 120)}px`, '--d': `${500 + i * 60}ms` } as React.CSSProperties}
             />
-            <span className="text-[10px] font-semibold text-[#0F172A]">{month}</span>
+            <span className="text-[12px] leading-normal text-hmm-muted">{month}</span>
           </div>
         ))}
       </div>
-    </div>
+    </article>
   )
 }

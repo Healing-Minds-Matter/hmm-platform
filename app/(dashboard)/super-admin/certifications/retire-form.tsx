@@ -5,12 +5,19 @@ import { useRouter } from 'next/navigation'
 import { useSubmitWithoutReset } from '@/hooks/use-submit-without-reset'
 import { retireTypeAction } from '@/actions/certification-types'
 import { formatCertDate, type CertificationTypeRow, type RetirementOption } from '@/lib/certification-types'
-import { CANCEL_BTN, DANGER_BTN, FormCard, HINT, INPUT, LABEL, OPTION, PRIMARY_BTN } from '@/components/certifications/cert-ui'
 import { FormErrorsProvider, useFormErrors } from '@/hooks/use-form-errors'
 import { FieldError } from '@/components/field-error'
 import { formLevelError } from '@/lib/form-errors'
+import { BTN, BTN_SECONDARY, CONTROL, Icon, LABEL, Required, SI, Sheet, SheetFooter, SheetHeader, SheetSection } from '../clubs/club-sheet'
 
-// Retire a type, or change a retirement (Story 10.2 Sc01, Sc02, Sc05).
+// Retire a type, or change a retirement (Story 10.2 Sc01, Sc02, Sc05; portal
+// redesign, Dec 2026): a side sheet, or the same panel on its own page when
+// opened directly. Same fields, rules and wording as before.
+
+const ARCHIVE = <><rect x="3" y="4" width="18" height="4" rx="1" /><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4" /></>
+// Dark text on the light dark-mode red, the same as the other danger buttons.
+const BTN_DANGER = `${BTN} bg-hmm-err text-white hover:opacity-90 [.hmm-dark_&]:text-[#0A1322]`
+
 export function RetireForm({ type, impact, today, inModal = false }: {
   type: CertificationTypeRow
   impact: { holders: number; validNow: number }
@@ -37,59 +44,86 @@ export function RetireForm({ type, impact, today, inModal = false }: {
 
   const future = on > today
   const plural = (n: number, one: string, many: string) => (n === 1 ? one : many)
+  const stopping = option === 'stop'
+
+  const choice = (value: RetirementOption, label: string, sub: string) => {
+    const checked = option === value
+    return (
+      <label className={`flex min-w-0 cursor-pointer items-start gap-3 rounded-xl border p-3 transition-[border-color,box-shadow] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-hmm-focus ${
+        checked ? 'border-hmm-amber bg-hmm-surface shadow-[0_0_0_3px_var(--hmm-amber-tint)]' : 'border-hmm-line-strong bg-hmm-surface hover:border-hmm-ink-2'
+      }`}>
+        <input type="radio" name="option" value={value} checked={checked} onChange={() => setOption(value)} className="mt-0.5 h-4 w-4 flex-none accent-[var(--hmm-amber)]" />
+        <span className="flex min-w-0 flex-col">
+          <b className="text-[13.5px] font-semibold text-hmm-ink">{label}</b>
+          <small className="text-[12px] text-hmm-muted">{sub}</small>
+        </span>
+      </label>
+    )
+  }
+
   return (
-    <FormCard
-      title={existing ? `Change retirement · ${type.name}` : `Retire ${type.name}`}
-      subtitle={inEffect
-        ? `Retired on ${formatCertDate(type.retire_on)}. You can still change what happens to holders; the change is recorded in the audit history.`
-        : 'No one can receive this type after the retirement date, and you choose what happens to existing certificates. Nothing is deleted. This is separate from the programme’s Offered until date, which only stops new certificates.'}
-      onClose={close}
-    >
+    <Sheet>
+      <SheetHeader
+        badge={<Icon className="h-[22px] w-[22px]">{ARCHIVE}</Icon>}
+        badgeMuted
+        title={existing ? `Change retirement · ${type.name}` : `Retire ${type.name}`}
+        sub={<code className="font-mono">{type.code}</code>}
+        onClose={close}
+      />
       <form ref={bindForm} noValidate onSubmit={checkThen(onSubmit)} className="flex flex-1 flex-col overflow-hidden">
-      <FormErrorsProvider value={fe}>
-        <input type="hidden" name="type_id" value={type.id} />
-        <div className="flex flex-col gap-4 overflow-y-auto bg-[#F8FAFC] p-6">
-          {formLevelError(state) && <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">{formLevelError(state)}</div>}
-          <div className="flex flex-col gap-4 rounded-xl bg-white p-5">
-            {inEffect ? (
-              <input type="hidden" name="retire_on" value={type.retire_on ?? ''} />
-            ) : (
-              <div className="max-w-[260px]">
-                <label htmlFor="retire_on" className={LABEL}>Retirement date <span className="text-[#DC2626]">*</span></label>
-                <input id="retire_on" name="retire_on" type="date" min={today} required value={on} onChange={e => setOn(e.target.value)} className={INPUT} autoFocus />
-                <FieldError name="retire_on" />
+        <FormErrorsProvider value={fe}>
+          <input type="hidden" name="type_id" value={type.id} />
+          <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-6 py-5 max-sm:px-4">
+            <p className="m-0 text-[13px] text-hmm-ink-2">
+              {inEffect
+                ? `Retired on ${formatCertDate(type.retire_on)}. You can still change what happens to holders; the change is recorded in the audit history.`
+                : 'No one can receive this type after the retirement date, and you choose what happens to existing certificates. Nothing is deleted. This is separate from the programme’s Offered until date, which only stops new certificates.'}
+            </p>
+            {formLevelError(state) && (
+              <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-hmm-err/30 bg-hmm-err-soft px-3.5 py-3 text-[13px] text-hmm-err">
+                <Icon className="mt-px h-4 w-4 flex-none">{SI.info}</Icon>
+                <span>{formLevelError(state)}</span>
               </div>
             )}
-            <fieldset className="flex flex-col gap-2">
-              <legend className="mb-2 text-[13px] font-medium text-[#0F172A]">
-                What happens to the {impact.holders} {plural(impact.holders, 'person', 'people')} who hold it? <span className="text-[#DC2626]">*</span>
-              </legend>
-              <label className={OPTION}>
-                <input type="radio" name="option" value="keep" checked={option === 'keep'} onChange={() => setOption('keep')} className="mt-0.5 accent-[#022C51]" />
-                <span>Keep existing certificates valid<span className="block text-[12px] font-normal text-[#64748B]">{lifetime ? 'They stay valid for life.' : 'Each stays valid until its own expiry date.'}</span></span>
-              </label>
-              <label className={OPTION}>
-                <input type="radio" name="option" value="stop" checked={option === 'stop'} onChange={() => setOption('stop')} className="mt-0.5 accent-[#022C51]" />
-                <span>Stop existing certificates<span className="block text-[12px] font-normal text-[#64748B]">All certificates of this type stop being valid from the retirement date.</span></span>
-              </label>
-              <FieldError name="option" />
-            </fieldset>
-            <div role="status" className={`rounded-xl border p-3.5 text-[13px] ${option === 'stop' && impact.validNow ? 'border-[#FDE68A] bg-[#FFFBEB]' : 'border-[#DBEAFE] bg-[#EFF6FF]'}`}>
-              {option === 'stop'
-                ? <><b className="text-[#0F172A]">{impact.validNow} {plural(impact.validNow, 'certificate that is', 'certificates that are')} valid now will stop being valid {future ? `on ${formatCertDate(on)}` : 'straight away'}.</b><span className="block text-[#475569]">They’ll show as “Stopped (programme retired)”.</span></>
-                : <b className="text-[#0F172A]">{impact.validNow} valid {plural(impact.validNow, 'certificate stays', 'certificates stay')} valid until {plural(impact.validNow, 'it expires', 'they expire')}.</b>}
-            </div>
-            {!inEffect && future && <p className={HINT}>Before the date, the type shows as “Active · retires {formatCertDate(on)}”.</p>}
+
+            <SheetSection id="retire-details" title="Retirement">
+              {inEffect ? (
+                <input type="hidden" name="retire_on" value={type.retire_on ?? ''} />
+              ) : (
+                <div className="flex max-w-[260px] flex-col gap-1.5">
+                  <label htmlFor="retire_on" className={LABEL}>Retirement date<Required /></label>
+                  <input id="retire_on" name="retire_on" type="date" min={today} required value={on} onChange={e => setOn(e.target.value)} className={`${CONTROL} h-[42px] w-full min-w-0 px-3`} autoFocus />
+                  <FieldError name="retire_on" className="mt-0! text-hmm-err!" />
+                </div>
+              )}
+              <fieldset className="m-0 flex min-w-0 flex-col gap-2.5 border-0 p-0">
+                <legend className={`${LABEL} mb-2.5`}>
+                  What happens to the {impact.holders} {plural(impact.holders, 'person', 'people')} who hold it?<Required />
+                </legend>
+                {choice('keep', 'Keep existing certificates valid', lifetime ? 'They stay valid for life.' : 'Each stays valid until its own expiry date.')}
+                {choice('stop', 'Stop existing certificates', 'All certificates of this type stop being valid from the retirement date.')}
+                <FieldError name="option" className="mt-0! text-hmm-err!" />
+              </fieldset>
+              <div role="status" className={`flex items-start gap-2.5 rounded-xl px-3.5 py-3 text-[13px] ${stopping && impact.validNow ? 'bg-hmm-warn-soft' : 'bg-hmm-navy-soft'}`}>
+                <Icon className={`mt-px h-4 w-4 flex-none ${stopping && impact.validNow ? 'text-hmm-warn' : 'text-hmm-navy'}`}>{stopping ? SI.warn : SI.info}</Icon>
+                <span className="text-hmm-ink">
+                  {stopping
+                    ? <><b className="font-semibold">{impact.validNow} {plural(impact.validNow, 'certificate that is', 'certificates that are')} valid now will stop being valid {future ? `on ${formatCertDate(on)}` : 'straight away'}.</b><span className="block text-hmm-ink-2">They’ll show as “Stopped (programme retired)”.</span></>
+                    : <b className="font-semibold">{impact.validNow} valid {plural(impact.validNow, 'certificate stays', 'certificates stay')} valid until {plural(impact.validNow, 'it expires', 'they expire')}.</b>}
+                </span>
+              </div>
+              {!inEffect && future && <small className="text-[12px] text-hmm-muted">Before the date, the type shows as “Active · retires {formatCertDate(on)}”.</small>}
+            </SheetSection>
           </div>
-        </div>
-        <div className="flex items-center justify-end gap-2.5 border-t border-[#E2E8F0] px-6 py-4">
-          <button type="button" onClick={close} className={CANCEL_BTN}>Cancel</button>
-          <button type="submit" disabled={isPending} className={option === 'stop' ? DANGER_BTN : PRIMARY_BTN}>
-            {isPending ? 'Saving…' : existing ? 'Save' : 'Retire type'}
-          </button>
-        </div>
-      </FormErrorsProvider>
+
+          <SheetFooter hint="* Required">
+            <button type="button" onClick={close} className={BTN_SECONDARY}>Cancel</button>
+            <button type="submit" disabled={isPending} className={BTN_DANGER}>
+              {isPending ? 'Saving…' : existing ? 'Save' : 'Retire type'}
+            </button>
+          </SheetFooter>
+        </FormErrorsProvider>
       </form>
-    </FormCard>
+    </Sheet>
   )
 }

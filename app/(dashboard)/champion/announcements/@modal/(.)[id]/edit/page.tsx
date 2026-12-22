@@ -1,6 +1,8 @@
 import { notFound } from 'next/navigation'
 import { championAnnouncementContext, loadOwnAnnouncement } from '../../../champion-announcement-context'
-import { EditAnnouncementModal } from './edit-announcement-modal'
+import { ChampionAnnouncementSheetModal } from '../../../announcement-form-sheet'
+
+export const metadata = { title: 'Edit Announcement — HMM Champion' }
 
 export default async function InterceptedEditChampionAnnouncementPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -8,5 +10,5 @@ export default async function InterceptedEditChampionAnnouncementPage({ params }
   if (!ctx) notFound()
   const loaded = await loadOwnAnnouncement(id, ctx.userId)
   if (!loaded) notFound()
-  return <EditAnnouncementModal announcement={loaded.announcement} ownClub={ctx.ownClub} canPublish={ctx.canPublish} />
+  return <ChampionAnnouncementSheetModal announcement={loaded.announcement} ownClub={ctx.ownClub} canPublish={ctx.canPublish} />
 }

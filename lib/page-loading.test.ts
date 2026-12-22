@@ -1,11 +1,12 @@
 // Fix T: a loading state shows straight away between Super Admin / Champion
 // pages, and pop-up (@modal) routes never get the full-page loader.
-import { existsSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { PageLoading } from '@/components/page-loading'
+import { ChampionPageLoading } from '@/components/champion/champion-page-loading'
 import SuperAdminLoading from '@/app/(dashboard)/super-admin/loading'
 import ChampionLoading from '@/app/(dashboard)/champion/loading'
 
@@ -50,12 +51,40 @@ describe('PageLoading', () => {
   })
 })
 
+describe('ChampionPageLoading', () => {
+  const html = renderToStaticMarkup(createElement(ChampionPageLoading))
+
+  it('is announced to screen readers as a status (not held back by aria-busy)', () => {
+    expect(html).toContain('role="status"')
+    expect(html).not.toContain('aria-busy')
+    expect(html).toContain('aria-live="polite"')
+    expect(html).toMatch(/<span class="sr-only">Loading page…<\/span>/)
+  })
+
+  it('hides the placeholder blocks from screen readers', () => {
+    expect(html.match(/aria-hidden="true"/g)?.length).toBe(1)
+  })
+
+  it('only fades when the user allows motion (champion-theme.css)', () => {
+    expect(html).toContain('hmm-skeleton')
+    const css = readFileSync('app/champion-theme.css', 'utf8')
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{[^}]*\.hmm-skeleton \{ animation: none; \}/)
+  })
+
+  it('is a redesigned page, so the portal background shows through', () => {
+    expect(html).toContain('data-hmm-page')
+  })
+})
+
 describe('loading.tsx placement', () => {
-  it.each(AREAS)('%s has a loading.tsx that renders PageLoading', area => {
+  // Super Admin: PageLoading. Champion: the Champion design's placeholder
+  // (portal redesign, step 3).
+  it.each(AREAS)('%s has a loading.tsx that renders its loading placeholder', area => {
     expect(existsSync(path.join(DASHBOARD, area, 'loading.tsx'))).toBe(true)
     const Loading = area === 'super-admin' ? SuperAdminLoading : ChampionLoading
+    const Expected = area === 'super-admin' ? PageLoading : ChampionPageLoading
     expect(renderToStaticMarkup(createElement(Loading))).toBe(
-      renderToStaticMarkup(createElement(PageLoading)),
+      renderToStaticMarkup(createElement(Expected)),
     )
   })
 

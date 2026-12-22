@@ -14,7 +14,7 @@ describe('header search box (Fix O)', () => {
 
   it('is only drawn when the switch is on', () => {
     const gate = layout.indexOf('{SHOW_HEADER_SEARCH && (')
-    const input = layout.indexOf('placeholder="Search Champions, Gatekeepers, clubs…"')
+    const input = layout.indexOf('placeholder="Search gatekeepers, champions, clubs"')
     expect(gate).toBeGreaterThan(-1)
     expect(input).toBeGreaterThan(gate)
     // Nothing else in the layout draws a search input.
@@ -22,6 +22,6 @@ describe('header search box (Fix O)', () => {
   })
 
   it('keeps Help, the bell and the profile menu on the right without it', () => {
-    expect(layout).toMatch(/className="ml-auto flex flex-shrink-0 items-center gap-3"/)
+    expect(layout).toMatch(/className="ml-auto flex flex-shrink-0 items-center/)
   })
 })

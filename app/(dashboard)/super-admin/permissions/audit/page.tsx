@@ -1,165 +1,144 @@
 import Link from 'next/link'
 import { ScrollTable } from '@/components/scroll-table'
+import { ListCard } from '@/components/hmm/page-header'
+import { EmptyState, ErrorState } from '@/components/hmm/list-states'
+import { PendingArea, PendingNavProvider } from '@/components/hmm/pending-nav'
 import { createClient } from '@/lib/supabase/server'
-import { auditPageHref, auditPageWindow, formatAuditWhen, parseAuditPage } from '@/lib/permission-audit'
-import { describeDelegationEntry, delegationPeopleIds } from '@/lib/delegations-audit'
-
-const ACTION_LABEL: Record<string, string> = {
-  'permission.role_default_updated': 'Role default changed',
-  'permission.individual_exception_granted': 'Individual exception granted',
-  'permission.individual_exception_revoked': 'Individual exception revoked',
-  'permission_group.created': 'Group created',
-  'permission_group.archived': 'Group archived',
-  'permission_group.member_added': 'Group member added',
-  'permission_group.member_removed': 'Group member removed',
-  'permission_group.permission_updated': 'Group permission changed',
-  'role_delegation.created': 'Delegation created',
-  'role_delegation.ended_manually': 'Delegation ended manually',
-  'role_delegation.ended_delegator_deactivated': 'Delegation ended (delegator deactivated)',
-  'role_delegation.activated': 'Delegation started',
-  'role_delegation.expired': 'Delegation expired',
-}
-
-function describe(action: string, details: Record<string, unknown> | null, names: Map<string, string>): string {
-  const d = details ?? {}
-  if (action.startsWith('role_delegation.')) return describeDelegationEntry(action, d, names)
-  switch (action) {
-    case 'permission.role_default_updated':
-      return `${d.role} · ${d.permission} → ${d.new_value ? 'Enabled' : 'Disabled'} (was ${d.prior_value === null ? 'unset' : d.prior_value ? 'Enabled' : 'Disabled'})`
-    case 'permission.individual_exception_granted':
-      return `${d.permission} → ${d.is_enabled ? 'Allow' : 'Deny'} for user ${d.user_id}`
-    case 'permission.individual_exception_revoked':
-      return `${d.permission} exception removed for user ${d.user_id}`
-    case 'permission_group.created':
-      return `"${d.name}"`
-    case 'permission_group.archived':
-      return 'Group archived'
-    case 'permission_group.member_added':
-    case 'permission_group.member_removed':
-      return `user ${d.user_id}`
-    case 'permission_group.permission_updated':
-      return `${d.permission} → ${d.new_setting}`
-    default:
-      return ''
-  }
-}
+import { auditPageWindow, formatAuditWhen, parseAuditPage, AUDIT_PATH } from '@/lib/permission-audit'
+import { TabToolbar } from '../tab-toolbar'
+import { BTN_S, BTN_SM, P, PINNED, TD, TH } from '../perm-ui'
+import { AUDIT_ACTION_LABEL, AUDIT_SEARCH_LIMIT, auditActor, auditPeopleIds, describeAudit, filterAudit, one, parseQuery, tabHref, type AuditEntry } from '../permissions-view'
 
 // Same filter for the count and the rows, so the pages add up.
 const PERMISSION_ACTIONS = 'action.like.permission%,action.like.role_delegation%'
+const SELECT = 'id, action, details, created_at, actor:profiles!audit_logs_actor_id_fkey(full_name)'
+
+type Raw = { id: string; action: string; details: unknown; created_at: string; actor: { full_name: string } | { full_name: string }[] | null }
 
 export default async function PermissionAuditHistoryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string | string[] }>
+  searchParams: Promise<{ page?: string | string[]; q?: string | string[] }>
 }) {
-  const { page: pageParam } = await searchParams
+  const { page: pageParam, q: qParam } = await searchParams
+  const q = parseQuery(qParam)
   const supabase = await createClient()
 
   // Count first so a page past the end can be clamped before fetching rows.
-  const { count } = await supabase
+  const { count, error: countError } = await supabase
     .from('audit_logs')
     .select('id', { count: 'exact', head: true })
     .or(PERMISSION_ACTIONS)
-
   const total = count ?? 0
-  const win = auditPageWindow(parseAuditPage(pageParam), total)
 
-  const { data: rows } = await supabase
-    .from('audit_logs')
-    .select('id, action, details, created_at, actor:profiles!audit_logs_actor_id_fkey(full_name)')
-    .or(PERMISSION_ACTIONS)
-    .order('created_at', { ascending: false })
-    .order('id', { ascending: false })
-    .range(win.from, win.to)
+  // No search: the database pages (50 a time). A search matches the words
+  // shown on screen (names, labels), so it reads the newest entries, keeps the
+  // matches and pages those.
+  let raw: Raw[] = []
+  let error = countError
+  let win = auditPageWindow(parseAuditPage(pageParam), total)
+  if (!q) {
+    const res = await supabase.from('audit_logs').select(SELECT).or(PERMISSION_ACTIONS)
+      .order('created_at', { ascending: false }).order('id', { ascending: false })
+      .range(win.from, win.to)
+    raw = (res.data ?? []) as Raw[]
+    error = error ?? res.error
+  } else {
+    const res = await supabase.from('audit_logs').select(SELECT).or(PERMISSION_ACTIONS)
+      .order('created_at', { ascending: false }).order('id', { ascending: false })
+      .range(0, AUDIT_SEARCH_LIMIT - 1)
+    raw = (res.data ?? []) as Raw[]
+    error = error ?? res.error
+  }
 
-  const entries = (rows ?? []).map(r => ({
-    ...r,
-    actor: Array.isArray(r.actor) ? r.actor[0] : r.actor,
-  }))
-
-  // Story 9.4 Sc05: delegation entries name the delegator and delegate.
-  const peopleIds = delegationPeopleIds(entries.map(e => ({ action: e.action, details: e.details as Record<string, unknown> | null })))
-  const { data: people } = peopleIds.length
-    ? await supabase.from('profiles').select('id, full_name').in('id', peopleIds)
-    : { data: [] as { id: string; full_name: string }[] }
+  const details = (r: Raw) => (r.details && typeof r.details === 'object' ? (r.details as Record<string, unknown>) : null)
+  const peopleIds = auditPeopleIds(raw.map(r => ({ action: r.action, details: details(r) })))
+  const [{ data: people }, { data: catalog }] = await Promise.all([
+    peopleIds.length
+      ? supabase.from('profiles').select('id, full_name').in('id', peopleIds)
+      : Promise.resolve({ data: [] as { id: string; full_name: string }[] }),
+    supabase.from('permission_catalog').select('key, label'),
+  ])
   const names = new Map((people ?? []).map(p => [p.id, p.full_name]))
+  const labels = new Map((catalog ?? []).map(c => [c.key, c.label]))
 
-  const pagerButton =
-    'flex h-[30px] items-center justify-center rounded-[6px] bg-[#F1F5F9] px-[14px] text-[12px] font-semibold text-[#475569]'
+  let entries: AuditEntry[] = raw.map(e => ({
+    id: e.id,
+    action: e.action,
+    when: formatAuditWhen(e.created_at),
+    actor: auditActor(e.action, one(e.actor)?.full_name),
+    actionLabel: AUDIT_ACTION_LABEL[e.action] ?? e.action,
+    details: describeAudit(e.action, details(e), names, labels),
+  }))
+  let shownTotal = total
+  if (q) {
+    const matched = filterAudit(entries, q)
+    shownTotal = matched.length
+    win = auditPageWindow(parseAuditPage(pageParam), shownTotal)
+    entries = matched.slice(win.from, win.to + 1)
+  }
+  const searchCapped = !!q && total > AUDIT_SEARCH_LIMIT
+  const pageHref = (page: number) => (q ? tabHref(AUDIT_PATH, { q, page }) : tabHref(AUDIT_PATH, { page }))
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="rounded-xl bg-white p-4 shadow-[0px_1px_1px_rgba(0,0,0,0.05)]">
-        <p className="text-[13px] leading-5 text-[#475569]">
-          Every change to role defaults, individual exceptions, groups, and delegations, most recent first. Times are Sri Lanka time.
+    <PendingNavProvider>
+      <ListCard label="Audit history" delay={0}>
+        <TabToolbar path={AUDIT_PATH} q={q} searchLabel="Search audit history" placeholder="Search actor, action or details" />
+        <p className="m-0 border-b border-hmm-line px-[18px] py-2.5 text-[12.5px] text-hmm-muted max-sm:px-4">
+          Every change to role defaults, exceptions, groups and delegations, newest first. Times are Sri Lanka time.
+          {searchCapped && ` The search looks through the newest ${AUDIT_SEARCH_LIMIT} changes.`}
         </p>
-      </div>
-
-      {entries.length === 0 ? (
-        <div className="rounded-xl bg-white p-12 text-center shadow-[0px_1px_1px_rgba(0,0,0,0.05)]">
-          <p className="text-sm text-[#64748B]">No permission-related activity yet.</p>
-        </div>
-      ) : (
-        <div className="overflow-hidden rounded-xl bg-white shadow-[0px_1px_1px_rgba(0,0,0,0.05)]">
-          <ScrollTable label="Permission changes" minWidth={760}>
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-[#F1F5F9] bg-[#F8FAFC] text-left text-[11px] font-bold uppercase tracking-[0.55px] text-[#64748B]">
-                <th className="px-6 py-3">When</th>
-                <th className="px-6 py-3">Actor</th>
-                <th className="px-6 py-3">Action</th>
-                <th className="px-6 py-3">Details</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#F1F5F9]">
-              {entries.map(e => (
-                <tr key={e.id} className="hover:bg-slate-50">
-                  <td className="whitespace-nowrap px-6 py-4 text-[13px] text-[#475569]">
-                    {formatAuditWhen(e.created_at)}
-                  </td>
-                  <td className="px-6 py-4 text-[13px] font-semibold text-[#0F172A]">
-                    {e.actor?.full_name ?? (e.action === 'role_delegation.activated' || e.action === 'role_delegation.expired' ? 'System (scheduled)' : '—')}
-                  </td>
-                  <td className="px-6 py-4">
-                    <span className="inline-flex rounded-full bg-[#F1F5F9] px-2.5 py-1 text-[11px] font-semibold text-[#334155]">
-                      {ACTION_LABEL[e.action] ?? e.action}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 text-[13px] text-[#475569]">
-                    {describe(e.action, e.details as Record<string, unknown> | null, names)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </ScrollTable>
-          <nav
-            aria-label="Audit history pages"
-            className="flex flex-wrap items-center justify-between gap-3 border-t border-[#F1F5F9] px-6 py-4"
-          >
-            <p className="text-[12px] text-[#64748B]">
-              Showing <span className="font-semibold text-[#334155]">{win.showingFrom} to {win.showingTo}</span> of{' '}
-              <span className="font-semibold text-[#334155]">{total}</span> · Page {win.page} of {win.totalPages}
-            </p>
-            <div className="flex items-center gap-2">
-              {win.hasPrevious ? (
-                <Link href={auditPageHref(win.page - 1)} className={`${pagerButton} transition-colors hover:bg-slate-200`}>
-                  Previous
-                </Link>
-              ) : (
-                <span aria-disabled="true" className={`${pagerButton} cursor-default opacity-50`}>Previous</span>
-              )}
-              {win.hasNext ? (
-                <Link href={auditPageHref(win.page + 1)} className={`${pagerButton} transition-colors hover:bg-slate-200`}>
-                  Next
-                </Link>
-              ) : (
-                <span aria-disabled="true" className={`${pagerButton} cursor-default opacity-50`}>Next</span>
-              )}
-            </div>
-          </nav>
-        </div>
-      )}
-    </div>
+        <PendingArea>
+          {error ? (
+            <ErrorState title="We couldn’t load the audit history" text="Please refresh the page to try again." />
+          ) : entries.length === 0 ? (
+            <EmptyState icon={P.history} title={q ? 'Nothing matches your search' : 'No permission changes yet'} text={q ? 'Try a different name, action or permission.' : undefined} />
+          ) : (
+            <>
+              <ScrollTable label="Permission changes" minWidth={760} className={`${PINNED} overflow-x-auto`}>
+                <table className="w-full border-collapse text-[13.5px] text-hmm-ink">
+                  <thead>
+                    <tr>
+                      <th scope="col" className={TH}>When</th>
+                      <th scope="col" className={TH}>Actor</th>
+                      <th scope="col" className={TH}>Action</th>
+                      <th scope="col" className={TH}>Details</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {entries.map(e => (
+                      <tr key={e.id} className="hover:bg-hmm-subtle">
+                        <td className={`${TD} whitespace-nowrap tabular-nums text-hmm-ink-2`}>{e.when}</td>
+                        <td className={TD}>{e.actor}</td>
+                        <th scope="row" className={`${TD} text-left font-semibold`}>{e.actionLabel}</th>
+                        <td className={`${TD} text-hmm-ink-2`}>{e.details || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </ScrollTable>
+              <nav aria-label="Audit history pages" className="flex flex-wrap items-center justify-between gap-3 px-[18px] py-3.5 max-sm:px-4">
+                <p className="m-0 text-[12.5px] text-hmm-muted">
+                  Showing <b className="font-semibold text-hmm-ink-2">{win.showingFrom} to {win.showingTo}</b> of <b className="font-semibold text-hmm-ink-2">{shownTotal}</b>
+                  {q ? ' matches' : ''} · Page {win.page} of {win.totalPages}
+                </p>
+                <div className="flex items-center gap-2">
+                  {win.hasPrevious ? (
+                    <Link href={pageHref(win.page - 1)} className={`${BTN_S} ${BTN_SM}`}>Previous<span className="sr-only"> page</span></Link>
+                  ) : (
+                    <span aria-disabled="true" className={`${BTN_S} ${BTN_SM} cursor-default opacity-50`}>Previous<span className="sr-only"> page</span></span>
+                  )}
+                  {win.hasNext ? (
+                    <Link href={pageHref(win.page + 1)} className={`${BTN_S} ${BTN_SM}`}>Next<span className="sr-only"> page</span></Link>
+                  ) : (
+                    <span aria-disabled="true" className={`${BTN_S} ${BTN_SM} cursor-default opacity-50`}>Next<span className="sr-only"> page</span></span>
+                  )}
+                </div>
+              </nav>
+            </>
+          )}
+        </PendingArea>
+      </ListCard>
+    </PendingNavProvider>
   )
 }

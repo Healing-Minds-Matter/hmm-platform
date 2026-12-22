@@ -10,11 +10,17 @@ const src = (file: string) => readFileSync(join(root, file), 'utf8')
 
 describe('pop-up card cannot grow past the screen (HMM-446)', () => {
   it('ModalOverlay card is w-full with min-w-0', () => {
-    const m = src('components/modal-overlay.tsx').match(/ref=\{cardRef\}[\s\S]*?className="([^"]+)"/)
+    // The card's className picks one of two strings (sheet or centred pop-up);
+    // both must keep w-full and min-w-0.
+    const m = src('components/modal-overlay.tsx').match(/ref=\{cardRef\}[\s\S]*?className=(\{[\s\S]*?\}|"[^"]+")\s*\n\s*style=/)
     expect(m, 'card element not found').not.toBeNull()
-    const classes = m![1].split(/\s+/)
-    expect(classes).toContain('w-full')
-    expect(classes).toContain('min-w-0')
+    const variants = [...m![1].matchAll(/['"]([^'"]+)['"]/g)].map(v => v[1]).filter(v => v !== 'sheet')
+    expect(variants.length).toBeGreaterThan(0)
+    for (const v of variants) {
+      const classes = v.split(/\s+/)
+      expect(classes).toContain('w-full')
+      expect(classes).toContain('min-w-0')
+    }
   })
 
   it('every date box in the certification type form can shrink', () => {

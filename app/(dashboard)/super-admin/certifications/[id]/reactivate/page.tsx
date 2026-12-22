@@ -9,5 +9,12 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { id } = await params
   const { type, impact } = await loadTypeForForm(id)
   if (type.status !== 'retired') redirect(`/super-admin/certifications/${id}`)
-  return <div className="flex justify-center p-8 max-sm:p-4"><ReactivateForm type={type} stopped={impact.stopped} today={todayDateString()} /></div>
+  return (
+    // Opened directly (not from the type's page): the same box, on its own.
+    <div data-hmm-page className="p-6 max-sm:p-4">
+      <div className="mx-auto max-w-[480px]">
+        <ReactivateForm type={type} stopped={impact.stopped} today={todayDateString()} />
+      </div>
+    </div>
+  )
 }

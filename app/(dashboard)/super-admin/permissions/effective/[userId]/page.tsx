@@ -1,9 +1,12 @@
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { ErrorState } from '@/components/hmm/list-states'
 import { EffectivePermissionsTable, roleLabel, type EffectiveRow } from '../effective-permissions-table'
 import { withPlainNames, type CatalogRow } from '@/lib/permissions-catalog'
+import { BackLink, Pill } from '../../perm-ui'
 
+// A person's full breakdown (portal redesign, HMM-346): every permission, the
+// result and the layer that decided it, including the Delegated layer.
 export default async function EffectivePermissionsPage({
   params,
 }: {
@@ -29,35 +32,31 @@ export default async function EffectivePermissionsPage({
   // shared table, which the redesigned Champion panel on preview also uses.
   const effectiveRows = withPlainNames((rows ?? []) as EffectiveRow[], (catalog ?? []) as CatalogRow[])
 
-  const backHref = user.role === 'champion' ? `/super-admin/champions/${userId}` : '/super-admin/champions'
+  const backHref = user.role === 'champion' ? `/super-admin/champions/${userId}` : `/super-admin/gatekeepers/${userId}`
+  const backLabel = `Back to ${user.full_name}`
 
   return (
-    <div className="p-8 max-sm:p-4 font-[family-name:var(--font-inter)]">
-      <Link href={backHref} className="text-[13px] font-semibold text-[#1E4BB8] hover:underline">
-        ← Back to {user.role === 'champion' ? user.full_name : 'Champions'}
-      </Link>
-      <h1 className="mt-3 text-[22px] font-bold tracking-[-0.22px] text-[#0F172A] font-[family-name:var(--font-jakarta)]">
-        Effective Permissions
-      </h1>
-      <p className="mt-1 text-[13px] text-[#475569]">
-        {user.full_name} · <span className="capitalize">{roleLabel(user.role)}</span>
-        {!user.is_active && <span className="ml-2 text-[11px] text-[#DC2626]">(inactive)</span>}
-      </p>
-      <p className="mt-4 max-w-2xl text-[13px] leading-5 text-[#475569]">
-        For each permission below, the effective result and the layer that decided it —
-        an Individual Exception always wins over a Group setting, which always wins over
-        the Role Default.
-      </p>
-
-      <div className="mt-6">
-        {error ? (
-          <div className="rounded-xl bg-white p-12 text-center text-sm text-red-600 shadow-[0px_1px_1px_rgba(0,0,0,0.05)]">
-            This person&apos;s permissions couldn&apos;t be loaded. Please refresh the page and try again.
-          </div>
-        ) : (
-          <EffectivePermissionsTable rows={effectiveRows} roleName={roleLabel(user.role)} />
-        )}
+    <div className="flex flex-col gap-5">
+      <div>
+        <BackLink href={backHref}>{backLabel}</BackLink>
+        <div className="mt-2 flex flex-wrap items-center gap-2.5">
+          <h2 className="m-0 break-words font-[family-name:var(--font-inter)]! text-[22px] font-bold! tracking-[-0.02em]! text-hmm-ink">{user.full_name}</h2>
+          <span className="text-[13.5px] text-hmm-ink-2">{roleLabel(user.role)}</span>
+          {!user.is_active && <Pill tone="none">Inactive</Pill>}
+        </div>
+        <p className="m-0 mt-1 max-w-[70ch] text-[13.5px] text-hmm-ink-2">
+          Full breakdown: for each permission, the result and the layer that decided it. An individual exception wins over a
+          group setting, which wins over the role default. Delegated access is borrowed from a delegator for the delegation’s dates.
+        </p>
       </div>
+
+      {error ? (
+        <div className="hmm-card hover:transform-none!">
+          <ErrorState title="We couldn’t load this person’s permissions" text="Please refresh the page to try again." />
+        </div>
+      ) : (
+        <EffectivePermissionsTable rows={effectiveRows} roleName={roleLabel(user.role)} theme="hmm" />
+      )}
     </div>
   )
 }

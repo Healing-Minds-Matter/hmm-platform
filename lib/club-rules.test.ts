@@ -31,12 +31,12 @@ function fakeDeps(existingClubs: ExistingClub[] = []) {
 }
 
 describe('validateClubFields', () => {
-  const base = { name: 'Rotaract Club of Colombo', code: 'RAC-001', address: 'Colombo 03' }
+  const base = { name: 'Rotaract Club of Colombo', code: 'RAC-001', address: 'Colombo 03', district: 'Colombo' }
 
   it('accepts a valid club and trims values', () => {
     expect(validateClubFields({ ...base, name: '  Rotaract Club of Colombo ', description: '' })).toEqual({
       club: {
-        name: 'Rotaract Club of Colombo', club_code: 'RAC-001', location: 'Colombo 03',
+        name: 'Rotaract Club of Colombo', club_code: 'RAC-001', location: 'Colombo 03', district: 'Colombo',
         description: null, contact_email: null, contact_phone: null,
       },
     })
@@ -46,6 +46,15 @@ describe('validateClubFields', () => {
     expect(validateClubFields({ ...base, code: ' ' })).toEqual({ error: 'Club code is required.', field: 'club_code' })
     expect(validateClubFields({ ...base, name: '' })).toEqual({ error: 'Club name is required.', field: 'name' })
     expect(validateClubFields({ ...base, address: undefined })).toEqual({ error: 'Address is required.', field: 'location' })
+  })
+
+  it('requires a district from the list and stores its usual spelling', () => {
+    expect(validateClubFields({ ...base, district: ' ' })).toEqual({ error: 'District is required.', field: 'district' })
+    expect(validateClubFields({ ...base, district: 'Negombo' })).toEqual({
+      error: 'Choose one of the 25 Sri Lanka districts or Maldives.', field: 'district',
+    })
+    const r = validateClubFields({ ...base, district: 'nuwara eliya' })
+    expect('club' in r && r.club.district).toBe('Nuwara Eliya')
   })
 
   it('rejects a badly formed contact email', () => {
@@ -115,8 +124,8 @@ describe('createClubsFromCsv', () => {
   it('check: marks valid rows ready and saves nothing', async () => {
     const deps = fakeDeps()
     const result = await createClubsFromCsv(upload(`${HEADER}
-Rotaract Club of Colombo,RAC-001,Colombo,,,
-Rotaract Club of Kandy,RAC-002,,,,`), deps, 'check')
+Rotaract Club of Colombo,RAC-001,Colombo,Colombo,,,
+Rotaract Club of Kandy,RAC-002,,Colombo,,,`), deps, 'check')
     expect(result).toEqual({
       results: [
         { row: 2, label: 'Rotaract Club of Colombo', status: 'ready' },
@@ -130,8 +139,8 @@ Rotaract Club of Kandy,RAC-002,,,,`), deps, 'check')
   it('save: creates every row of a valid file', async () => {
     const deps = fakeDeps()
     const result = await createClubsFromCsv(upload(`${HEADER}
-Rotaract Club of Colombo,RAC-001,"12 Galle Rd, Colombo 03",colombo@example.com,077 123 4567,City club
-Rotaract Club of Kandy,RAC-002,Kandy,,,`), deps, 'save')
+Rotaract Club of Colombo,RAC-001,"12 Galle Rd, Colombo 03",Colombo,colombo@example.com,077 123 4567,City club
+Rotaract Club of Kandy,RAC-002,Kandy,Colombo,,,`), deps, 'save')
 
     expect(result).toEqual({
       results: [
@@ -140,7 +149,7 @@ Rotaract Club of Kandy,RAC-002,Kandy,,,`), deps, 'save')
       ],
     })
     expect(deps.insertClub).toHaveBeenCalledWith({
-      name: 'Rotaract Club of Colombo', club_code: 'RAC-001', location: '12 Galle Rd, Colombo 03',
+      name: 'Rotaract Club of Colombo', club_code: 'RAC-001', location: '12 Galle Rd, Colombo 03', district: 'Colombo',
       contact_email: 'colombo@example.com', contact_phone: '+94771234567', description: 'City club',
     })
     expect(deps.onCreated).toHaveBeenCalledTimes(2)
@@ -154,15 +163,15 @@ Rotaract Club of Kandy,RAC-002,Kandy,,,`), deps, 'save')
 
   it('accepts a re-uploaded "failed rows" file and ignores its problem column', async () => {
     const result = await createClubsFromCsv(upload(`${HEADER},problem
-Club A,RAC-1,Colombo,,,Address is required.`), fakeDeps(), 'save')
+Club A,RAC-1,Colombo,Colombo,,,Address is required.`), fakeDeps(), 'save')
     expect(result).toEqual({ results: [{ row: 2, label: 'Club A', status: 'created' }] })
   })
 
   it('reports each missing required field on its own row', async () => {
     const result = await createClubsFromCsv(upload(`${HEADER}
-,RAC-1,Colombo,,,
-Club A,,Colombo,,,
-Club B,RAC-3,,,,`), fakeDeps(), 'check')
+,RAC-1,Colombo,Colombo,,,
+Club A,,Colombo,Colombo,,,
+Club B,RAC-3,,Colombo,,,`), fakeDeps(), 'check')
     expect('results' in result && result.results).toEqual([
       { row: 2, label: '(no name)', status: 'failed', error: 'Club name is required.' },
       { row: 3, label: 'Club A', status: 'failed', error: 'Club code is required.' },
@@ -171,9 +180,9 @@ Club B,RAC-3,,,,`), fakeDeps(), 'check')
   })
 
   const DUPLICATES = `${HEADER}
-Club A,RAC-1,Colombo,,,
-Club B,rac-1,Colombo,,,
-club a,RAC-3,Colombo,,,`
+Club A,RAC-1,Colombo,Colombo,,,
+Club B,rac-1,Colombo,Colombo,,,
+club a,RAC-3,Colombo,Colombo,,,`
 
   it('check: points duplicates within the file at the earlier row', async () => {
     const result = await createClubsFromCsv(upload(DUPLICATES), fakeDeps(), 'check')
@@ -199,8 +208,8 @@ club a,RAC-3,Colombo,,,`
   it('rejects rows that clash with clubs already in the system', async () => {
     const deps = fakeDeps([{ name: 'Rotaract Club of Galle', club_code: 'RAC-009' }])
     const result = await createClubsFromCsv(upload(`${HEADER}
-New Club,rac-009,Galle,,,
-rotaract club of galle,RAC-010,Galle,,,`), deps, 'save')
+New Club,rac-009,Galle,Colombo,,,
+rotaract club of galle,RAC-010,Galle,Colombo,,,`), deps, 'save')
     expect('results' in result && result.results).toEqual([
       { row: 2, label: 'New Club', status: 'failed', error: 'Club code "rac-009" is already taken. Please choose a unique code.' },
       { row: 3, label: 'rotaract club of galle', status: 'failed', error: 'A club with that name already exists.' },
@@ -210,8 +219,8 @@ rotaract club of galle,RAC-010,Galle,,,`), deps, 'save')
 
   it('rejects a bad email and a bad phone number', async () => {
     const result = await createClubsFromCsv(upload(`${HEADER}
-Club A,RAC-1,Colombo,club@,,
-Club B,RAC-2,Colombo,,123,`), fakeDeps(), 'check')
+Club A,RAC-1,Colombo,Colombo,club@,,
+Club B,RAC-2,Colombo,Colombo,,123,`), fakeDeps(), 'check')
     expect('results' in result && result.results.map(r => r.error)).toEqual([
       'Enter a valid contact email, e.g. club@example.com.',
       expect.stringMatching(/^Enter a valid phone number/),
@@ -221,16 +230,16 @@ Club B,RAC-2,Colombo,,123,`), fakeDeps(), 'check')
   it('ignores blank lines and reports real file line numbers', async () => {
     const result = await createClubsFromCsv(upload(`${HEADER}
 
-Club A,RAC-1,Colombo,,,
+Club A,RAC-1,Colombo,Colombo,,,
 
-Club B,,Colombo,,,
+Club B,,Colombo,Colombo,,,
 `), fakeDeps(), 'check')
     expect('results' in result && result.results.map(r => [r.row, r.status])).toEqual([[3, 'ready'], [5, 'failed']])
   })
 
   it('flags a row with an unquoted comma instead of shifting its columns', async () => {
     const result = await createClubsFromCsv(upload(`${HEADER}
-Club A,RAC-1,12 Galle Rd, Colombo 03,,,`), fakeDeps(), 'check')
+Club A,RAC-1,12 Galle Rd,Colombo, Colombo 03,,,`), fakeDeps(), 'check')
     expect('results' in result && result.results[0].error).toBe(
       'This row has more columns than the header. Put quotes around any value that contains a comma.'
     )
@@ -240,8 +249,8 @@ Club A,RAC-1,12 Galle Rd, Colombo 03,,,`), fakeDeps(), 'check')
     const deps = fakeDeps()
     vi.mocked(deps.insertClub).mockResolvedValueOnce({ error: 'A club with that name already exists.' })
     const result = await createClubsFromCsv(upload(`${HEADER}
-Club A,RAC-1,Colombo,,,
-Club B,RAC-2,Colombo,,,`), deps, 'save')
+Club A,RAC-1,Colombo,Colombo,,,
+Club B,RAC-2,Colombo,Colombo,,,`), deps, 'save')
     expect(result).toEqual({
       results: [
         { row: 2, label: 'Club A', status: 'failed', error: 'A club with that name already exists.' },
@@ -253,10 +262,10 @@ Club B,RAC-2,Colombo,,,`), deps, 'save')
 
   describe('in batches (one request per few rows)', () => {
     const FILE = `${HEADER}
-Club A,RAC-1,Colombo,,,
-Club B,RAC-2,,,,
-Club C,rac-1,Kandy,,,
-Club D,RAC-4,Galle,,,`
+Club A,RAC-1,Colombo,Colombo,,,
+Club B,RAC-2,,Colombo,,,
+Club C,rac-1,Kandy,Colombo,,,
+Club D,RAC-4,Galle,Colombo,,,`
 
     it('check: reports only the batch, but still sees duplicates from earlier batches', async () => {
       const deps = fakeDeps()

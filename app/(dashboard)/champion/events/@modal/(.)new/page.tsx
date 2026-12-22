@@ -1,7 +1,10 @@
 import { redirect } from 'next/navigation'
 import { loginPath } from '@/lib/login-redirect.server'
 import { createClient } from '@/lib/supabase/server'
-import { NewChampionEventModal } from './new-event-modal'
+import { mayScheduleEvents } from '@/lib/champion/permissions.server'
+import { ChampionEventSheetModal, NoEventPermissionModal } from '../../event-sheet'
+
+export const metadata = { title: 'Schedule Event — HMM Champion' }
 
 export default async function InterceptedNewChampionEventPage() {
   const supabase = await createClient()
@@ -14,9 +17,10 @@ export default async function InterceptedNewChampionEventPage() {
     .eq('id', user.id)
     .single()
   if (!profile?.club_id) return null
+  if (!(await mayScheduleEvents(supabase))) return <NoEventPermissionModal />
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const club = profile.clubs as any
 
-  return <NewChampionEventModal club={{ id: club.id, name: club.name }} />
+  return <ChampionEventSheetModal ownClub={{ id: club.id, name: club.name }} />
 }

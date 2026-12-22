@@ -1,7 +1,12 @@
 import { notFound, redirect } from 'next/navigation'
 import { loginPath } from '@/lib/login-redirect.server'
 import { createClient } from '@/lib/supabase/server'
+import { myGatekeeperPermissions } from '@/lib/champion/permissions.server'
+import { NoPermissionSheet } from '@/components/champion-gatekeepers/no-permission'
 import { ReactivateGatekeeperModal } from './reactivate-gatekeeper-modal'
+
+// Tab title while this sheet is open (as HMM-508 on Super Admin).
+export const metadata = { title: 'Reactivate Gatekeeper — HMM Champion' }
 
 export default async function InterceptedReactivateGatekeeperPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -15,10 +20,11 @@ export default async function InterceptedReactivateGatekeeperPage({ params }: { 
     .eq('id', user.id)
     .single()
   if (!callerProfile?.club_id) return null
+  if (!(await myGatekeeperPermissions(supabase)).deactivate) return <NoPermissionSheet form="reactivate" />
 
   const { data: gatekeeper } = await supabase
     .from('profiles')
-    .select('id, full_name, email, club_id, is_active')
+    .select('id, full_name, email, gatekeeper_code, club_id, is_active')
     .eq('id', id)
     .eq('role', 'gatekeeper')
     .eq('club_id', callerProfile.club_id)
@@ -32,7 +38,7 @@ export default async function InterceptedReactivateGatekeeperPage({ params }: { 
 
   return (
     <ReactivateGatekeeperModal
-      gatekeeper={{ id: gatekeeper.id, full_name: gatekeeper.full_name, email: gatekeeper.email, club_id: gatekeeper.club_id }}
+      gatekeeper={{ id: gatekeeper.id, full_name: gatekeeper.full_name, email: gatekeeper.email, gatekeeper_code: gatekeeper.gatekeeper_code, club_id: gatekeeper.club_id }}
       currentClub={ownClub}
       activeClubs={ownClub ? [ownClub] : []}
     />

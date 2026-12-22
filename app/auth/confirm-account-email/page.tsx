@@ -1,3 +1,4 @@
+import { AuthFrame } from '@/components/auth/auth-frame'
 import { ConfirmAccountEmailForm } from './confirm-account-email-form'
 
 export const metadata = { title: 'Confirm Email Address — HMM Platform' }
@@ -13,8 +14,9 @@ export default async function ConfirmAccountEmailPage({
 }) {
   const { token } = await searchParams
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#F8FAFC] p-4 font-[family-name:var(--font-inter)]">
+    // Only Champions and Gatekeepers get these links; both see the Champion design.
+    <AuthFrame look="champion">
       <ConfirmAccountEmailForm token={typeof token === 'string' && token ? token : null} />
-    </main>
+    </AuthFrame>
   )
 }
