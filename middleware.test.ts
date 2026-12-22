@@ -180,3 +180,14 @@ describe('middleware: signed-out server actions (HMM-501)', () => {
     expect(res.headers.get('x-action-redirect')).toBeNull()
   })
 })
+
+describe('/which-portal (HMM-539)', () => {
+  it('signed out → page served', async () => {
+    s.signedIn = false
+    expect(location(await middleware(req('/which-portal?error=link_expired')))).toBeNull()
+  })
+  it.each([['champion', '/champion'], ['super_admin', '/super-admin']])('signed-in %s → own dashboard', async (role, home) => {
+    s.status = active(role)
+    expect(location(await middleware(req('/which-portal')))).toBe(home)
+  })
+})

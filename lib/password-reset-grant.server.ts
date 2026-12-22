@@ -2,6 +2,7 @@ import 'server-only'
 import { createHmac, timingSafeEqual } from 'crypto'
 import { cookies } from 'next/headers'
 import { createClient } from '@/lib/supabase/server'
+import { PORTAL_HINT_COOKIE, newLinkPath, type LinkProblem } from '@/lib/portals'
 
 // /reset-password sets a new password WITHOUT asking for the current one, so
 // it must only work for a session that really came from a reset-email link —
@@ -23,6 +24,12 @@ export const RESET_PORTAL_COOKIE = 'hmm_pw_reset_portal'
 // How long a session that came from a reset link may set a new password
 // (the link itself expires after 15 minutes — Supabase otp_expiry 900).
 export const RESET_GRANT_MAX_AGE_SECONDS = 30 * 60
+
+/** The page to ask for a new reset link on, for this browser (HMM-539). */
+export async function requestNewLinkPath(problem?: LinkProblem): Promise<string> {
+  const store = await cookies()
+  return newLinkPath({ requestedFrom: store.get(RESET_PORTAL_COOKIE)?.value, hint: store.get(PORTAL_HINT_COOKIE)?.value, problem })
+}
 
 function sign(payload: string): string {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY

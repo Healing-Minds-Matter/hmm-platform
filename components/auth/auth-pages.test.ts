@@ -57,6 +57,10 @@ describe('each page still calls the same server action and sends the same fields
     expect(read('app/(auth)/login/login-form.tsx')).not.toContain('defaultChecked')
   })
 
+  it('"Which portal do you use?" uses the theme colours, so it is readable in light and dark', () => {
+    expect(read('app/(auth)/which-portal/page.tsx')).not.toMatch(/#[0-9a-f]{3,8}\b|\b(bg|text|border)-(red|white|black)\b/i)
+  })
+
   it('every page is inside the shared frame', () => {
     for (const p of ['app/(auth)/layout.tsx', 'app/(champion-auth)/layout.tsx', 'app/reset-password/page.tsx', 'app/auth/set-up-account/page.tsx', 'app/auth/confirm-account-email/page.tsx', 'app/auth/confirm-email-change/page.tsx']) {
       expect(read(p), p).toMatch(/<AuthFrame[ >]/)
