@@ -81,6 +81,9 @@ export async function ReviewQueue({ portal, filter, theme = 'classic' }: { porta
             key={f.key}
             href={f.key === 'waiting' ? base : `${base}?show=${f.key}`}
             aria-current={f.key === filter ? 'page' : undefined}
+            // Redesigned pages: a filter changes the address in place and keeps
+            // the page where it is (router.replace with scroll: false).
+            {...(hmm ? { replace: true, scroll: false } : {})}
             className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
               hmm
                 ? f.key === filter ? 'border-hmm-amber bg-hmm-amber-tint text-hmm-amber-ink' : 'border-hmm-line-strong text-hmm-ink-2 hover:bg-hmm-subtle hover:text-hmm-ink'

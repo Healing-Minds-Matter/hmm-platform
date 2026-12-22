@@ -52,6 +52,14 @@ describe('ReviewQueue theme', () => {
     expect(container.innerHTML).not.toContain('bg-white')
   })
 
+  it("'hmm': a filter changes the address in place and keeps the page where it is; default unchanged", async () => {
+    render(await ReviewQueue({ portal: 'champion', filter: 'waiting', theme: 'hmm' }))
+    expect(links.props.map(l => [l.replace, l.scroll])).toEqual(Array(4).fill([true, false]))
+    cleanup(); links.props = []
+    render(await ReviewQueue({ portal: 'super_admin', filter: 'waiting' }))
+    expect(links.props.map(l => [l.replace, l.scroll])).toEqual(Array(4).fill([undefined, undefined]))
+  })
+
   it("no permission: the same message, in the theme's colours", async () => {
     perms.view = false
     render(await ReviewQueue({ portal: 'champion', filter: 'waiting', theme: 'hmm' }))
