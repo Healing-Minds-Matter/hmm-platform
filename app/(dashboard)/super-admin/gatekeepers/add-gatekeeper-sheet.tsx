@@ -21,6 +21,7 @@ import { todayDateString } from '@/lib/org-date'
 import { BTN_PRIMARY, BTN_SECONDARY, CONTROL, Icon, LABEL, SI, Sheet, SheetFooter, SheetHeader, SheetSection, TextField } from '../clubs/club-sheet'
 import { ClubSelect } from '../champions/club-select'
 import { BulkGatekeeperUpload } from './bulk-gatekeeper-upload'
+import { languageOptions } from './gatekeeper-languages'
 
 export interface Club { id: string; name: string; club_code: string | null }
 export interface Champion { id: string; full_name: string; club_id: string | null }
@@ -34,12 +35,6 @@ const ID = <><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy
 const MODES: { value: Mode; title: string; sub: string; icon: ReactNode }[] = [
   { value: 'single', title: 'Single Gatekeeper', sub: 'One person at a time', icon: SI.userPlus },
   { value: 'bulk', title: 'Bulk CSV Upload', sub: `Up to ${BULK_UPLOAD_MAX_ROWS}`, icon: SI.file },
-]
-
-const LANGUAGES = [
-  { value: 'en', label: 'English (Primary)' },
-  { value: 'si', label: 'Sinhala' },
-  { value: 'ta', label: 'Tamil' },
 ]
 
 const SEND_LATER_DONE =
@@ -254,15 +249,24 @@ export function LinkedChampions({ champions, clubId }: { champions: Champion[]; 
   )
 }
 
-/** Preferred Language: three choices in a row (radio buttons, same values as before). */
-export function LanguageChoice({ defaultValue = 'en' }: { defaultValue?: string }) {
+/** One column per option (static classes, so Tailwind keeps them). */
+const LANGUAGE_COLS = ['grid-cols-1', 'grid-cols-1', 'grid-cols-2', 'grid-cols-3']
+
+/**
+ * Preferred Language as radio buttons (same values as before). Only English is
+ * offered for now (see gatekeeper-languages.ts, HMM-507); a saved Sinhala or
+ * Tamil choice is still shown, selected.
+ */
+export function LanguageChoice({ defaultValue = 'en' }: { defaultValue?: string | null }) {
+  const options = languageOptions(defaultValue)
+  const selected = options.some(l => l.value === defaultValue) ? defaultValue : 'en'
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
       <legend className={`${LABEL} mb-1.5 p-0`}>Preferred Language</legend>
-      <div className="grid grid-cols-3 gap-1 rounded-xl border border-hmm-line-strong bg-hmm-surface p-1 max-sm:grid-cols-1">
-        {LANGUAGES.map(l => (
+      <div className={`grid ${LANGUAGE_COLS[options.length] ?? 'grid-cols-3'} gap-1 rounded-xl border border-hmm-line-strong bg-hmm-surface p-1 max-sm:grid-cols-1`}>
+        {options.map(l => (
           <label key={l.value} className="relative">
-            <input type="radio" name="preferred_language" value={l.value} defaultChecked={l.value === defaultValue} className="peer sr-only" />
+            <input type="radio" name="preferred_language" value={l.value} defaultChecked={l.value === selected} className="peer sr-only" />
             <span className="flex h-[34px] cursor-pointer items-center justify-center whitespace-nowrap rounded-lg px-2 text-[13px] font-medium text-hmm-ink-2 transition-colors hover:bg-hmm-subtle peer-checked:bg-hmm-amber-tint peer-checked:font-semibold peer-checked:text-hmm-amber-ink peer-focus-visible:outline-2 peer-focus-visible:outline-hmm-focus">
               {l.label}
             </span>
