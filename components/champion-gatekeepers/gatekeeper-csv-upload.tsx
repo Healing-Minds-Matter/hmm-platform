@@ -41,7 +41,7 @@ function Step({ n, state, title, children }: { n: number; state: StepState; titl
       <span
         aria-hidden="true"
         className={`z-[1] grid h-[30px] w-[30px] place-items-center rounded-full border-2 text-[13px] font-bold ${
-          state === 'done' ? 'border-hmm-ok bg-hmm-ok text-white'
+          state === 'done' ? 'border-hmm-ok bg-hmm-ok text-white [.hmm-dark_&]:text-hmm-page'
             : state === 'cur' ? 'border-hmm-amber bg-hmm-surface text-hmm-amber-ink shadow-[0_0_0_4px_var(--hmm-amber-tint)]'
               : 'border-hmm-line-strong bg-hmm-surface text-hmm-muted'
         }`}

@@ -13,8 +13,8 @@ export const LINK_BTN = `rounded-[2px] text-[12.5px] font-semibold text-hmm-link
 
 export const LABEL = 'text-[13px] font-semibold text-hmm-ink'
 const CONTROL_BASE = 'w-full min-w-0 border border-hmm-line-strong text-[13.5px] text-hmm-ink placeholder:text-hmm-placeholder focus:border-transparent focus:outline-2 focus:outline-solid focus:outline-hmm-focus aria-invalid:border-hmm-err aria-invalid:bg-hmm-err-soft'
-/** A text, email, phone or date box. */
-export const INPUT = `${CONTROL_BASE} h-10 rounded-xl bg-hmm-surface px-3`
+/** A text, email, phone or date box (color-scheme: the date box's calendar icon follows the theme). */
+export const INPUT = `${CONTROL_BASE} h-10 rounded-xl bg-hmm-surface px-3 [color-scheme:light] [.hmm-dark_&]:[color-scheme:dark]`
 /** A drop-down list. */
 export const SELECT = `${CONTROL_BASE} h-[42px] cursor-pointer appearance-none rounded-xl bg-hmm-surface bg-[length:12px] bg-[right_13px_center] bg-no-repeat pr-[34px] pl-3 [&_option]:text-hmm-ink`
 export const CHEVRON = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")`
