@@ -83,6 +83,9 @@ describe('the forms send the same fields as before', () => {
       currentClub: { id: 'c1', name: 'ZZ Club', is_active: true }, activeClubs: [{ id: 'c1', name: 'ZZ Club' }],
     }))
     expect(names(html)).toEqual(['gatekeeper_id', 'club_id'])
+    // Closing it never leaves the Champion portal.
+    expect(read(REACTIVATE)).toContain('router.push(`/champion/gatekeepers/${gatekeeper.id}`)')
+    expect(read(REACTIVATE)).not.toContain('push(`/super-admin')
     expect(html).toContain('Confirm or change the club before restoring access.')
   })
 

@@ -4,7 +4,8 @@
 // folder in redesign step 4b (only the Champion portal used it; Super Admins
 // use super-admin/gatekeepers/[id]/reactivate/reactivate-gatekeeper-sheet.tsx).
 // Only the look changed: same club choice, checks, server action and
-// messages, and the same page to go back to when opened as a page.
+// messages. Opened as a page, it goes back to the Champion's Gatekeeper page
+// (it used to go to the Super Admin one).
 
 import { useActionState, useEffect } from 'react'
 import { useSubmitWithoutReset } from '@/hooks/use-submit-without-reset'
@@ -38,7 +39,7 @@ export function ReactivateGatekeeperForm({
   onClose?: () => void
 }) {
   const router = useRouter()
-  const close = onClose ?? (() => router.push(`/super-admin/gatekeepers/${gatekeeper.id}`))
+  const close = onClose ?? (() => router.push(`/champion/gatekeepers/${gatekeeper.id}`))
   const [state, formAction, isPending] = useActionState(reactivateGatekeeperAction, null)
   const fe = useFormErrors(state)
   const { bindForm, onSubmit: checkThen } = fe
