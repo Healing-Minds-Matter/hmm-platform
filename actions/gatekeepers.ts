@@ -19,6 +19,7 @@ import { todayDateString } from '@/lib/org-date'
 import { TYPE_COLUMNS, type CertificationTypeRow } from '@/lib/certification-types'
 import { describeCertError, validateAward } from '@/lib/certificates'
 import { requireClubScope, requireRole, type Caller } from '@/lib/auth/guards.server'
+import { GATEKEEPER_PERMISSIONS, requirePermission } from '@/lib/auth/permissions.server'
 import { isEmailAvailable, requestAccountEmailChange } from '@/lib/email-change.server'
 import { dbErrorState, logDbError } from '@/lib/db-errors'
 import { parseNewGatekeeper } from '@/lib/validation/gatekeeper'
@@ -215,6 +216,8 @@ async function resolveScopedClubId(
     return { error: guard.message }
   }
   const caller = guard.caller
+  const allowed = await requirePermission(caller, { anyOf: [GATEKEEPER_PERMISSIONS.add], doing: 'add Gatekeepers', entityType: 'gatekeeper' })
+  if (!allowed.ok) return { error: allowed.message }
   if (caller.role === 'champion') {
     if (!caller.clubId) return { error: 'Your account has no assigned club.' }
     return { clubId: caller.clubId }
@@ -336,6 +339,9 @@ export async function createGatekeepersBulkAction(
     return { error: guard.message }
   }
   const caller = guard.caller
+  // Both steps: a Champion who may not import can't use the check step to look up accounts either.
+  const allowed = await requirePermission(caller, { anyOf: [GATEKEEPER_PERMISSIONS.bulkImport], doing: 'import Gatekeepers', entityType: 'gatekeeper' })
+  if (!allowed.ok) return { error: allowed.message }
   const user = { id: caller.id }
   // A Champion's rows are always scoped to their own club regardless of any
   // club_id column in the CSV — same rule as the single-gatekeeper form. A
@@ -453,7 +459,7 @@ export async function updateGatekeeperAction(
   const preferredLanguage = (formData.get('preferred_language') as string | null) || 'en'
   const clubId   = formData.get('club_id') as string | null
 
-  const target = await guardGatekeeperTarget(gatekeeperId, 'edit')
+  const target = await guardGatekeeperTarget(gatekeeperId, 'edit', [GATEKEEPER_PERMISSIONS.edit])
   if ('error' in target) return { error: target.error }
   const { caller } = target
   const supabase = caller.supabase
@@ -564,9 +570,9 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 // Shared check for actions on an existing Gatekeeper: an active Super Admin,
-// or an active Champion of that Gatekeeper's club. The Gatekeeper and their
-// club are looked up here, never taken from the form.
-async function guardGatekeeperTarget(gatekeeperId: string, verb: string):
+// or an active Champion of that Gatekeeper's club holding one of `anyOf`. The
+// Gatekeeper and their club are looked up here, never taken from the form.
+async function guardGatekeeperTarget(gatekeeperId: string, verb: string, anyOf: readonly string[], doing = `${verb} Gatekeepers`):
   Promise<{ caller: Caller; clubId: string | null } | { error: string }> {
   const guard = await requireRole(['super_admin', 'champion'], `Only Super Admins and Champions can ${verb} Gatekeepers.`)
   if (!guard.ok) {
@@ -579,6 +585,8 @@ async function guardGatekeeperTarget(gatekeeperId: string, verb: string):
   if (!target || target.role !== 'gatekeeper') return { error: 'Gatekeeper not found.' }
   const scope = requireClubScope(guard.caller, target.club_id)
   if (!scope.ok) return { error: scope.message }
+  const allowed = await requirePermission(guard.caller, { anyOf, doing, entityType: 'gatekeeper', entityId: gatekeeperId })
+  if (!allowed.ok) return { error: allowed.message }
   return { caller: guard.caller, clubId: target.club_id }
 }
 
@@ -588,7 +596,7 @@ export async function deactivateGatekeeperAction(
 ): Promise<GatekeeperActionState> {
   const gatekeeperId = formData.get('gatekeeper_id') as string
 
-  const target = await guardGatekeeperTarget(gatekeeperId, 'deactivate')
+  const target = await guardGatekeeperTarget(gatekeeperId, 'deactivate', [GATEKEEPER_PERMISSIONS.deactivate])
   if ('error' in target) return { error: target.error }
   const { caller } = target
 
@@ -618,7 +626,7 @@ export async function reactivateGatekeeperAction(
   const gatekeeperId    = formData.get('gatekeeper_id') as string
   const confirmedClubId = formData.get('club_id') as string | null
 
-  const target = await guardGatekeeperTarget(gatekeeperId, 'reactivate')
+  const target = await guardGatekeeperTarget(gatekeeperId, 'reactivate', [GATEKEEPER_PERMISSIONS.deactivate])
   if ('error' in target) return { error: target.error }
   const { caller } = target
   const supabase = caller.supabase
@@ -672,7 +680,8 @@ export async function resendGatekeeperInviteAction(
 ): Promise<GatekeeperActionState> {
   const gatekeeperId = formData.get('gatekeeper_id') as string
 
-  const target = await guardGatekeeperTarget(gatekeeperId, 'invite')
+  const target = await guardGatekeeperTarget(gatekeeperId, 'invite',
+    [GATEKEEPER_PERMISSIONS.add, GATEKEEPER_PERMISSIONS.bulkImport], 'resend invites')
   if ('error' in target) return { error: target.error }
   const { caller } = target
 

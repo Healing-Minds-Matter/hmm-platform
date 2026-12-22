@@ -74,7 +74,7 @@ beforeEach(() => {
       p(CH_A, 'champion', CLUB_A), p(CH_B, 'champion', CLUB_B), p(CH_A_OFF, 'champion', CLUB_A, { is_active: false }),
       p(GK_NEW, 'gatekeeper', CLUB_A), p(GK_USED, 'gatekeeper', CLUB_A), p(GK_B, 'gatekeeper', CLUB_B),
     ],
-  })
+  }, { cert_can: () => ({ data: true, error: null }) })
 })
 
 const edit = (gk: string, email: string) => form({
