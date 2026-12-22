@@ -270,7 +270,7 @@ function ModeCards({ value, onChange }: { value: Mode; onChange: (m: Mode) => vo
             </span>
             <span className="flex min-w-0 flex-1 flex-col">
               <b className="text-[13.5px] font-bold text-hmm-ink max-[400px]:text-[12.5px]">{m === 'single' ? T.single : T.bulk}</b>
-              {m === 'bulk' && <small className="text-[12px] text-hmm-muted">{fill(T.bulkLimit, { n: BULK_UPLOAD_MAX_ROWS })}</small>}
+              <small className="text-[12px] text-hmm-muted">{m === 'single' ? T.singleHint : fill(T.bulkLimit, { n: BULK_UPLOAD_MAX_ROWS })}</small>
             </span>
           </button>
         )

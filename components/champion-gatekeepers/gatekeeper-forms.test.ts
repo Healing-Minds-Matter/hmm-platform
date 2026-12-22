@@ -126,7 +126,8 @@ describe('CSV upload: restyled only', () => {
   it('Add Gatekeeper still has its Bulk CSV Upload tab', () => {
     const html = renderToStaticMarkup(h(CreateGatekeeperForm, { clubName: 'ZZ Club', redirectPath: '/x', certTypes: [] }))
     expect(html).toMatch(/role="tab"[^>]*>.*Bulk CSV Upload/)
-    expect(html).toContain('Up to 50')
+    expect(html).toContain('Fill in a form')
+    expect(html).toContain('Up to 50 at once')
     expect(read(ADD)).toContain('<GatekeeperCsvUpload clubName={clubName} onClose={close} />')
   })
 })
