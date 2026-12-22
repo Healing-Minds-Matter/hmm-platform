@@ -146,3 +146,37 @@ describe('middleware: Super Admins need two-step verification (Review Finding 8)
     expect(location(await middleware(req('/mfa')))).toBe('/login')
   })
 })
+
+describe('middleware: signed-out server actions (HMM-501)', () => {
+  const action = { method: 'POST', headers: { 'next-action': 'abc' } }
+  beforeEach(() => { s.signedIn = false })
+
+  it.each([
+    ['/super-admin/permissions', '/login'],
+    ['/champion/gatekeepers', '/champion/login'],
+  ])('%s → not run; the browser is told to open %s', async (path, login) => {
+    const res = await middleware(req(path, action))
+    expect(res.status).toBe(200)
+    expect(res.headers.get('x-action-redirect')).toBe(`${login};push`)
+    expect(location(res)).toBeNull()
+    // The request stops here: this header would pass it on to the action.
+    expect(res.headers.get('x-middleware-next')).toBeNull()
+    expect(res.headers.get('content-security-policy')).toBeTruthy()
+  })
+
+  it.each([
+    ['opening a page', { method: 'GET' }],
+    ['a page request that only carries the action header', { method: 'GET', headers: { 'next-action': 'abc' } }],
+    ['a POST that is not a server action', { method: 'POST' }],
+  ])('%s → ordinary redirect to login', async (_label, init) => {
+    const res = await middleware(req('/super-admin/permissions', init))
+    expect(location(res)).toBe('/login')
+    expect(res.headers.get('x-action-redirect')).toBeNull()
+  })
+
+  it('signing in (an action on a public page) → still runs', async () => {
+    const res = await middleware(req('/login', action))
+    expect(res.headers.get('x-middleware-next')).toBe('1')
+    expect(res.headers.get('x-action-redirect')).toBeNull()
+  })
+})

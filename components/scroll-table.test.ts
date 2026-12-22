@@ -151,7 +151,15 @@ describe('Super Admin tables on phones (Fix Q2)', () => {
 // table (step 3) has fewer columns and tighter cells on phones, and the
 // Gatekeepers list (step 4) turns each row into a card on phones. Both only
 // scroll if they still can't fit, in a named, keyboard-reachable box.
-const CHAMPION_TABLE_FILES: string[] = []
+// Champion tables that scroll sideways with their first column pinned, as the
+// Super Admin lists they copy: the Certifications Types table (Champion
+// redesign 8), the Events List view (Champion redesign 10, date column pinned)
+// and the Learning Resources list view (Champion redesign 14).
+const CHAMPION_TABLE_FILES: string[] = [
+  'app/(dashboard)/champion/certifications/types-parts.tsx',
+  'app/(dashboard)/champion/events/events-page.tsx',
+  'app/(dashboard)/champion/resources/resources-list.tsx',
+]
 
 describe('Champion tables and pages on phones (Fix Q3)', () => {
   it.each([...CHAMPION_TABLE_FILES, ...SHARED_WITH_CHAMPION])('%s: every table is inside ScrollTable', file => {
@@ -190,5 +198,24 @@ describe('Champion tables and pages on phones (Fix Q3)', () => {
       }
     }
     expect(wide).toEqual([])
+  })
+})
+
+// HMM-505: at 1280 px with the sidebar open, the Super Admin lists are wider
+// than the page. They must scroll inside their own card on every screen size,
+// not push the whole page sideways.
+describe('Super Admin tables on laptops (HMM-505)', () => {
+  it.each([
+    // The shared pinned-table theme (Resources, club and champion pages) and the lists' own copies.
+    'components/hmm/club-page-parts.tsx',
+    'app/(dashboard)/super-admin/clubs/clubs-list.tsx',
+    'app/(dashboard)/super-admin/champions/champions-list.tsx',
+    'app/(dashboard)/super-admin/gatekeepers/gatekeepers-list.tsx',
+    'app/(dashboard)/super-admin/certifications/types-list.tsx',
+    'app/(dashboard)/super-admin/certifications/reviews/reviews-table.tsx',
+    'app/(dashboard)/super-admin/certifications/audit/page.tsx',
+    'app/(dashboard)/super-admin/certifications/[id]/type-versions.tsx',
+  ])('%s: its table scrolls at every width', file => {
+    expect(readFileSync(file, 'utf8')).toMatch(/['" ]overflow-x-auto['" ]/)
   })
 })
