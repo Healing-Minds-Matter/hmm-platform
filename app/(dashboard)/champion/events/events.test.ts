@@ -299,6 +299,17 @@ describe('the event panel, and New / Edit (redesign 11)', () => {
     expect(nav.push).toHaveBeenLastCalledWith('/champion/events?year=2026&month=12', { scroll: false })
   })
 
+  it('Registrations: "n / max" and a bar only when a maximum is set (prototype)', async () => {
+    await show({ ...selected, max_participants: 20, can_manage: false })
+    const panel = screen.getByRole('dialog', { name: 'ZZ Evening talk' })
+    expect(within(panel).getByText('Registrations (1) — people from your club')).toBeTruthy()
+    expect([...panel.querySelectorAll('span')].some(e => e.textContent === 'Registered from your club: 1 / 20')).toBe(true)
+    expect((panel.querySelector('[aria-hidden="true"] > i') as HTMLElement).style.width).toBe('5%')
+    cleanup()
+    await show({ ...selected, can_manage: false })
+    expect(screen.getByRole('dialog', { name: 'ZZ Evening talk' }).textContent).not.toContain('Registered from your club')
+  })
+
   it('Cancel Event asks first, sends the same action and shows its message when it fails', async () => {
     const { cancelEventAction } = await import('@/actions/events')
     const cancel = vi.mocked(cancelEventAction)
