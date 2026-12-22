@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 // Champion Events (Champion redesign 10): the calendar in Sri Lanka days,
 // "Coming up", filters and views in the web address with router.replace, and
-// opening / scheduling / editing exactly as before.
+// opening / scheduling / editing exactly as before. Redesign 11: the event
+// panel and the New / Edit sheet (same rules, actions and wording), and a
+// cancelled event opened by ?event=<id> opens nothing.
 import { readFileSync, readdirSync } from 'node:fs'
 import { createElement as h, type ReactElement } from 'react'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
@@ -27,7 +29,7 @@ vi.mock('next/link', () => ({
   },
 }))
 vi.mock('server-only', () => ({}))
-vi.mock('@/actions/events', () => ({ cancelEventAction: vi.fn() }))
+vi.mock('@/actions/events', () => ({ cancelEventAction: vi.fn(), createEventAction: vi.fn(), updateEventAction: vi.fn() }))
 vi.mock('@/lib/login-redirect.server', () => ({ loginPath: async () => '/champion/login' }))
 
 // ── A fake Supabase that records every query ────────────────────────────────
@@ -167,6 +169,13 @@ describe('loading (the Champion’s own session, plus the one club-names read as
     expect((await load({ event: 'theirs' })).props.selectedEvent).toMatchObject({ can_manage: false, club_name: 'Mine, Other' })
   })
 
+  it('a cancelled event opened by ?event=<id> opens nothing (no Edit or Cancel), as on the Super Admin page', async () => {
+    db.single = ev('mine', '2026-12-20T04:00:00Z', { created_by: 'me' })
+    await load({ event: 'mine' })
+    const opened = eventQueries().find(q => q.calls.some(c => c[0] === 'eq' && c[1] === 'id'))!
+    expect(opened.calls).toEqual(expect.arrayContaining([['eq', 'id', 'mine'], ['eq', 'is_cancelled', false]]))
+  })
+
   it('odd values in the address fall back to today', async () => {
     const page = await load({ month: 'abc', year: 'x' })
     expect(page.props.state).toMatchObject({ view: 'month' })
@@ -179,7 +188,7 @@ describe('loading (the Champion’s own session, plus the one club-names read as
       const src = readFileSync(`${DIR}/${f}`, 'utf8')
       expect(src, f).not.toMatch(/event_registration_counts|SERVICE_ROLE|SERVICE_KEY/)
       const sa = [...src.matchAll(/from\s+['"]@\/app\/\(dashboard\)\/super-admin\/events\/([^'"]+)['"]/g)].map(m => m[1])
-      expect(sa.every(m => ['date-grid', 'event-type', 'event-detail-panel'].includes(m)), `${f}: ${sa}`).toBe(true)
+      expect(sa.every(m => ['date-grid', 'event-type', 'event-detail-panel', 'edit-event-form'].includes(m)), `${f}: ${sa}`).toBe(true)
       expect((src.match(/createAdminClient\(\)/g) ?? []).length, f).toBe(f === 'page.tsx' ? 1 : 0)
     }
   })
@@ -253,5 +262,86 @@ describe('the page', () => {
     await show({ selectedEvent: { ...sel, can_manage: false } })
     expect(screen.queryByRole('link', { name: /Edit Event/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /Cancel Event/ })).toBeNull()
+    // QA gap (prototype): events they can't change say "View only".
+    expect(screen.getByText('View only')).toBeTruthy()
+    cleanup()
+    await show({ selectedEvent: { ...sel, can_manage: true } })
+    expect(screen.queryByText('View only')).toBeNull()
+  })
+})
+
+describe('the event panel, and New / Edit (redesign 11)', () => {
+  const now = '2026-12-18T08:30:00.000Z'
+  const base = ev('a', '2026-12-18T12:30:00Z', { title: 'ZZ Evening talk', ends_at: '2026-12-18T14:00:00Z', facilitator: 'ZZ Host' as never })
+  const selected = { ...base, registrants: [{ user_id: 'g1', full_name: 'ZZ Own Gatekeeper', role: 'gatekeeper', club_name: 'Mine', registered_at: '2026-12-01T04:00:00Z' }], registrantsScope: 'own_club' as const }
+  const show = async (sel: object) => {
+    const { ChampionEventsPage } = await import('./events-page')
+    return render(h(ChampionEventsPage, {
+      state: S, headerLine: '', events: [], clubs: [], typeCounts: {}, totalCount: 0, upcoming: null, selectedEvent: sel, nowIso: now,
+    } as never))
+  }
+  beforeEach(() => { nav.push.mockClear() })
+  afterEach(cleanup)
+
+  it('today’s wording in the side panel; Close goes back to the same calendar position', async () => {
+    await show({ ...selected, can_manage: false })
+    const panel = screen.getByRole('dialog', { name: 'ZZ Evening talk' })
+    for (const t of ['Date & Time', 'Venue', 'Clubs', 'Facilitator', 'Maximum Participants', 'Not specified', 'Registrations (1) — people from your club', 'ZZ Own Gatekeeper', 'ZZ Host'])
+      expect(within(panel).getByText(t)).toBeTruthy()
+    expect(within(panel).getByText(/^Friday, (December 18, 2026|18 December 2026)/)).toBeTruthy()
+    act(() => { fireEvent.click(within(panel).getAllByRole('button', { name: 'Close' })[1]) })
+    expect(nav.push).toHaveBeenLastCalledWith('/champion/events?year=2026&month=12', { scroll: false })
+  })
+
+  it('Cancel Event asks first, sends the same action and shows its message when it fails', async () => {
+    const { cancelEventAction } = await import('@/actions/events')
+    const cancel = vi.mocked(cancelEventAction)
+    cancel.mockResolvedValueOnce({ error: 'ZZ refused by the server' } as never)
+    await show({ ...selected, can_manage: true })
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Cancel Event' })) })
+    const ask = screen.getByRole('alertdialog', { name: 'Cancel this event?' })
+    await act(async () => { fireEvent.click(within(ask).getByRole('button', { name: 'Yes, Cancel Event' })) })
+    expect((cancel.mock.calls[0][1] as FormData).get('event_id')).toBe('a')
+    expect(within(ask).getByText('ZZ refused by the server')).toBeTruthy()
+    expect(nav.push).not.toHaveBeenCalled()
+    cancel.mockResolvedValueOnce({ success: true } as never)
+    await act(async () => { fireEvent.click(within(ask).getByRole('button', { name: 'Yes, Cancel Event' })) })
+    expect(nav.push).toHaveBeenLastCalledWith('/champion/events?year=2026&month=12', { scroll: false })
+  })
+
+  it('the sheet: today’s headings, labels and field names; the club is their own, read-only', async () => {
+    const { ChampionEventSheetModal } = await import('./event-sheet')
+    render(h(ChampionEventSheetModal, { ownClub: { id: 'mine', name: 'ZZ Practice Club' } }))
+    const sheet = screen.getByRole('dialog', { name: 'Schedule New Event' })
+    const form = sheet.querySelector('form')!
+    const names = new Set([...form.querySelectorAll('[name]')].map(e => e.getAttribute('name')))
+    for (const n of ['type', 'title', 'event_date', 'start_time', 'end_time', 'facilitator', 'venue', 'virtual_link', 'max_participants', 'description', 'club_scope', 'club_ids']) expect(names.has(n), n).toBe(true)
+    expect(new FormData(form).getAll('club_ids')).toEqual(['mine'])
+    expect(new FormData(form).get('club_scope')).toBe('selected')
+    expect(within(sheet).getByText('ZZ Practice Club')).toBeTruthy()
+    expect(within(sheet).getByText('Your club')).toBeTruthy()
+    expect(within(sheet).queryByRole('switch')).toBeNull()
+    for (const l of ['Event Title', 'Event Date', 'Start Time', 'End Time', 'Primary Facilitator', 'Venue / Location', 'Link', 'Maximum Participants', 'Description & Objectives'])
+      expect(within(sheet).getByLabelText(new RegExp('^' + l.replace(/[/&]/g, m => '\\' + m))), l).toBeTruthy()
+    expect(within(sheet).getByRole('button', { name: /Schedule Event/ })).toBeTruthy()
+    cleanup()
+    render(h(ChampionEventSheetModal, { ownClub: { id: 'mine', name: 'ZZ Practice Club' }, event: {
+      id: 'a', title: 'ZZ Evening talk', type: 'workshop', type_description: '', event_date: '2026-12-18', start_time: '18:00', end_time: '',
+      venue: 'Hall', facilitator: 'ZZ Host', virtual_link: '', max_participants: '', description: '', is_all_clubs: false, club_ids: ['mine'],
+    } }))
+    const edit = screen.getByRole('dialog', { name: 'Edit Event' })
+    expect((edit.querySelector('[name=event_id]') as HTMLInputElement).value).toBe('a')
+    expect(within(edit).getByRole('button', { name: /Save Changes/ })).toBeTruthy()
+  })
+
+  it('the same routes and loaders as before, now showing the Champion sheet', () => {
+    const read = (f: string) => readFileSync(`${DIR}/${f}`, 'utf8')
+    for (const f of ['new/page.tsx', '[id]/edit/page.tsx', '@modal/(.)new/page.tsx', '@modal/(.)[id]/edit/page.tsx']) {
+      const src = read(f)
+      expect(src, f).toMatch(/ChampionEventSheet(Modal|Standalone)/)
+      expect(src, f).not.toMatch(/create-event-form|edit-event-form|edit-event-modal|createAdminClient/)
+    }
+    for (const f of ['[id]/edit/page.tsx', '@modal/(.)[id]/edit/page.tsx']) expect(read(f), f).toMatch(/loadEventForEdit\(id, user\.id\)[\s\S]*notFound\(\)/)
+    expect(read('events-page.tsx')).not.toMatch(/EventDetailPanel/)
   })
 })

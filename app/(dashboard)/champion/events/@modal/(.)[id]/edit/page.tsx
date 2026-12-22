@@ -1,7 +1,7 @@
 import { notFound, redirect } from 'next/navigation'
 import { loginPath } from '@/lib/login-redirect.server'
 import { createClient } from '@/lib/supabase/server'
-import { EditEventModal } from '@/app/(dashboard)/super-admin/events/edit-event-modal'
+import { ChampionEventSheetModal } from '../../../event-sheet'
 import { loadEventForEdit } from '@/app/(dashboard)/super-admin/events/load-event-for-edit'
 
 export default async function InterceptedEditChampionEventPage({ params }: { params: Promise<{ id: string }> }) {
@@ -11,7 +11,7 @@ export default async function InterceptedEditChampionEventPage({ params }: { par
   if (!user) redirect(await loginPath())
 
   const props = await loadEventForEdit(id, user.id)
-  if (!props) notFound()
+  if (!props?.ownClub) notFound()
 
-  return <EditEventModal {...props} />
+  return <ChampionEventSheetModal event={props.event} ownClub={props.ownClub} />
 }
