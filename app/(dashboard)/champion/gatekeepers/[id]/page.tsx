@@ -1,6 +1,7 @@
 import { loginPath } from '@/lib/login-redirect.server'
 import { notFound, redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { myGatekeeperPermissions } from '@/lib/champion/permissions.server'
 import { CertificatesSection } from '@/components/certifications/certificates-section'
 import { GatekeeperStatusControls } from './gatekeeper-status-controls'
 import { ResendInviteButton } from '@/app/(dashboard)/super-admin/gatekeepers/[id]/resend-invite-button'
@@ -33,8 +34,11 @@ export default async function ChampionGatekeeperDetailPage({ params, searchParam
 
   if (!gatekeeper) notFound()
 
+  // Buttons for actions the Champion has no permission for are left out (HMM-551).
+  const may = await myGatekeeperPermissions(supabase)
   // Review Finding 2: an invite can only be resent before first sign-in.
-  const canResendInvite = gatekeeper.is_active && !(await hasSignedIn(id).catch(() => true))
+  // Whoever may add or import Gatekeepers may resend it (HMM-544).
+  const canResendInvite = (may.add || may.bulkImport) && gatekeeper.is_active && !(await hasSignedIn(id).catch(() => true))
 
   const summary = await loadCertSummary(supabase)
   const certs = summary.byHolder.get(gatekeeper.id) ?? []
@@ -53,9 +57,9 @@ export default async function ChampionGatekeeperDetailPage({ params, searchParam
       champion={{ full_name: callerProfile.full_name, email: callerProfile.email }}
       actions={(
         <>
-          {gatekeeper.is_active && <EditGatekeeperLink id={id} />}
+          {may.edit && gatekeeper.is_active && <EditGatekeeperLink id={id} />}
           {canResendInvite && <ResendInviteButton gatekeeperId={id} />}
-          <GatekeeperStatusControls gatekeeperId={id} isActive={gatekeeper.is_active} />
+          {may.deactivate && <GatekeeperStatusControls gatekeeperId={id} isActive={gatekeeper.is_active} />}
         </>
       )}
       certificates={<CertificatesSection holderId={id} holderName={gatekeeper.full_name} openRenew={renew} theme="hmm" />}

@@ -1,6 +1,7 @@
 import { loginPath } from '@/lib/login-redirect.server'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { myGatekeeperPermissions } from '@/lib/champion/permissions.server'
 import { awardableTypes } from '@/lib/certifications.server'
 import { todayDateString } from '@/lib/org-date'
 import { GatekeepersList } from '@/components/champion-gatekeepers/gatekeepers-list'
@@ -62,7 +63,7 @@ export default async function ChampionGatekeepersPage({
       .order('id')
       .range(from, to)
 
-  const [certTypes, mayRenew] = await Promise.all([awardableTypes(supabase), certCan(supabase, 'certifications.award')])
+  const [certTypes, mayRenew, may] = await Promise.all([awardableTypes(supabase), certCan(supabase, 'certifications.award'), myGatekeeperPermissions(supabase)])
   // The club's active Gatekeepers, for adding a certification to several at once
   // (Story 10.5 Sc07), read in batches so nobody past 1,000 is left out (HMM-442).
   const activeGatekeepers = certTypes?.length
@@ -145,6 +146,7 @@ export default async function ChampionGatekeepersPage({
       clubName={clubName}
       summaryTypes={summary.types}
       mayRenew={mayRenew}
+      may={may}
       bulk={certTypes && certTypes.length > 0
         ? { types: certTypes, people: activeGatekeepers.map(g => ({ id: g.id, name: g.full_name, code: g.gatekeeper_code, clubId: profile.club_id, clubName: null })), certs: bulkSummary?.byHolder ?? new Map(), certTypes: bulkSummary?.types ?? [] }
         : null}

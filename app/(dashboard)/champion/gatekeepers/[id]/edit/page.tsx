@@ -1,6 +1,8 @@
 import { notFound, redirect } from 'next/navigation'
 import { loginPath } from '@/lib/login-redirect.server'
 import { createClient } from '@/lib/supabase/server'
+import { myGatekeeperPermissions } from '@/lib/champion/permissions.server'
+import { NoPermissionPage } from '@/components/champion-gatekeepers/no-permission'
 import { loadCertSummary } from '@/lib/cert-summary.server'
 import { personCertStatus } from '@/lib/cert-summary'
 import { PanelPage } from '@/components/champion-gatekeepers/panel-ui'
@@ -21,6 +23,9 @@ export default async function EditGatekeeperPage({ params }: { params: Promise<{
     .single()
   if (!callerProfile?.club_id) redirect('/champion')
 
+  const may = await myGatekeeperPermissions(supabase)
+  if (!may.edit) return <NoPermissionPage form="edit" />
+
   const { data: gatekeeper } = await supabase
     .from('profiles')
     .select('id, full_name, email, phone, preferred_language, club_id, version, gatekeeper_code, is_active')
@@ -40,7 +45,7 @@ export default async function EditGatekeeperPage({ params }: { params: Promise<{
 
   return (
     <PanelPage>
-      <GatekeeperEditForm gatekeeper={gatekeeper} status={status} clubName={club?.name ?? 'Your Club'} />
+      <GatekeeperEditForm gatekeeper={gatekeeper} status={status} clubName={club?.name ?? 'Your Club'} canDeactivate={may.deactivate} />
     </PanelPage>
   )
 }

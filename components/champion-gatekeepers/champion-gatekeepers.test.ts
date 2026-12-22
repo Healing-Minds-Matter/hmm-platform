@@ -123,7 +123,7 @@ describe('behaviour kept (redesign changes the look only)', () => {
 
   it('Edit for active Gatekeepers and Reactivate for inactive ones, as before', () => {
     const src = read(LIST)
-    expect(src).toMatch(/\{g\.is_active \? \(\s*<Link href=\{`\$\{href\}\/edit`\}[\s\S]*?\) : \(\s*<Link href=\{`\$\{href\}\/reactivate`\}/)
+    expect(src).toMatch(/\{g\.is_active && may\.edit && \(\s*<Link href=\{`\$\{href\}\/edit`\}[\s\S]*?\{!g\.is_active && may\.deactivate && \(\s*<Link href=\{`\$\{href\}\/reactivate`\}/)
   })
 
   it('the quick view adds no way to edit, deactivate or reactivate', () => {

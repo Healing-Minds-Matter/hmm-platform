@@ -54,7 +54,7 @@ export type ChampionSelectedEvent = ChampionEvent & { can_manage: boolean; regis
 
 type Href = (o?: HrefOverrides) => string
 
-export function ChampionEventsPage({ state, headerLine, events, clubs, typeCounts, totalCount, upcoming, selectedEvent, nowIso }: {
+export function ChampionEventsPage({ state, headerLine, events, clubs, typeCounts, totalCount, upcoming, selectedEvent, canSchedule, nowIso }: {
   state: CalendarState
   /** "Next 30 days · 6 events · Updated 10:30 AM" */
   headerLine: string
@@ -65,6 +65,8 @@ export function ChampionEventsPage({ state, headerLine, events, clubs, typeCount
   /** null when it couldn't be loaded. */
   upcoming: { list: ChampionEvent[]; total: number } | null
   selectedEvent: ChampionSelectedEvent | null
+  /** May schedule, edit and cancel events; the server checks it again (HMM-551). */
+  canSchedule: boolean
   nowIso: string
 }) {
   const router = useRouter()
@@ -102,17 +104,16 @@ export function ChampionEventsPage({ state, headerLine, events, clubs, typeCount
       <PageHeader
         section={headerLine}
         title="Events"
-        actions={
-          // As before: shown to every Champion, same page and pop-up.
+        actions={canSchedule ? (
           <Link href={`${BASE_PATH}/new`} className={PRIMARY}>
             <Svg className="h-4 w-4">{EV_ICON.plus}</Svg>Schedule New Event
           </Link>
-        }
+        ) : undefined}
       />
 
       <p className="hmm-rise m-0 flex items-start gap-2.5 rounded-[14px] border border-[rgba(30,75,184,.18)] bg-[#EFF4FF] px-4 py-3 text-[13.5px] text-[#1E3A8A] [.hmm-dark_&]:border-[rgba(120,160,255,.25)] [.hmm-dark_&]:bg-[rgba(30,75,184,.18)] [.hmm-dark_&]:text-[#C7D7FB]">
         <Svg className="mt-0.5 h-[17px] w-[17px] flex-none">{EV_ICON.info}</Svg>
-        <span>You see events from every club. You can change only events you created for your own club.</span>
+        <span>You see events from every club.{canSchedule ? ' You can change only events you created for your own club.' : ''}</span>
       </p>
 
       {/* As in the prototype: search and filters above the calendar card, not inside it. */}

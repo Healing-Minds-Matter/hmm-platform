@@ -40,24 +40,30 @@ const F = GATEKEEPER_FORMS_TEXT
 
 type CertDraft = { key: number; typeId: string; date: string }
 type Mode = 'single' | 'bulk'
-const MODES: Mode[] = ['single', 'bulk']
 
 export function CreateGatekeeperForm({
   clubName,
   redirectPath,
   onClose,
   certTypes,
+  canAdd,
+  canImport,
 }: {
   clubName: string
   redirectPath: string
   onClose?: () => void
   // Types the user may add (null: no permission to add certifications).
   certTypes: AwardableType[] | null
+  // Which of the two ways the Champion may use (HMM-551); the pages open this
+  // form only with at least one. With just one, there are no tabs to choose from.
+  canAdd: boolean
+  canImport: boolean
 }) {
   const router = useRouter()
   const close = onClose ?? (() => router.push(redirectPath))
   const showSaved = useSavedMessage()
-  const [mode, setMode] = useState<Mode>('single')
+  const [mode, setMode] = useState<Mode>(canAdd ? 'single' : 'bulk')
+  const showModes = canAdd && canImport
 
   const [singleState, singleAction, singlePending] = useActionState(createGatekeeperAction, null)
   const fe = useFormErrors(singleState)
@@ -91,12 +97,12 @@ export function CreateGatekeeperForm({
       />
 
       <div className="flex min-h-0 flex-1 flex-col">
-        <ModeCards value={mode} onChange={setMode} />
+        {showModes && <ModeCards value={mode} onChange={setMode} />}
 
         <div
           id="add-gatekeeper-panel"
-          role="tabpanel"
-          aria-labelledby={`add-gatekeeper-tab-${mode}`}
+          role={showModes ? 'tabpanel' : undefined}
+          aria-labelledby={showModes ? `add-gatekeeper-tab-${mode}` : undefined}
           className="flex min-h-0 flex-1 flex-col"
         >
           {mode === 'single' && singleState?.success && (singleState.inviteDeferred || singleState.warning) ? (
@@ -232,6 +238,7 @@ export function CreateGatekeeperForm({
 // "Single Gatekeeper" / "Bulk CSV Upload" as the design's two cards. A tab
 // list as before: Tab reaches the chosen card; the left and right arrow keys
 // (and Home / End) move between them.
+const MODES: Mode[] = ['single', 'bulk']
 function ModeCards({ value, onChange }: { value: Mode; onChange: (m: Mode) => void }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([])
   const move = (index: number) => {

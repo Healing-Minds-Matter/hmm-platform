@@ -1,7 +1,8 @@
 import { redirect } from 'next/navigation'
 import { loginPath } from '@/lib/login-redirect.server'
 import { createClient } from '@/lib/supabase/server'
-import { ChampionEventSheetStandalone } from '../event-sheet'
+import { mayScheduleEvents } from '@/lib/champion/permissions.server'
+import { ChampionEventSheetStandalone, NoEventPermissionStandalone } from '../event-sheet'
 
 export const metadata = { title: 'Schedule Event — HMM Champion' }
 
@@ -16,6 +17,7 @@ export default async function NewChampionEventPage() {
     .eq('id', user.id)
     .single()
   if (!profile?.club_id) redirect('/champion')
+  if (!(await mayScheduleEvents(supabase))) return <NoEventPermissionStandalone />
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const club = profile.clubs as any

@@ -40,7 +40,7 @@ const names = (html: string) => [...html.matchAll(/<(?:input|select|textarea)\b[
 
 describe('the forms send the same fields as before', () => {
   it('Add one Gatekeeper: name, email, phone, language and the welcome email (no club: the server uses the Champion’s own)', () => {
-    const html = renderToStaticMarkup(h(CreateGatekeeperForm, { clubName: 'ZZ Club', redirectPath: '/champion/gatekeepers', certTypes: TYPES as never }))
+    const html = renderToStaticMarkup(h(CreateGatekeeperForm, { clubName: 'ZZ Club', redirectPath: '/champion/gatekeepers', certTypes: TYPES as never, canAdd: true, canImport: true }))
     expect([...new Set(names(html))]).toEqual(['full_name', 'email', 'phone', 'preferred_language', 'send_welcome_email'])
     expect(field(html, 'preferred_language', 'en')).toContain('checked=""')
     // Phase 1 offers only English (HMM-507).
@@ -55,7 +55,7 @@ describe('the forms send the same fields as before', () => {
   })
 
   it('the design’s sample hints (agreed); the checks are the server’s, unchanged', () => {
-    const html = renderToStaticMarkup(h(CreateGatekeeperForm, { clubName: 'ZZ Club', redirectPath: '/x', certTypes: null }))
+    const html = renderToStaticMarkup(h(CreateGatekeeperForm, { clubName: 'ZZ Club', redirectPath: '/x', certTypes: null, canAdd: true, canImport: true }))
     expect(html).toContain('placeholder="e.g. Nimal Example"')
     expect(html).toContain('placeholder="name@example.com"')
     expect(html).toContain('placeholder="077 123 4567"')
@@ -67,6 +67,7 @@ describe('the forms send the same fields as before', () => {
       gatekeeper: { id: 'g1', full_name: 'Ishara Demo', email: 'i@example.com', phone: '0771234567', preferred_language: 'ta', club_id: 'c1', version: 4, gatekeeper_code: 'GK-9001', is_active: true },
       status: 'certified',
       clubName: 'ZZ Club',
+      canDeactivate: true,
     }))
     expect([...new Set(names(html))]).toEqual(['gatekeeper_id', 'version', 'club_id', 'full_name', 'email', 'phone', 'preferred_language'])
     expect(field(html, 'email')).toContain('readOnly=""')
@@ -140,7 +141,7 @@ describe('CSV upload: restyled only', () => {
   })
 
   it('Add Gatekeeper still has its Bulk CSV Upload tab', () => {
-    const html = renderToStaticMarkup(h(CreateGatekeeperForm, { clubName: 'ZZ Club', redirectPath: '/x', certTypes: [] }))
+    const html = renderToStaticMarkup(h(CreateGatekeeperForm, { clubName: 'ZZ Club', redirectPath: '/x', certTypes: [], canAdd: true, canImport: true }))
     expect(html).toMatch(/role="tab"[^>]*>.*Bulk CSV Upload/)
     expect(html).toContain('Fill in a form')
     expect(html).toContain('Up to 50 at once')
@@ -184,12 +185,12 @@ describe('no new ways to add, import, edit, deactivate or reactivate', () => {
     expect(read(DETAIL_PAGE)).toMatch(/<CertificatesSection [^>]*theme="hmm"/)
   })
 
-  it('the Gatekeeper page shows the same actions under the same conditions', () => {
+  it('the Gatekeeper page shows the same actions under the same conditions, each with its permission (HMM-551)', () => {
     const src = read(DETAIL_PAGE)
-    expect(src).toContain('{gatekeeper.is_active && <EditGatekeeperLink id={id} />}')
+    expect(src).toContain('{may.edit && gatekeeper.is_active && <EditGatekeeperLink id={id} />}')
     expect(src).toContain('{canResendInvite && <ResendInviteButton gatekeeperId={id} />}')
-    expect(src).toContain('<GatekeeperStatusControls gatekeeperId={id} isActive={gatekeeper.is_active} />')
-    expect(src).toContain("const canResendInvite = gatekeeper.is_active && !(await hasSignedIn(id).catch(() => true))")
+    expect(src).toContain('{may.deactivate && <GatekeeperStatusControls gatekeeperId={id} isActive={gatekeeper.is_active} />}')
+    expect(src).toContain("const canResendInvite = (may.add || may.bulkImport) && gatekeeper.is_active && !(await hasSignedIn(id).catch(() => true))")
     // Read with the Champion's own access, from their own club.
     expect(src).not.toMatch(/createAdminClient|service_role|SERVICE_ROLE/)
     expect(src).toContain(".eq('club_id', callerProfile.club_id)")

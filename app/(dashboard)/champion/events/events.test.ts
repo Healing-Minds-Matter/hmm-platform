@@ -39,11 +39,12 @@ const db = vi.hoisted(() => ({
   rpcs: [] as string[],
   events: [] as object[],
   single: null as object | null,
+  maySchedule: true,
 }))
 function client(name: string) {
   return {
     auth: { getUser: async () => ({ data: { user: { id: 'me' } } }) },
-    rpc: async (fn: string) => { db.rpcs.push(fn); return { data: [{ user_id: 'g1', full_name: 'ZZ Own Gatekeeper', role: 'gatekeeper', club_name: 'Mine', registered_at: '2026-12-01T00:00:00Z' }], error: null } },
+    rpc: async (fn: string) => { db.rpcs.push(fn); if (fn === 'cert_can') return { data: db.maySchedule, error: null }; return { data: [{ user_id: 'g1', full_name: 'ZZ Own Gatekeeper', role: 'gatekeeper', club_name: 'Mine', registered_at: '2026-12-01T00:00:00Z' }], error: null } },
     from(table: string) {
       const q = { client: name, table, calls: [] as Call[] }
       db.queries.push(q)
@@ -129,7 +130,7 @@ describe('Coming up and the header', () => {
 })
 
 describe('loading (the Champion’s own session, plus the one club-names read as before)', () => {
-  beforeEach(() => { db.queries = []; db.rpcs = []; db.events = []; db.single = null })
+  beforeEach(() => { db.queries = []; db.rpcs = []; db.events = []; db.single = null; db.maySchedule = true })
   const load = async (sp: Record<string, string>) => {
     const { default: Page } = await import('./page')
     return (await Page({ searchParams: Promise.resolve(sp) })) as ReactElement<Record<string, unknown>>
@@ -164,9 +165,17 @@ describe('loading (the Champion’s own session, plus the one club-names read as
     db.single = ev('mine', '2026-12-20T04:00:00Z', { created_by: 'me' })
     const page = await load({ event: 'mine' })
     expect(page.props.selectedEvent).toMatchObject({ id: 'mine', can_manage: true, registrantsScope: 'own_club', club_name: 'Mine' })
-    expect(db.rpcs).toEqual(['event_registrants'])
+    expect(db.rpcs).toEqual(['cert_can', 'event_registrants'])
     db.single = ev('theirs', '2026-12-20T04:00:00Z', { created_by: 'me', event_clubs: [{ club_id: 'mine' }, { club_id: 'other' }] })
     expect((await load({ event: 'theirs' })).props.selectedEvent).toMatchObject({ can_manage: false, club_name: 'Mine, Other' })
+  })
+
+  it('without the permission to schedule events, their own event is view-only too (HMM-551)', async () => {
+    db.maySchedule = false
+    db.single = ev('mine', '2026-12-20T04:00:00Z', { created_by: 'me' })
+    const page = await load({ event: 'mine' })
+    expect(page.props.selectedEvent).toMatchObject({ id: 'mine', can_manage: false })
+    expect(page.props.canSchedule).toBe(false)
   })
 
   it('a cancelled event opened by ?event=<id> opens nothing (no Edit or Cancel), as on the Super Admin page', async () => {
@@ -204,7 +213,7 @@ describe('the page', () => {
     const { ChampionEventsPage } = await import('./events-page')
     return render(h(ChampionEventsPage, {
       state: S, headerLine: 'Next 30 days · 2 events · Updated 02:00 pm', events, clubs: [{ id: 'mine', name: 'Mine' }, { id: 'other', name: 'Other' }],
-      typeCounts: { workshop: 1 }, totalCount: 2, upcoming: { list: events, total: 5 }, selectedEvent: null, nowIso: now, ...over,
+      typeCounts: { workshop: 1 }, totalCount: 2, upcoming: { list: events, total: 5 }, selectedEvent: null, canSchedule: true, nowIso: now, ...over,
     } as never))
   }
   beforeEach(() => { nav.replace.mockClear(); nav.push.mockClear() })
@@ -216,6 +225,12 @@ describe('the page', () => {
     expect(screen.getByText('Next 30 days · 2 events · Updated 02:00 pm')).toBeTruthy()
     expect(screen.getByText('You see events from every club. You can change only events you created for your own club.')).toBeTruthy()
     expect(screen.getAllByRole('link', { name: /Schedule New Event/ }).map(a => a.getAttribute('href'))).toEqual(['/champion/events/new'])
+  })
+
+  it('without the permission to schedule events: no button, and the note doesn’t offer changes (HMM-551)', async () => {
+    await show({ canSchedule: false })
+    expect(screen.queryByRole('link', { name: /Schedule New Event/ })).toBeNull()
+    expect(screen.getByText('You see events from every club.')).toBeTruthy()
   })
 
   it('views, period and filters replace the address without scrolling', async () => {
@@ -298,7 +313,7 @@ describe('the event panel, and New / Edit (redesign 11)', () => {
   const show = async (sel: object) => {
     const { ChampionEventsPage } = await import('./events-page')
     return render(h(ChampionEventsPage, {
-      state: S, headerLine: '', events: [], clubs: [], typeCounts: {}, totalCount: 0, upcoming: null, selectedEvent: sel, nowIso: now,
+      state: S, headerLine: '', events: [], clubs: [], typeCounts: {}, totalCount: 0, upcoming: null, selectedEvent: sel, canSchedule: true, nowIso: now,
     } as never))
   }
   beforeEach(() => { nav.push.mockClear() })

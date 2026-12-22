@@ -46,11 +46,14 @@ export function GatekeeperEditForm({
   gatekeeper,
   status,
   clubName,
+  canDeactivate,
   onClose,
 }: {
   gatekeeper: Gatekeeper
   status: PersonCertStatus
   clubName: string
+  /** Shows Deactivate / Reactivate beside the account status (HMM-551). */
+  canDeactivate: boolean
   onClose?: () => void
 }) {
   const router = useRouter()
@@ -136,7 +139,7 @@ export function GatekeeperEditForm({
             <b className="text-[13.5px] font-semibold text-hmm-ink">{gatekeeper.is_active ? T.active : T.inactive}</b>
             <small className="text-[12.5px] text-hmm-muted">{gatekeeper.is_active ? T.activeHelp : T.inactiveHelp}</small>
           </span>
-          <GatekeeperStatusControls gatekeeperId={gatekeeper.id} isActive={gatekeeper.is_active} onDone={close} />
+          {canDeactivate && <GatekeeperStatusControls gatekeeperId={gatekeeper.id} isActive={gatekeeper.is_active} onDone={close} />}
         </div>
       </Section>
       </div>

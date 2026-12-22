@@ -1,7 +1,8 @@
 import { notFound, redirect } from 'next/navigation'
 import { loginPath } from '@/lib/login-redirect.server'
 import { createClient } from '@/lib/supabase/server'
-import { ChampionEventSheetStandalone } from '../../event-sheet'
+import { mayScheduleEvents } from '@/lib/champion/permissions.server'
+import { ChampionEventSheetStandalone, NoEventPermissionStandalone } from '../../event-sheet'
 import { loadEventForEdit } from '@/app/(dashboard)/super-admin/events/load-event-for-edit'
 
 export const metadata = { title: 'Edit Event — HMM Champion' }
@@ -11,6 +12,7 @@ export default async function EditChampionEventPage({ params }: { params: Promis
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect(await loginPath())
+  if (!(await mayScheduleEvents(supabase))) return <NoEventPermissionStandalone editing />
 
   // Unchanged rule: null when the event is cancelled or not theirs to edit.
   const props = await loadEventForEdit(id, user.id)
