@@ -1,15 +1,19 @@
-// The Super Admin pages change the web address (filters, an open quick view or
+// The Super Admin and Champion pages change the web address (filters, an open quick view or
 // view panel) only through Next's router: router.push / router.replace with
 // { scroll: false }, or <Link scroll={false}>. Calling window.history.pushState
 // or replaceState directly leaves the router out of step, and the next server
 // call from an open side sheet then makes Next fall back to a full page load:
 // the Edit sheet turned into the full-page edit view (W8 QA, HMM-337 commit
 // a4f9307). Comments may still name the history API; code may not.
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const ROOT = join('app', '(dashboard)', 'super-admin')
+const CHAMPION_ROOTS = [
+  join('app', '(dashboard)', 'champion'),
+  ...['champion', 'champion-certifications', 'champion-dashboard', 'champion-gatekeepers', 'champion-profile'].map(d => join('components', d)).filter(d => existsSync(d)),
+]
 const HISTORY_API = /\bhistory\s*\.\s*(pushState|replaceState)\b/g
 
 // Named exceptions, decided with the user 9 Dec 2026 (HMM-481). The Clubs,
@@ -61,6 +65,15 @@ describe("Super Admin pages change the URL only through Next's router", () => {
       historyApiUses(readFileSync(path, 'utf8')).map(line => `${path}:${line}`),
     )
     expect(offending).toEqual([])
+  })
+
+  it('Champion pages too: only the Gatekeeper quick view may (user decision, 22 Dec 2026, HMM-548)', () => {
+    // It is a copy of the Super Admin one above and keeps the same way of opening.
+    // Its own reload time wasn't measured.
+    const files = CHAMPION_ROOTS.flatMap(sourceFiles)
+    const using = files.filter(path => historyApiUses(readFileSync(path, 'utf8')).length > 0).map(f => f.replace(/\\/g, '/'))
+    expect(files.length).toBeGreaterThan(40)
+    expect(using).toEqual(['components/champion-gatekeepers/gatekeeper-quick-view.tsx'])
   })
 
   it('every named exception still exists', () => {
