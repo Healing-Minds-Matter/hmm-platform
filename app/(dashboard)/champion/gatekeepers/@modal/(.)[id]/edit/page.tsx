@@ -3,6 +3,9 @@ import { loginPath } from '@/lib/login-redirect.server'
 import { createClient } from '@/lib/supabase/server'
 import { EditGatekeeperModal } from './edit-gatekeeper-modal'
 
+// Tab title while this sheet is open (as HMM-508 on Super Admin).
+export const metadata = { title: 'Edit Gatekeeper — HMM Champion' }
+
 export default async function InterceptedEditGatekeeperPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const supabase = await createClient()

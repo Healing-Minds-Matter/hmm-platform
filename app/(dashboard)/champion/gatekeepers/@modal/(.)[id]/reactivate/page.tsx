@@ -3,6 +3,9 @@ import { loginPath } from '@/lib/login-redirect.server'
 import { createClient } from '@/lib/supabase/server'
 import { ReactivateGatekeeperModal } from './reactivate-gatekeeper-modal'
 
+// Tab title while this sheet is open (as HMM-508 on Super Admin).
+export const metadata = { title: 'Reactivate Gatekeeper — HMM Champion' }
+
 export default async function InterceptedReactivateGatekeeperPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const supabase = await createClient()

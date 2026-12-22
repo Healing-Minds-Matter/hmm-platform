@@ -4,6 +4,9 @@ import { createClient } from '@/lib/supabase/server'
 import { awardableTypes } from '@/lib/certifications.server'
 import { NewGatekeeperModal } from './new-gatekeeper-modal'
 
+// Tab title while this sheet is open (as HMM-508 on Super Admin).
+export const metadata = { title: 'Add Gatekeeper — HMM Champion' }
+
 export default async function InterceptedNewGatekeeperPage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()

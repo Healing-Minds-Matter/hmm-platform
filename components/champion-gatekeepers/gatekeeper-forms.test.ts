@@ -171,6 +171,16 @@ describe('no new ways to add, import, edit, deactivate or reactivate', () => {
   })
 })
 
+describe('browser tab titles', () => {
+  it('each sheet has the same title as its full page (as HMM-508)', () => {
+    for (const [sheet, page] of [['(.)new', 'new'], ['(.)[id]/edit', '[id]/edit'], ['(.)[id]/reactivate', '[id]/reactivate']]) {
+      const title = (p: string) => read(`${G}/${p}/page.tsx`).match(/export const metadata = \{ title: '([^']+)' \}/)?.[1]
+      expect(title(`@modal/${sheet}`), sheet).toBeTruthy()
+      expect(title(`@modal/${sheet}`), sheet).toBe(title(page))
+    }
+  })
+})
+
 describe('wording', () => {
   it('every word comes from lib/champion/text.ts (ready for translation)', () => {
     for (const file of [ADD, CSV, EDIT, REACTIVATE, SEVERAL, DETAIL, PANEL]) {
