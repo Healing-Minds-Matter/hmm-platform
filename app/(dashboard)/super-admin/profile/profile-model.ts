@@ -10,12 +10,21 @@ export const ROLE_LABELS: Record<string, string> = {
   gatekeeper: 'Gatekeeper',
 }
 
-/** The stored preferred_language values, in the order the form shows them. */
+/** Every stored preferred_language value, in display order. The page shows languageOptions(). */
 export const LANGUAGES = [
   { value: 'en', label: 'English' },
   { value: 'si', label: 'Sinhala' },
   { value: 'ta', label: 'Tamil' },
 ] as const
+
+/**
+ * Phase 1 is English only (HMM-503), so the Profile page offers English alone.
+ * A Super Admin whose saved language is already Sinhala or Tamil still sees that
+ * one option, selected, so their stored value never changes without them seeing it.
+ */
+export function languageOptions(savedLanguage: string | null | undefined) {
+  return LANGUAGES.filter(l => l.value === 'en' || l.value === savedLanguage)
+}
 
 export const initialsOf = (name: string) =>
   name.trim().split(/[\s-]+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase()
