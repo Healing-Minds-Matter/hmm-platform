@@ -1,14 +1,10 @@
 import Link from 'next/link'
-import { FORGOT_PASSWORD_PATH, linkProblemQuery, type LinkProblem } from '@/lib/portals'
+import { FORGOT_PASSWORD_PATH, linkProblemQuery } from '@/lib/portals'
 import { Icon } from '@/components/hmm/ui'
+import { LINK_PROBLEM_MESSAGE, linkProblemFrom } from '@/components/auth/auth-copy'
 import { AI, Badge, HEADING, INTRO, Notice, RING } from '@/components/auth/auth-ui'
 
 export const metadata = { title: 'Which Portal Do You Use? — HMM Platform' }
-
-const MESSAGE: Record<LinkProblem, string> = {
-  expired: 'Your reset link has expired or has already been used. Please request a new one.',
-  other_browser: 'Reset links work once, and only in the browser where you asked for them. Please request a new link here, then open it in this browser.',
-}
 
 const CHOICES = [
   { portal: 'champion', label: 'Champion' },
@@ -20,7 +16,7 @@ const CHOICES = [
 // which portal an email belongs to.
 export default async function WhichPortalPage({ searchParams }: { searchParams: Promise<{ error?: string | string[]; reason?: string | string[] }> }) {
   const { error, reason } = await searchParams
-  const problem: LinkProblem | null = error !== 'link_expired' ? null : reason === 'other_browser' ? 'other_browser' : 'expired'
+  const problem = linkProblemFrom(error, reason)
 
   return (
     <div className="flex flex-col gap-3.5">
@@ -28,7 +24,7 @@ export default async function WhichPortalPage({ searchParams }: { searchParams: 
       <h1 className={HEADING}>Which portal do you use?</h1>
       <p className={INTRO}>Choose your portal to request a new password reset link.</p>
 
-      {problem && <Notice tone="err" alert>{MESSAGE[problem]}</Notice>}
+      {problem && <Notice tone="err" alert>{LINK_PROBLEM_MESSAGE[problem]}</Notice>}
 
       {/* Two equal choices: neither is the amber main button, so the page doesn't suggest one. */}
       {CHOICES.map(({ portal, label }) => (
