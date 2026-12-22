@@ -1,6 +1,6 @@
 'use client'
 
-import { useActionState, useRef, useState } from 'react'
+import { useActionState, useLayoutEffect, useRef, useState } from 'react'
 import { resendGatekeeperInviteAction, type GatekeeperActionState } from '@/actions/gatekeepers'
 import { SECONDARY_BTN, STATUS_BTN } from '../../clubs/club-status-confirm'
 
@@ -12,11 +12,29 @@ import { SECONDARY_BTN, STATUS_BTN } from '../../clubs/club-status-confirm'
 
 const MAIL = <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>
 
+// Space kept between the panel and the left edge of the screen.
+const SCREEN_GAP = 16
+
 export function ResendInviteButton({ gatekeeperId }: { gatekeeperId: string }) {
   const [open, setOpen] = useState(false)
   // A new key each time the panel opens, so an earlier result isn't shown again.
   const [round, setRound] = useState(0)
   const button = useRef<HTMLButtonElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  // The panel lines up with the button's right edge. On a phone the button can
+  // sit on the left, which would push the panel off the screen: move it back in.
+  useLayoutEffect(() => {
+    const el = panel.current
+    if (!open || !el) return
+    const keepOnScreen = () => {
+      el.style.translate = ''
+      const left = el.getBoundingClientRect().left
+      if (left < SCREEN_GAP) el.style.translate = `${SCREEN_GAP - left}px`
+    }
+    keepOnScreen()
+    window.addEventListener('resize', keepOnScreen)
+    return () => window.removeEventListener('resize', keepOnScreen)
+  }, [open])
   const close = () => { setOpen(false); requestAnimationFrame(() => button.current?.focus()) }
 
   return (
@@ -33,6 +51,7 @@ export function ResendInviteButton({ gatekeeperId }: { gatekeeperId: string }) {
       </button>
       {open && (
         <div
+          ref={panel}
           role="dialog"
           aria-label="Resend welcome email"
           onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); close() } }}
