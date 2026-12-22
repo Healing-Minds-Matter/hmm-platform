@@ -33,6 +33,8 @@ describe('Reviews page', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Certifications')
     expect(screen.getByText('Review certifications your Gatekeepers have added themselves. Verified ones still don’t count as official certificates.')).toBeTruthy()
     expect(within(screen.getByRole('region', { name: 'Key figures' })).getByText('Waiting for review')).toBeTruthy()
+    // Already on the Reviews page: no "Review now" link, even with 2 waiting (as in the prototype).
+    expect(screen.queryByRole('link', { name: /Review now/ })).toBeNull()
     const tabs = screen.getByRole('navigation', { name: 'Certifications' })
     expect(within(tabs).getByRole('link', { name: /Certification types 2/ }).getAttribute('href')).toBe('/champion/certifications')
     const reviews = within(tabs).getByRole('link', { name: /Reviews 2 waiting for review/ })

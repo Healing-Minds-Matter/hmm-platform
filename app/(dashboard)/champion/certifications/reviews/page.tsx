@@ -25,7 +25,7 @@ export default async function ChampionReviewsPage({ searchParams }: { searchPara
         title="Certifications"
         intro="Review certifications your Gatekeepers have added themselves. Verified ones still don’t count as official certificates."
       />
-      <ChampionCertKpis types={types && typeCounts(types)} club={club} waiting={waiting} />
+      <ChampionCertKpis types={types && typeCounts(types)} club={club} waiting={waiting} onReviews />
       {/* Not .hmm-card / .hmm-rise: their backdrop-filter and transform would
           trap the shared list's Verify / Remove pop-ups inside this box. */}
       <section className="min-w-0 rounded-[20px] border border-hmm-line bg-hmm-surface shadow-[var(--hmm-shadow)]" aria-label="Certification reviews">
