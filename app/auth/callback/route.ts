@@ -1,37 +1,28 @@
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { NextResponse, type NextRequest } from 'next/server'
-import { FORGOT_PASSWORD_PATH, LOGIN_PATH, parsePortal } from '@/lib/portals'
+import { PORTAL_HINT_COOKIE, loginPathFor } from '@/lib/portals'
 import { safeNextPath } from '@/lib/auth/safe-next'
 import {
   RESET_GRANT_COOKIE,
   RESET_GRANT_MAX_AGE_SECONDS,
-  RESET_PORTAL_COOKIE,
   createResetGrant,
+  requestNewLinkPath,
 } from '@/lib/password-reset-grant.server'
 
 // Handles Supabase email link callbacks (password reset, magic link, etc.)
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url)
   const code = searchParams.get('code')
-  // Exact allowlist only (Security Finding 9): never redirect off-site.
-  const next = safeNextPath(searchParams.get('next'), LOGIN_PATH[parsePortal((await cookies()).get(RESET_PORTAL_COOKIE)?.value)])
-
   const cookieStore = await cookies()
-  // Set by forgotPasswordAction — which portal's Forgot Password page sent
-  // the link, so an expired link sends a Champion back to the Champion page.
-  const portal = parsePortal(cookieStore.get(RESET_PORTAL_COOKIE)?.value)
+  // Exact allowlist only (Security Finding 9): never redirect off-site.
+  const next = safeNextPath(searchParams.get('next'), loginPathFor({ hint: cookieStore.get(PORTAL_HINT_COOKIE)?.value }))
 
   if (!code) {
     // An expired or already-used link comes back from Supabase with
-    // ?error=access_denied&error_code=otp_expired and no code — show the
-    // "link expired" message rather than a bare /login with no explanation.
-    if (searchParams.get('error') || searchParams.get('error_code')) {
-      return NextResponse.redirect(
-        new URL(`${FORGOT_PASSWORD_PATH[portal]}?error=link_expired`, request.url)
-      )
-    }
-    return NextResponse.redirect(new URL(`${LOGIN_PATH[portal]}?error=invalid_link`, request.url))
+    // ?error=access_denied&error_code=otp_expired and no code. A link with
+    // nothing in it is just as unusable: both ask for a new link.
+    return NextResponse.redirect(new URL(await requestNewLinkPath(), request.url))
   }
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -52,17 +43,17 @@ export async function GET(request: NextRequest) {
 
   if (error) {
     // Scenario 03: expired link / Scenario 04: already-used link
-    return NextResponse.redirect(
-      new URL(`${FORGOT_PASSWORD_PATH[portal]}?error=link_expired`, request.url)
-    )
+    // No code verifier: this isn't the browser that asked for the link (or the
+    // link was already finished here). The verifier is a cookie in the browser
+    // that asked, so a copied link can't be used anywhere else (PKCE).
+    const problem = error.code === 'pkce_code_verifier_not_found' ? 'other_browser' : 'expired'
+    return NextResponse.redirect(new URL(await requestNewLinkPath(problem), request.url))
   }
 
   if (next === '/reset-password') {
     const sessionId = sessionIdFromAccessToken(data.session.access_token)
     if (!sessionId) {
-      return NextResponse.redirect(
-        new URL(`${FORGOT_PASSWORD_PATH[portal]}?error=link_expired`, request.url)
-      )
+      return NextResponse.redirect(new URL(await requestNewLinkPath(), request.url))
     }
     cookieStore.set(RESET_GRANT_COOKIE, createResetGrant(sessionId), {
       httpOnly: true,
