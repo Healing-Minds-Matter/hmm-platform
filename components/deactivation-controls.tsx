@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react'
 import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { useSavedMessage } from '@/components/hmm/saved-message'
 import { ModalOverlay } from '@/components/modal-overlay'
 import { ERR_BTN, GHOST_ERR_BTN, I, Icon, Note, PRIMARY_BTN, SECONDARY_BTN } from '@/components/champion-gatekeepers/panel-ui'
 
@@ -32,6 +33,7 @@ export function DeactivationControls<TState extends ActionResult>({
   reactivateHref,
   deactivateAction,
   extraWarning,
+  savedMessage,
 }: {
   entityId: string
   entityIdFieldName: string
@@ -40,11 +42,14 @@ export function DeactivationControls<TState extends ActionResult>({
   reactivateHref: string
   deactivateAction: (prev: TState | null, formData: FormData) => Promise<TState | null>
   extraWarning?: (result: TState | null) => string | null | undefined
+  /** Shown briefly once the server has confirmed the deactivation. */
+  savedMessage?: string
 }) {
   const [confirm, setConfirm] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [warning, setWarning] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
+  const showSaved = useSavedMessage()
   const router = useRouter()
 
   if (!isActive) {
@@ -105,6 +110,7 @@ export function DeactivationControls<TState extends ActionResult>({
                 if (result?.error) { setError(result.error); return }
                 const nextWarning = extraWarning?.(result)
                 if (nextWarning) setWarning(nextWarning)
+                if (savedMessage && result?.success) showSaved(savedMessage)
                 setConfirm(false)
                 router.refresh()
               })}

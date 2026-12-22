@@ -282,8 +282,11 @@ export const GATEKEEPER_FORMS_TEXT = {
     certNote: 'Certifications are managed in the Certifications section of the Gatekeeper\'s profile.',
     save: 'Save Changes',
     saving: 'Saving…',
+    saved: 'Changes saved.',
+    deactivated: 'Gatekeeper deactivated.',
   },
   reactivate: {
+    reactivated: 'Gatekeeper reactivated.',
     title: 'Reactivate Gatekeeper',
     clubInactive: 'is currently inactive. Assign an active club below before reactivating.',
     club: 'Club Assignment',

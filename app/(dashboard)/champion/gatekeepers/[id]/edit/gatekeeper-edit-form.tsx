@@ -14,6 +14,7 @@ import { FieldError } from '@/components/field-error'
 import { formLevelError } from '@/lib/form-errors'
 import { CHAMPION_EMAIL_LOCKED } from '@/lib/account-sign-in'
 import { initials } from '@/lib/champion/gatekeepers'
+import { useSavedMessage } from '@/components/hmm/saved-message'
 import { fill, GATEKEEPER_FORMS_TEXT } from '@/lib/champion/text'
 import {
   BODY, FIELD_ERROR, HELP, I, INPUT, LINK_BTN, PRIMARY_BTN, SECONDARY_BTN,
@@ -45,13 +46,17 @@ export function GatekeeperEditForm({
 }) {
   const router = useRouter()
   const close = onClose ?? (() => router.push(`/champion/gatekeepers/${gatekeeper.id}`))
+  const showSaved = useSavedMessage()
   const [state, formAction, isPending] = useActionState(updateGatekeeperAction, null)
   const fe = useFormErrors(state)
   const { bindForm, onSubmit: checkThen } = fe
   const submit = useSubmitWithoutReset(formAction)
 
   useEffect(() => {
-    if (state?.success) close()
+    if (state?.success) {
+      showSaved(T.saved)
+      close()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state])
 

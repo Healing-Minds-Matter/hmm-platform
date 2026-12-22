@@ -2,6 +2,7 @@
 
 import { DeactivationControls } from '@/components/deactivation-controls'
 import { deactivateGatekeeperAction } from '@/actions/gatekeepers'
+import { GATEKEEPER_FORMS_TEXT } from '@/lib/champion/text'
 
 export function GatekeeperStatusControls({
   gatekeeperId,
@@ -18,6 +19,7 @@ export function GatekeeperStatusControls({
       isActive={isActive}
       reactivateHref={`/champion/gatekeepers/${gatekeeperId}/reactivate`}
       deactivateAction={deactivateGatekeeperAction}
+      savedMessage={GATEKEEPER_FORMS_TEXT.edit.deactivated}
     />
   )
 }

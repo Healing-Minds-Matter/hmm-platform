@@ -111,7 +111,7 @@ describe('the same server actions', () => {
     expect(read(CSV)).toContain("import { createGatekeepersBulkAction } from '@/actions/gatekeepers'")
     expect(read(CSV)).toContain("import { plural, rows, useBulkCsvUpload } from '@/components/bulk-csv-upload'")
     expect(read(EDIT)).toContain("import { updateGatekeeperAction } from '@/actions/gatekeepers'")
-    expect(read(REACTIVATE)).toContain("import { reactivateGatekeeperAction } from '@/actions/gatekeepers'")
+    expect(read(REACTIVATE)).toContain("import { reactivateGatekeeperAction, type GatekeeperActionState } from '@/actions/gatekeepers'")
     expect(read(`${G}/[id]/gatekeeper-status-controls.tsx`)).toContain('deactivateAction={deactivateGatekeeperAction}')
   })
 })
@@ -147,6 +147,14 @@ describe('the "registered" message', () => {
     expect(src).toMatch(/if \(singleState\?\.success && !singleState\.inviteDeferred && !singleState\.warning\) \{\s*showSaved\(T\.registered\)\s*close\(\)/)
     expect(src.match(/showSaved\(/g)).toHaveLength(1)
     expect(read(`${G}/layout.tsx`)).toContain('<SavedMessageProvider>')
+  })
+})
+
+describe('the "saved" messages', () => {
+  it('Edit, Reactivate and Deactivate say so once the server has confirmed', () => {
+    expect(read(EDIT)).toMatch(/if \(state\?\.success\) \{\s*showSaved\(T\.saved\)\s*close\(\)/)
+    expect(read(REACTIVATE)).toMatch(/if \(result\?\.success\) \{\s*showSaved\(T\.reactivated\)\s*close\(\)/)
+    expect(read('components/deactivation-controls.tsx')).toContain('if (savedMessage && result?.success) showSaved(savedMessage)')
   })
 })
 

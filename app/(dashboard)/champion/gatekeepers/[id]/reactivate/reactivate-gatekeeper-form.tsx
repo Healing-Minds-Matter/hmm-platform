@@ -7,14 +7,15 @@
 // messages. Opened as a page, it goes back to the Champion's Gatekeeper page
 // (it used to go to the Super Admin one).
 
-import { useActionState, useEffect } from 'react'
+import { useActionState } from 'react'
 import { useSubmitWithoutReset } from '@/hooks/use-submit-without-reset'
 import { useRouter } from 'next/navigation'
-import { reactivateGatekeeperAction } from '@/actions/gatekeepers'
+import { reactivateGatekeeperAction, type GatekeeperActionState } from '@/actions/gatekeepers'
 import { FormErrorsProvider, useFormErrors } from '@/hooks/use-form-errors'
 import { FieldError } from '@/components/field-error'
 import { formLevelError } from '@/lib/form-errors'
 import { initials } from '@/lib/champion/gatekeepers'
+import { useSavedMessage } from '@/components/hmm/saved-message'
 import { GATEKEEPER_FORMS_TEXT } from '@/lib/champion/text'
 import {
   BODY, CHEVRON, FIELD_ERROR, HELP, I, PRIMARY_BTN, SECONDARY_BTN, SELECT,
@@ -40,16 +41,21 @@ export function ReactivateGatekeeperForm({
 }) {
   const router = useRouter()
   const close = onClose ?? (() => router.push(`/champion/gatekeepers/${gatekeeper.id}`))
-  const [state, formAction, isPending] = useActionState(reactivateGatekeeperAction, null)
+  const showSaved = useSavedMessage()
+  // Done as soon as the server confirms, not in an effect: the refreshed page
+  // may already have taken this form away, as the Gatekeeper is now active.
+  const [state, formAction, isPending] = useActionState(async (prev: GatekeeperActionState, fd: FormData) => {
+    const result = await reactivateGatekeeperAction(prev, fd)
+    if (result?.success) {
+      showSaved(T.reactivated)
+      close()
+    }
+    return result
+  }, null)
   const fe = useFormErrors(state)
   const { bindForm, onSubmit: checkThen } = fe
   const submit = useSubmitWithoutReset(formAction)
   const clubIsInactive = currentClub && !currentClub.is_active
-
-  useEffect(() => {
-    if (state?.success) close()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state])
 
   return (
     <Panel>
