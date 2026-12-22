@@ -28,7 +28,7 @@ export const SUPER_ADMIN_MANUAL: HelpManual = {
           steps: [
             'On the sign-in page, choose “Forgot password?”.',
             'Enter your registered email and choose Send reset link.',
-            'Open the link in the email, choose a new password, then choose Update password.',
+            'Open the link in the same browser where you asked for it, choose a new password, then choose Update password.',
           ],
           notes: ['The link works once and expires in 15 minutes. If it doesn’t arrive, check your spam folder or ask for a new one.'],
         },

@@ -4,8 +4,9 @@ import { useActionState, Suspense } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { forgotPasswordAction } from '@/actions/auth'
-import { LOGIN_PATH, type Portal } from '@/lib/portals'
+import { FORGOT_PASSWORD_PATH, LOGIN_PATH, type Portal } from '@/lib/portals'
 import { Icon } from '@/components/hmm/ui'
+import { LINK_PROBLEM_MESSAGE, linkProblemFrom, resetSentCopy } from '@/components/auth/auth-copy'
 import { lookForPortal } from '@/components/auth/auth-look'
 import { AUTH_UI } from '@/components/auth/auth-looks'
 import { AI, ButtonLabel } from '@/components/auth/auth-ui'
@@ -21,7 +22,7 @@ function ForgotPasswordFormInner({ portal }: { portal: Portal }) {
   const ui = AUTH_UI[look]
   const [state, formAction, isPending] = useActionState(forgotPasswordAction, null)
   const searchParams = useSearchParams()
-  const linkExpired = searchParams.get('error') === 'link_expired'
+  const linkProblem = linkProblemFrom(searchParams.get('error'), searchParams.get('reason'))
 
   // Above the form on the Super Admin page, below it in the Champion design.
   const back = champion ? (
@@ -34,6 +35,7 @@ function ForgotPasswordFormInner({ portal }: { portal: Portal }) {
   )
 
   if (state?.sent) {
+    const sent = resetSentCopy(portal)
     return (
       <div className={`flex flex-col ${champion ? 'gap-[11px]' : 'gap-3.5'}`}>
         {!champion && back}
@@ -41,8 +43,11 @@ function ForgotPasswordFormInner({ portal }: { portal: Portal }) {
           tone="ok"
           badge={champion ? <Icon className="h-6 w-6">{AI.mail}</Icon> : undefined}
           title="Check your email"
-          body="If an account exists, we’ve sent a link. Please check your inbox and follow the instructions."
+          body={sent.body}
         />
+        <p className={ui.INTRO}>
+          {sent.otherQuestion} <Link href={FORGOT_PASSWORD_PATH[sent.other]} className={ui.LINK}>{sent.otherLink}</Link>
+        </p>
         {champion && back}
       </div>
     )
@@ -55,7 +60,7 @@ function ForgotPasswordFormInner({ portal }: { portal: Portal }) {
       <h1 className={ui.HEADING}>Forgot password</h1>
       <p className={ui.INTRO}>Enter your registered email and we&apos;ll send a link to reset your password.</p>
 
-      {linkExpired && <ui.Notice tone="err" alert>Your reset link has expired or has already been used. Please request a new one.</ui.Notice>}
+      {linkProblem && <ui.Notice tone="err" alert>{LINK_PROBLEM_MESSAGE[linkProblem]}</ui.Notice>}
       {state?.error && <ui.Notice tone="err" alert>{state.error}</ui.Notice>}
 
       <form action={formAction} className={`flex flex-col ${champion ? 'gap-[11px]' : 'gap-3.5'}`}>
