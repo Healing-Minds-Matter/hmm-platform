@@ -153,9 +153,11 @@ describe('Super Admin tables on phones (Fix Q2)', () => {
 // scroll if they still can't fit, in a named, keyboard-reachable box.
 // Champion tables that scroll sideways with their first column pinned, as the
 // Super Admin lists they copy: the Certifications Types table (Champion
-// redesign 8) and the Learning Resources list view (Champion redesign 14).
+// redesign 8), the Events List view (Champion redesign 10, date column pinned)
+// and the Learning Resources list view (Champion redesign 14).
 const CHAMPION_TABLE_FILES: string[] = [
   'app/(dashboard)/champion/certifications/types-parts.tsx',
+  'app/(dashboard)/champion/events/events-page.tsx',
   'app/(dashboard)/champion/resources/resources-list.tsx',
 ]
 
