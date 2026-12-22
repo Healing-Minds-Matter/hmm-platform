@@ -381,7 +381,7 @@ function WeekView({ year, month, day, events, href, todayKey }: { year: number; 
                 >
                   <small className="text-[10.5px] font-bold">{timeRange(ev.starts_at, ev.ends_at)}</small>
                   <b className="line-clamp-2 text-[12px] font-semibold leading-[1.3]">{ev.title}</b>
-                  <span className="truncate text-[11px] opacity-90"><span className="sr-only">Venue: </span>{ev.venue}</span>
+                  <span className="truncate text-[11px] opacity-90"><span className="sr-only">Club: </span>{ev.club_name}</span>
                 </Link>
               ))}
             </div>
