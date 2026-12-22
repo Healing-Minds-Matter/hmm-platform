@@ -246,6 +246,13 @@ describe('the page', () => {
     expect(nav.push).toHaveBeenLastCalledWith('/champion/announcements?view=sched', { scroll: false })
   })
 
+  it('a long title with no spaces wraps inside its card (QA 22 Dec 2026)', async () => {
+    await show()
+    const title = screen.getByRole('button', { name: 'ZZ Hall closed for repairs' }).className
+    expect(title).toContain('max-w-full')
+    expect(title).toContain('[overflow-wrap:anywhere]')
+  })
+
   it('no announcements: the live message and link, unchanged', async () => {
     await show({ rows: [], canPublish: false })
     expect(screen.getByText('No announcements yet.')).toBeTruthy()
