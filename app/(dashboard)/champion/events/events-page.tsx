@@ -126,7 +126,7 @@ export function ChampionEventsPage({ state, headerLine, events, clubs, typeCount
               highlight={!!type}
               onChange={v => go(href({ type: v }))}
               options={[
-                { value: '', label: 'All Event Types', count: totalCount, separator: true },
+                { value: '', label: 'All event types', count: totalCount, separator: true },
                 ...EVENT_TYPE_OPTIONS.map(t => ({ value: t.value, label: t.label, count: typeCounts[t.value] ?? 0 })),
               ]}
             />
@@ -144,16 +144,16 @@ export function ChampionEventsPage({ state, headerLine, events, clubs, typeCount
 
           <div className="flex flex-wrap items-center justify-between gap-3 px-[18px] pb-2.5 pt-4 max-sm:px-4">
             <div className={`flex items-center gap-1.5 max-sm:w-full max-sm:justify-between ${view === 'agenda' ? 'max-sm:hidden' : ''}`}>
-              <button type="button" onClick={() => move(-1)} aria-label="Previous" className={`${ICON_BTN} h-[34px]! w-[34px]! rounded-full! border border-hmm-line-strong ${view === 'agenda' ? 'invisible' : ''}`}>
+              <button type="button" onClick={() => move(-1)} aria-label="Previous" className={`${ICON_BTN} h-[34px]! w-[34px]! rounded-full! border border-hmm-line-strong ${view === 'agenda' ? 'hidden' : ''}`}>
                 <Svg className="h-[17px] w-[17px]">{EV_ICON.left}</Svg>
               </button>
-              <h2 aria-live="polite" className="m-0 mx-2 min-w-[200px] text-center font-[family-name:var(--font-jakarta)]! text-[22px] font-extrabold! tracking-[-0.01em]! whitespace-nowrap text-hmm-ink max-sm:mx-1 max-sm:min-w-0 max-sm:text-[16px]">
+              <h2 aria-live="polite" className={`m-0 min-w-[200px] ${view === 'agenda' ? 'mx-0 text-left' : 'mx-2 text-center'} font-[family-name:var(--font-jakarta)]! text-[22px] font-extrabold! tracking-[-0.01em]! whitespace-nowrap text-hmm-ink max-sm:mx-1 max-sm:min-w-0 max-sm:text-[16px]`}>
                 {periodLabel(view, year, month, day)}
               </h2>
-              <button type="button" onClick={() => move(1)} aria-label="Next" className={`${ICON_BTN} h-[34px]! w-[34px]! rounded-full! border border-hmm-line-strong ${view === 'agenda' ? 'invisible' : ''}`}>
+              <button type="button" onClick={() => move(1)} aria-label="Next" className={`${ICON_BTN} h-[34px]! w-[34px]! rounded-full! border border-hmm-line-strong ${view === 'agenda' ? 'hidden' : ''}`}>
                 <Svg className="h-[17px] w-[17px]">{EV_ICON.right}</Svg>
               </button>
-              <button type="button" onClick={goToday} className={`${SECONDARY} ml-2 h-[34px]! rounded-full! px-3! text-[12.5px]! ${view === 'agenda' ? 'invisible' : ''}`}>Today</button>
+              <button type="button" onClick={goToday} className={`${SECONDARY} ml-2 h-[34px]! rounded-full! px-3! text-[12.5px]! ${view === 'agenda' ? 'hidden!' : ''}`}>Today</button>
             </div>
             <div className="ml-auto max-sm:ml-0 max-sm:w-full max-sm:[&>div]:flex max-sm:[&>div]:w-full">
               <SegmentedFilter
@@ -227,7 +227,10 @@ function periodLabel(view: CalendarView, year: number, month: number, day: numbe
 const dayName = (d: Date, o: Intl.DateTimeFormatOptions) => d.toLocaleDateString('en-AU', { ...o, timeZone: 'UTC' })
 
 // ── Month ───────────────────────────────────────────────────────────────────
-function Pill({ ev, href, withTime = false, dotOnPhone = false }: { ev: ChampionEvent; href: Href; withTime?: boolean; dotOnPhone?: boolean }) {
+// The Month view's short start time, as in the prototype: "4 pm", "4:30 pm".
+const shortTime = (iso: string) => timeOf(iso).replace(':00', '')
+
+function Pill({ ev, href, withTime = false, shortTimeOnly = false, dotOnPhone = false }: { ev: ChampionEvent; href: Href; withTime?: boolean; shortTimeOnly?: boolean; dotOnPhone?: boolean }) {
   return (
     <Link
       href={href({ event: ev.id })}
@@ -241,7 +244,15 @@ function Pill({ ev, href, withTime = false, dotOnPhone = false }: { ev: Champion
     >
       <i aria-hidden="true" className={`h-1.5 w-1.5 flex-none rounded-full bg-[var(--td)] ${dotOnPhone ? 'max-sm:h-2 max-sm:w-2' : ''}`} />
       {withTime && <b className="flex-none font-bold">{timeOf(ev.starts_at)}</b>}
-      <span className={`truncate font-medium ${dotOnPhone ? 'max-sm:hidden' : ''}`}>{ev.title}</span>
+      {shortTimeOnly ? (
+        // Month cells are narrow (about 80px at 1280px): the time sits above the title so both show.
+        <span className={`flex min-w-0 flex-col leading-[1.25] ${dotOnPhone ? 'max-sm:hidden' : ''}`}>
+          <b className="font-bold tabular-nums">{shortTime(ev.starts_at)}</b>
+          <span className="truncate font-medium">{ev.title}</span>
+        </span>
+      ) : (
+        <span className={`truncate font-medium ${dotOnPhone ? 'max-sm:hidden' : ''}`}>{ev.title}</span>
+      )}
     </Link>
   )
 }
@@ -325,7 +336,7 @@ function MonthView({ year, month, events, href, todayKey }: { year: number; mont
                 }`}>{d.getUTCDate()}</span>
                 {isToday && <span aria-hidden="true" className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-hmm-amber-ink max-sm:hidden">Today</span>}
               </div>
-              {shown.map(ev => <Pill key={ev.id} ev={ev} href={href} dotOnPhone />)}
+              {shown.map(ev => <Pill key={ev.id} ev={ev} href={href} shortTimeOnly dotOnPhone />)}
               {more > 0 && (
                 <>
                   <button
@@ -381,7 +392,7 @@ function WeekView({ year, month, day, events, href, todayKey }: { year: number; 
                 >
                   <small className="text-[10.5px] font-bold">{timeRange(ev.starts_at, ev.ends_at)}</small>
                   <b className="line-clamp-2 text-[12px] font-semibold leading-[1.3]">{ev.title}</b>
-                  <span className="truncate text-[11px] opacity-90"><span className="sr-only">Venue: </span>{ev.venue}</span>
+                  <span className="truncate text-[11px] opacity-90"><span className="sr-only">Club: </span>{ev.club_name}</span>
                 </Link>
               ))}
             </div>

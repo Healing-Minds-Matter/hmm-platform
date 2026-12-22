@@ -237,6 +237,27 @@ describe('the page', () => {
     expect(nav.replace).toHaveBeenLastCalledWith('/champion/events?view=agenda&year=2026&month=12', { scroll: false })
   })
 
+  it('List: Previous, Next and Today are hidden (not just invisible), so the heading starts at the left', async () => {
+    await show({ state: { ...S, view: 'agenda' } })
+    for (const name of ['Previous', 'Next', 'Today']) {
+      const cls = screen.getByRole('button', { name, hidden: true }).className.split(' ')
+      expect(cls.some(c => c === 'hidden' || c === 'hidden!'), name).toBe(true)
+    }
+    expect(screen.getByRole('button', { name: 'Today', hidden: true }).className.split(' ')).toContain('hidden!')
+  })
+
+  it('the Type menu starts with "All event types", as in the prototype', async () => {
+    const { container } = await show()
+    expect(container.textContent).toContain('All event types')
+    expect(container.textContent).not.toContain('All Event Types')
+  })
+
+  it('Month: each event shows its short start time in Sri Lanka time, as in the prototype', async () => {
+    await show()
+    const pill = screen.getAllByRole('link', { name: /ZZ Evening talk/ }).find(a => a.getAttribute('title') === 'ZZ Evening talk')!
+    expect(pill.textContent).toBe('6 pmZZ Evening talk')
+  })
+
   it('List: the date column stays pinned at every width, not only below 1024px (QA gap, 1280px)', async () => {
     await show({ state: { ...S, view: 'agenda' } })
     const box = screen.getByRole('table').parentElement!
@@ -293,6 +314,27 @@ describe('the event panel, and New / Edit (redesign 11)', () => {
     expect(nav.push).toHaveBeenLastCalledWith('/champion/events?year=2026&month=12', { scroll: false })
   })
 
+  it('Registrations: "n / max" and a bar only when a maximum is set (prototype)', async () => {
+    await show({ ...selected, max_participants: 20, can_manage: false })
+    const panel = screen.getByRole('dialog', { name: 'ZZ Evening talk' })
+    expect(within(panel).getByText('Registrations (1) — people from your club')).toBeTruthy()
+    expect([...panel.querySelectorAll('span')].some(e => e.textContent === 'Registered from your club: 1 / 20')).toBe(true)
+    expect((panel.querySelector('[aria-hidden="true"] > i') as HTMLElement).style.width).toBe('5%')
+    cleanup()
+    await show({ ...selected, can_manage: false })
+    expect(screen.getByRole('dialog', { name: 'ZZ Evening talk' }).textContent).not.toContain('Registered from your club')
+  })
+
+  it('Link: a web address opens in a new tab; other text stays text (prototype)', async () => {
+    await show({ ...selected, virtual_link: 'https://example.com/zz-meet', can_manage: false })
+    const a = screen.getByRole('link', { name: /example\.com\/zz-meet/ })
+    expect([a.getAttribute('href'), a.getAttribute('target'), a.getAttribute('rel')]).toEqual(['https://example.com/zz-meet', '_blank', 'noopener noreferrer'])
+    cleanup()
+    await show({ ...selected, virtual_link: 'javascript:alert(1)', can_manage: false })
+    expect(screen.queryByRole('link', { name: /alert/ })).toBeNull()
+    expect(screen.getByText('javascript:alert(1)')).toBeTruthy()
+  })
+
   it('Cancel Event asks first, sends the same action and shows its message when it fails', async () => {
     const { cancelEventAction } = await import('@/actions/events')
     const cancel = vi.mocked(cancelEventAction)
@@ -300,6 +342,7 @@ describe('the event panel, and New / Edit (redesign 11)', () => {
     await show({ ...selected, can_manage: true })
     act(() => { fireEvent.click(screen.getByRole('button', { name: 'Cancel Event' })) })
     const ask = screen.getByRole('alertdialog', { name: 'Cancel this event?' })
+    expect(within(ask).getByText('It disappears from the calendar for everyone.')).toBeTruthy()
     await act(async () => { fireEvent.click(within(ask).getByRole('button', { name: 'Yes, Cancel Event' })) })
     expect((cancel.mock.calls[0][1] as FormData).get('event_id')).toBe('a')
     expect(within(ask).getByText('ZZ refused by the server')).toBeTruthy()

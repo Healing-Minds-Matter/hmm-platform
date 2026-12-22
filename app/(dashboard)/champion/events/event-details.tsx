@@ -76,7 +76,16 @@ export function ChampionEventDetails({ event, closeHref, editHref }: { event: Ch
                 <span className="block text-[13px] font-medium text-hmm-ink-2">{eventTimeLine(event.starts_at, event.ends_at)}</span>
               </Row>
               <Row icon={EV_ICON.pin} label="Venue">{event.venue || <NotSpecified />}</Row>
-              {event.virtual_link && <Row icon={EV_ICON.send} label="Link">{event.virtual_link}</Row>}
+              {event.virtual_link && (
+                <Row icon={EV_ICON.send} label="Link">
+                  {/^https?:\/\//i.test(event.virtual_link) ? (
+                    // As in the prototype: a web address opens in a new tab; anything else (e.g. "Zoom #842-109") stays text.
+                    <a href={event.virtual_link} target="_blank" rel="noopener noreferrer" className="rounded font-semibold text-hmm-link underline underline-offset-2 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-link focus-visible:outline-solid">
+                      {event.virtual_link}<span className="sr-only"> (opens in a new tab)</span>
+                    </a>
+                  ) : event.virtual_link}
+                </Row>
+              )}
             </dl>
 
             <dl className={BOX}>
@@ -92,7 +101,7 @@ export function ChampionEventDetails({ event, closeHref, editHref }: { event: Ch
               </section>
             )}
 
-            <Registrations list={event.registrants} />
+            <Registrations list={event.registrants} max={event.max_participants} />
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 border-t border-hmm-line px-6 py-4 max-sm:px-4">
@@ -128,6 +137,7 @@ export function ChampionEventDetails({ event, closeHref, editHref }: { event: Ch
           onDone={() => { setConfirming(false); close() }}
         >
           <p className="m-0"><b className="text-hmm-ink">{event.title}</b> · {shortDate(event.starts_at)}</p>
+          <p className="m-0 mt-1.5">It disappears from the calendar for everyone.</p>
         </ConfirmDialog>
       )}
     </>
@@ -136,10 +146,22 @@ export function ChampionEventDetails({ event, closeHref, editHref }: { event: Ch
 
 // Today's list: people from the Champion's own club only (the database
 // function returns just those), with the "(Champion)" marker.
-function Registrations({ list }: { list: ChampionSelectedEvent['registrants'] }) {
+// With a maximum set, "n / max" and a small bar, as in the prototype; the
+// count is of the Champion's own club, the only registrations they see.
+function Registrations({ list, max }: { list: ChampionSelectedEvent['registrants']; max: number | null }) {
+  const n = list.length
+  const pct = max ? Math.min(100, Math.round((n / max) * 100)) : 0
   return (
     <section aria-labelledby="ev-reg-h" className="flex flex-col gap-2">
-      <h3 id="ev-reg-h" className={EYEBROW}>Registrations ({list.length}) — people from your club</h3>
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 id="ev-reg-h" className={EYEBROW}>Registrations ({n}) — people from your club</h3>
+        {max ? <span className="flex-none text-[11.5px] font-medium tabular-nums text-hmm-ink-2"><span className="sr-only">Registered from your club: </span>{n} / {max}</span> : null}
+      </div>
+      {max && n > 0 ? (
+        <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-hmm-subtle">
+          <i className="block h-full rounded-full bg-hmm-amber" style={{ width: `${pct}%` }} />
+        </div>
+      ) : null}
       {list.length === 0 ? (
         <p className="m-0 text-[13px] text-hmm-muted">No one from your club has registered yet.</p>
       ) : (
