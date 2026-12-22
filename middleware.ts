@@ -10,10 +10,10 @@ import { SECURITY_HEADERS, buildCsp, newNonce } from '@/lib/security-headers'
 // must be reachable signed out — Security Finding 9. /api/cron/ routes check
 // their own secret (CRON_SECRET) instead of a session. /api/mobile/ routes
 // (Fix 3) check the app's own access token, or need none (sign-in, forgot).
-const PUBLIC_PREFIXES = ['/login', '/champion/login', '/forgot-password', '/champion/forgot-password', '/reset-password', '/auth/', '/.well-known/', '/mobile/', '/api/cron/', '/api/mobile/']
+const PUBLIC_PREFIXES = ['/login', '/champion/login', '/forgot-password', '/champion/forgot-password', '/which-portal', '/reset-password', '/auth/', '/.well-known/', '/mobile/', '/api/cron/', '/api/mobile/']
 
 // Sign-in pages an already-authenticated user gets bounced away from.
-const AUTH_PAGES = ['/login', '/champion/login', '/forgot-password', '/champion/forgot-password']
+const AUTH_PAGES = ['/login', '/champion/login', '/forgot-password', '/champion/forgot-password', '/which-portal']
 
 // Review Finding 13c: every page gets a Content-Security-Policy with a fresh
 // nonce. It's put on the request too, so Next.js finds the nonce while
