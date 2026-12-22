@@ -86,7 +86,9 @@ export async function ReviewQueue({ portal, filter, theme = 'classic' }: { porta
             {...(hmm ? { replace: true, scroll: false } : {})}
             className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
               hmm
-                ? f.key === filter ? 'border-hmm-amber bg-hmm-amber-tint text-hmm-amber-ink' : 'border-hmm-line-strong text-hmm-ink-2 hover:bg-hmm-subtle hover:text-hmm-ink'
+                ? `focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus ${
+                    f.key === filter ? 'border-hmm-amber bg-hmm-amber-tint text-hmm-amber-ink' : 'border-hmm-line-strong text-hmm-ink-2 hover:bg-hmm-subtle hover:text-hmm-ink'
+                  }`
                 : f.key === filter ? 'border-[#022C51] bg-[#022C51] text-white' : 'border-[#E2E8F0] bg-white text-[#475569] hover:bg-[#F1F5F9]'
             }`}
           >

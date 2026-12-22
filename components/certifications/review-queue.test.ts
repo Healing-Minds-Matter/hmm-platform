@@ -49,6 +49,8 @@ describe('ReviewQueue theme', () => {
     const current = screen.getByRole('link', { current: 'page' })
     expect(current.textContent).toBe('Verified (0)')
     expect(current.className).toContain('bg-hmm-amber-tint')
+    // The portal's focus ring on every filter, not only the browser's thin outline.
+    for (const a of screen.getAllByRole('link')) expect(a.className).toContain('focus-visible:outline-hmm-focus')
     expect(container.innerHTML).not.toContain('bg-white')
   })
 
