@@ -123,7 +123,7 @@ export function timeElapsedPct(a: Pick<ChampionAnnouncement, 'status' | 'publish
 export const STATUS_LABEL: Record<AnnouncementTab, string> = { active: 'Active', scheduled: 'Scheduled', drafts: 'Draft', expired: 'Expired' }
 export const TAB_LABEL: Record<StatusFilter, string> = { all: 'All', active: 'Active', scheduled: 'Scheduled', drafts: 'Drafts', expired: 'Expired' }
 export const PRIORITY_LABEL: Record<Priority, string> = { standard: 'Standard', mandatory: 'Mandatory Action', urgent: 'Urgent Broadcast' }
-export const AUDIENCE_FILTER_LABEL: Record<AudienceFilter, string> = { all: 'All Champions & Gatekeepers', champions: 'Champions Only', specific_clubs: 'Club announcements' }
+export const AUDIENCE_FILTER_LABEL: Record<AudienceFilter, string> = { all: 'All Champions & Gatekeepers', champions: 'Champions Only', specific_clubs: 'Your club' }
 
 // The live card's audience wording.
 const AUDIENCE_LABEL: Record<Audience, string> = {

@@ -287,6 +287,18 @@ describe('the page', () => {
     expect(screen.getByRole('alert').textContent).toBe("You don't have permission to delete announcements.")
   })
 
+  it('the Audience menu uses the prototype wording (QA 22 Dec 2026)', async () => {
+    const { AUDIENCE_FILTER_LABEL } = await import('./announcement-list')
+    expect(AUDIENCE_FILTER_LABEL).toEqual({ all: 'All Champions & Gatekeepers', champions: 'Champions Only', specific_clubs: 'Your club' })
+  })
+
+  it('a long title with no spaces wraps inside its card (QA 22 Dec 2026)', async () => {
+    await show()
+    const title = screen.getByRole('button', { name: 'ZZ Hall closed for repairs' }).className
+    expect(title).toContain('max-w-full')
+    expect(title).toContain('[overflow-wrap:anywhere]')
+  })
+
   it('no announcements: the live message; the link only with the publish permission', async () => {
     await show({ rows: [] })
     expect(screen.getByRole('link', { name: 'Create your first announcement →' }).getAttribute('href')).toBe('/champion/announcements/new')

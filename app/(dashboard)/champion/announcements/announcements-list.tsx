@@ -239,7 +239,7 @@ function AnnouncementCard({ a, now, onView }: { a: ChampionAnnouncement; now: Da
           type="button"
           onClick={e => onView(a.id, e.currentTarget)}
           aria-haspopup="dialog"
-          className="break-words text-left after:absolute after:inset-0 after:rounded-[18px] after:content-[''] focus:outline-none focus-visible:after:outline-2 focus-visible:after:outline-solid focus-visible:after:outline-offset-2 focus-visible:after:outline-hmm-focus"
+          className="max-w-full text-left [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-[18px] after:content-[''] focus:outline-none focus-visible:after:outline-2 focus-visible:after:outline-solid focus-visible:after:outline-offset-2 focus-visible:after:outline-hmm-focus"
         >
           {a.title}
         </button>
