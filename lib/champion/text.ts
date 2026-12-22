@@ -288,6 +288,7 @@ export const GATEKEEPER_FORMS_TEXT = {
     clubHelp: 'Confirm or change the club before restoring access.',
     button: 'Reactivate Gatekeeper',
     pending: 'Reactivating…',
+    alreadyActive: 'This gatekeeper is already active.',
   },
   several: {
     title: 'Add certification to several Gatekeepers',

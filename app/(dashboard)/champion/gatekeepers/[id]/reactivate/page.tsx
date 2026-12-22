@@ -2,6 +2,7 @@ import { notFound, redirect } from 'next/navigation'
 import { loginPath } from '@/lib/login-redirect.server'
 import { createClient } from '@/lib/supabase/server'
 import { PanelPage } from '@/components/champion-gatekeepers/panel-ui'
+import { AlreadyActive } from './already-active'
 import { ReactivateGatekeeperForm } from './reactivate-gatekeeper-form'
 
 export const metadata = { title: 'Reactivate Gatekeeper — HMM Champion' }
@@ -30,9 +31,9 @@ export default async function ChampionReactivateGatekeeperPage({ params }: { par
   if (!gatekeeper) notFound()
   if (gatekeeper.is_active) {
     return (
-      <div className="p-8 max-sm:p-4">
-        <p className="text-sm text-gray-600">This gatekeeper is already active.</p>
-      </div>
+      <PanelPage>
+        <AlreadyActive id={gatekeeper.id} name={gatekeeper.full_name} />
+      </PanelPage>
     )
   }
 
