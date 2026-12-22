@@ -206,8 +206,8 @@ describe('the page', () => {
 
   it('header and Add New Announcement only with the publish permission, as before', async () => {
     await show()
-    expect(screen.getByText('Platform-wide updates plus announcements for your club.')).toBeTruthy()
-    expect(screen.getByText('2 active, 1 scheduled, 0 in draft.')).toBeTruthy()
+    expect(screen.getByText(/^Platform-wide updates plus announcements for your club\./)).toBeTruthy()
+    expect(screen.getByText(/ 2 active, 1 scheduled, 0 in draft\.$/)).toBeTruthy()
     expect(screen.getByRole('link', { name: /Add New Announcement/ }).getAttribute('href')).toBe('/champion/announcements/new')
     cleanup()
     await show({ canPublish: false })
@@ -252,9 +252,18 @@ describe('the page', () => {
     expect(within(panel).getByText('10 Dec 2026, 8:30 am (Sri Lanka time)')).toBeTruthy()
   })
 
+  it('the status buttons sit in the toolbar, the menu shows only the choice, and the counts join the intro (HMM-548)', async () => {
+    await show()
+    const group = screen.getByRole('group', { name: 'Announcement status' })
+    expect(within(group).getAllByRole('button').map(b => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false', 'false'])
+    expect(group.parentElement!.querySelector('input[type=search]')).toBeTruthy()
+    expect(within(group.parentElement!).queryByText('Audience:')).toBeNull()
+    expect(screen.getByText(/^Platform-wide updates plus announcements for your club\. \d+ active, \d+ scheduled, \d+ in draft\.$/)).toBeTruthy()
+  })
+
   it('filters go into the address with replace and { scroll: false }', async () => {
     await show()
-    act(() => { fireEvent.click(screen.getByRole('tab', { name: /Scheduled/ })) })
+    act(() => { fireEvent.click(screen.getByRole('button', { name: /^Scheduled/ })) })
     expect(nav.replace).toHaveBeenLastCalledWith('/champion/announcements?status=scheduled', { scroll: false })
     expect(screen.getAllByRole('heading', { level: 3 }).map(x => x.textContent)).toEqual(['ZZ January cohort sign-up'])
   })

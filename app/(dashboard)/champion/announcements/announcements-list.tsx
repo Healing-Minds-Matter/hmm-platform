@@ -15,7 +15,6 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { PageHeader } from '@/components/hmm/page-header'
 import { ListToolbar } from '@/components/hmm/list-toolbar'
 import { ListDropdown } from '@/components/hmm/list-dropdown'
-import { TabBar, TabPanel } from '@/components/hmm/tab-bar'
 import { EmptyState } from '@/components/hmm/list-states'
 import { EYEBROW, HI, Icon } from '@/components/hmm/ui'
 import { formatOrgDate, formatOrgTime } from '@/lib/org-date'
@@ -148,7 +147,7 @@ export function AnnouncementsList({ rows, nowIso, canPublish }: {
         title="Announcements"
         intro={<>
           Platform-wide updates plus announcements for your club.
-          {rows.length > 0 && <span className="mt-1 block text-[12.5px] text-hmm-ink-2">{countsLine(counts)}</span>}
+          {rows.length > 0 && ` ${countsLine(counts)}`}
         </>}
         actions={canPublish ? (
           // As before: only with the publish permission; same page and pop-up.
@@ -160,54 +159,67 @@ export function AnnouncementsList({ rows, nowIso, canPublish }: {
 
       <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <section ref={cardRef} aria-label="Announcement list" className={`hmm-card hmm-rise min-w-0 hover:transform-none! ${RING_FIX}`} style={{ '--d': '80ms' } as CSSProperties}>
-          <ListToolbar searchLabel="Search announcements" placeholder="Search announcements" query={params.q} onSearch={q => setParams({ q })}>
-            <ListDropdown
-              label="Audience"
-              icon={AI.people}
-              heading
-              highlight={params.audience !== ''}
-              value={params.audience}
-              onChange={v => setParams({ audience: v as AudienceFilter | '' })}
-              options={[
-                { value: '', label: 'All audiences', separator: true },
-                ...AUDIENCE_FILTERS.map(a => ({ value: a, label: AUDIENCE_FILTER_LABEL[a], count: rows.filter(r => r.audience === a).length })),
-              ]}
-            />
-          </ListToolbar>
-          <TabBar
-            label="Announcement status"
-            idBase="ann"
-            tabs={STATUS_TABS.map(t => ({ id: t, label: TAB_LABEL[t], count: counts[t] }))}
-            value={params.status}
-            onChange={t => setParams({ status: t as StatusFilter })}
-          />
-          <TabPanel idBase="ann" value={params.status}>
-            <div ref={listRef} tabIndex={-1} className="focus:outline-none">
-              {rows.length === 0 ? (
-                // The live wording; the link only with the publish permission (redesign 13).
-                <EmptyState
-                  icon={AI.megaphone}
-                  title="No announcements yet."
-                  action={canPublish && <Link href={`${BASE}/new`} className={`rounded text-sm font-bold text-hmm-link hover:underline ${RING}`}>Create your first announcement →</Link>}
-                />
-              ) : shown.length === 0 ? (
-                <EmptyState
-                  icon={AI.megaphone}
-                  title="No announcements match your filters."
-                  text="Try other words, another status or audience."
-                  action={filtered ? <button type="button" onClick={clearFilters} className={SECONDARY}>Clear filters</button> : undefined}
-                />
-              ) : (
-                <ul className="m-0 flex list-none flex-col gap-3 p-[18px] max-sm:p-3" aria-label={`${shown.length} announcement${shown.length === 1 ? '' : 's'}`}>
-                  {shown.map(a => (
-                    <li key={a.id}>
-                      <AnnouncementCard a={a} now={now} onView={openView} onDelete={setDeleting} />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </TabPanel>
+          {/* A narrower search box, so the status buttons fit beside it at 1280px. */}
+          <div className="sm:[&_label]:basis-[180px]!">
+            <ListToolbar searchLabel="Search announcements" placeholder="Search announcements" query={params.q} onSearch={q => setParams({ q })}>
+              <div role="group" aria-label="Announcement status" className="inline-flex gap-0.5 overflow-x-auto rounded-[9px] bg-hmm-subtle p-[3px] max-sm:basis-full!">
+                {STATUS_TABS.map(t => {
+                  const on = params.status === t
+                  return (
+                    <button
+                      key={t}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => !on && setParams({ status: t })}
+                      className={`inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[7px] px-2.5 py-[5px] text-[12.5px] transition-colors ${RING} ${
+                        on ? 'bg-hmm-glass-strong font-semibold text-hmm-ink shadow-[var(--hmm-shadow)]' : 'font-medium text-hmm-ink-2 hover:text-hmm-ink'
+                      }`}
+                    >
+                      {TAB_LABEL[t]}<em className="text-[11.5px] font-medium not-italic tabular-nums text-hmm-ink-2">{counts[t]}</em>
+                    </button>
+                  )
+                })}
+              </div>
+              <ListDropdown
+                label="Audience"
+                icon={AI.people}
+                heading
+                showLabel={false}
+                highlight={params.audience !== ''}
+                value={params.audience}
+                onChange={v => setParams({ audience: v as AudienceFilter | '' })}
+                options={[
+                  { value: '', label: 'All audiences', separator: true },
+                  ...AUDIENCE_FILTERS.map(a => ({ value: a, label: AUDIENCE_FILTER_LABEL[a], count: rows.filter(r => r.audience === a).length })),
+                ]}
+              />
+            </ListToolbar>
+          </div>
+          <div ref={listRef} tabIndex={-1} className="focus:outline-none">
+            {rows.length === 0 ? (
+              // The live wording; the link only with the publish permission (redesign 13).
+              <EmptyState
+                icon={AI.megaphone}
+                title="No announcements yet."
+                action={canPublish && <Link href={`${BASE}/new`} className={`rounded text-sm font-bold text-hmm-link hover:underline ${RING}`}>Create your first announcement →</Link>}
+              />
+            ) : shown.length === 0 ? (
+              <EmptyState
+                icon={AI.megaphone}
+                title="No announcements match your filters."
+                text="Try other words, another status or audience."
+                action={filtered ? <button type="button" onClick={clearFilters} className={SECONDARY}>Clear filters</button> : undefined}
+              />
+            ) : (
+              <ul className="m-0 flex list-none flex-col gap-3 p-[18px] max-sm:p-3" aria-label={`${shown.length} announcement${shown.length === 1 ? '' : 's'}`}>
+                {shown.map(a => (
+                  <li key={a.id}>
+                    <AnnouncementCard a={a} now={now} onView={openView} onDelete={setDeleting} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </section>
 
         <div className="grid min-w-0 items-start gap-5 md:max-xl:grid-cols-2">
