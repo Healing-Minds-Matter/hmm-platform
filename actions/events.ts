@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/server'
 import { writeAuditLog } from '@/lib/audit'
 import { orgDateTimeToIso } from '@/lib/org-date'
 import { describeDbError } from '@/lib/db-errors'
+import { SCHEDULE_EVENTS_PERMISSION, requirePermission } from '@/lib/auth/permissions.server'
 import {
   EVENT_CLUBS_EMBED,
   MSG_CANT_MANAGE,
@@ -64,6 +65,13 @@ async function getCaller(supabase: ServerClient): Promise<EventCaller> {
   if (!user) redirect(await loginPath())
   const { data: profile } = await supabase.from('profiles').select('role, club_id').eq('id', user.id).single()
   return { id: user.id, role: profile?.role ?? null, club_id: profile?.club_id ?? null }
+}
+
+// Champions need "Schedule Events" for every kind of event (HMM-544); the database checks it too.
+function maySchedule(supabase: ServerClient, caller: EventCaller, doing: string, eventId?: string) {
+  return requirePermission({ id: caller.id, role: caller.role, supabase }, {
+    anyOf: [SCHEDULE_EVENTS_PERMISSION], doing, entityType: 'event', entityId: eventId,
+  })
 }
 
 async function activeClubIds(supabase: ServerClient): Promise<Set<string>> {
@@ -137,6 +145,8 @@ export async function createEventAction(
 
   const supabase = await createClient()
   const caller = await getCaller(supabase)
+  const allowed = await maySchedule(supabase, caller, 'schedule events')
+  if (!allowed.ok) return { error: allowed.message }
   const choice = readClubChoice(formData)
   const clubError = checkClubChoice(caller, choice, await activeClubIds(supabase))
   if (clubError) return fieldFail('club_ids', clubError)
@@ -173,6 +183,8 @@ export async function updateEventAction(
   const event = await loadEvent(supabase, eventId)
   if (!event) return { error: 'Event not found.' }
   if (!canManageEvent(caller, event)) return { error: MSG_CANT_MANAGE }
+  const allowed = await maySchedule(supabase, caller, 'edit events', eventId)
+  if (!allowed.ok) return { error: allowed.message }
 
   const choice = readClubChoice(formData)
   const clubError = checkClubChoice(caller, choice, await activeClubIds(supabase), eventClubIds(event))
@@ -206,6 +218,8 @@ export async function cancelEventAction(
   const event = await loadEvent(supabase, eventId)
   if (!event) return { error: 'Event not found.' }
   if (!canManageEvent(caller, event)) return { error: MSG_CANT_MANAGE }
+  const allowed = await maySchedule(supabase, caller, 'cancel events', eventId)
+  if (!allowed.ok) return { error: allowed.message }
 
   const { data: updated, error } = await supabase
     .from('events')
