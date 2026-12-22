@@ -63,11 +63,13 @@ function Gauge({ pct }: { pct: number }) {
  * The key figures. A card is left out when its figure isn't available:
  * `types` without permission to view types, `club` without permission to view
  * Gatekeepers' certifications, `waiting` without permission to review.
+ * `onReviews`: on the Reviews page itself, so no "Review now" link (as in the prototype).
  */
-export function ChampionCertKpis({ types, club, waiting }: {
+export function ChampionCertKpis({ types, club, waiting, onReviews = false }: {
   types: { inUse: number; retired: number } | null
   club: ClubTypeFigures | null
   waiting: number | null
+  onReviews?: boolean
 }) {
   const cards = [types, club, waiting].filter(x => x !== null).length
   if (cards === 0) return null
@@ -86,7 +88,7 @@ export function ChampionCertKpis({ types, club, waiting }: {
       {waiting !== null && (
         <KpiCard icon={INBOX} label="Waiting for review" delay={120} value={waiting} hot={waiting > 0}>
           Added by your Gatekeepers
-          {waiting > 0 && <> <Link href={`${BASE}/reviews`} className={LINK}>Review now <span aria-hidden="true">→</span></Link></>}
+          {waiting > 0 && !onReviews && <> <Link href={`${BASE}/reviews`} className={LINK}>Review now <span aria-hidden="true">→</span></Link></>}
         </KpiCard>
       )}
     </section>
