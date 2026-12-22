@@ -70,13 +70,15 @@ export function PanelHead({ badge, round, off, title, sub, extra, onClose }: {
   extra?: ReactNode
   onClose: () => void
 }) {
+  // As a page of its own, this is the page's main heading.
+  const Title = useContext(PanelPlace) === 'page' ? 'h1' : 'h2'
   return (
     <div className="flex flex-none items-start gap-3.5 border-b border-hmm-line px-6 pb-[18px] pt-[22px] max-[641px]:px-4">
       <span aria-hidden="true" className={`grid h-12 w-12 flex-none place-items-center text-[15px] font-bold ${round ? 'rounded-full' : 'rounded-[13px]'} ${off ? 'bg-hmm-none-soft text-hmm-none' : 'bg-hmm-amber-tint text-hmm-amber-ink'}`}>
         {badge}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <h2 className="m-0 font-[family-name:var(--font-inter)]! text-[18px] font-bold! leading-[1.3] tracking-[-0.01em]! text-hmm-ink">{title}</h2>
+        <Title className="m-0 font-[family-name:var(--font-inter)]! text-[18px] font-bold! leading-[1.3] tracking-[-0.01em]! text-hmm-ink [overflow-wrap:anywhere]">{title}</Title>
         <span className="text-[12.5px] text-hmm-muted [overflow-wrap:anywhere]">{sub}</span>
         {extra && <span className="mt-1.5">{extra}</span>}
       </div>
