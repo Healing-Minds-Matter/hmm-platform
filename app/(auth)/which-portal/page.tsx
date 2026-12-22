@@ -1,5 +1,7 @@
 import Link from 'next/link'
 import { FORGOT_PASSWORD_PATH, linkProblemQuery, type LinkProblem } from '@/lib/portals'
+import { Icon } from '@/components/hmm/ui'
+import { AI, Badge, HEADING, INTRO, Notice, RING } from '@/components/auth/auth-ui'
 
 export const metadata = { title: 'Which Portal Do You Use? — HMM Platform' }
 
@@ -21,31 +23,23 @@ export default async function WhichPortalPage({ searchParams }: { searchParams: 
   const problem: LinkProblem | null = error !== 'link_expired' ? null : reason === 'other_browser' ? 'other_browser' : 'expired'
 
   return (
-    <div className="w-full font-[family-name:var(--font-inter)]">
-      <h1 className="font-[family-name:var(--font-inter)]! text-[28px] font-black! leading-tight tracking-[0.28px]! text-[#012C51] sm:text-[34px] sm:tracking-[0.34px]!">
-        Which portal do you use?
-      </h1>
-      <p className="mt-[7px] text-[15px] leading-[1.56] tracking-[0.15px] text-[#67707F] sm:text-[18px] sm:tracking-[0.18px]">
-        Choose your portal to request a new password reset link.
-      </p>
+    <div className="flex flex-col gap-3.5">
+      <Badge><Icon className="h-6 w-6">{AI.key}</Icon></Badge>
+      <h1 className={HEADING}>Which portal do you use?</h1>
+      <p className={INTRO}>Choose your portal to request a new password reset link.</p>
 
-      {problem && (
-        <div className="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-[#B91C1C] sm:mt-6" role="alert">
-          {MESSAGE[problem]}
-        </div>
-      )}
+      {problem && <Notice tone="err" alert>{MESSAGE[problem]}</Notice>}
 
-      <div className="mt-8 flex flex-col gap-3">
-        {CHOICES.map(({ portal, label }) => (
-          <Link
-            key={portal}
-            href={`${FORGOT_PASSWORD_PATH[portal]}${problem ? linkProblemQuery(problem) : ''}`}
-            className="flex w-full items-center justify-center rounded-lg border border-[#D4D7E3] bg-[#FCFDFF] py-4 text-[18px] font-semibold tracking-[0.18px] text-[#012C51] transition hover:border-[#265BA2] hover:bg-[#F1F6FD]"
-          >
-            {label}
-          </Link>
-        ))}
-      </div>
+      {/* Two equal choices: neither is the amber main button, so the page doesn't suggest one. */}
+      {CHOICES.map(({ portal, label }) => (
+        <Link
+          key={portal}
+          href={`${FORGOT_PASSWORD_PATH[portal]}${problem ? linkProblemQuery(problem) : ''}`}
+          className={`flex h-12 w-full items-center justify-center rounded-[14px] border border-hmm-line-strong bg-hmm-subtle px-5 text-[15px] font-bold text-hmm-ink transition-colors hover:border-hmm-amber ${RING}`}
+        >
+          {label}
+        </Link>
+      ))}
     </div>
   )
 }
