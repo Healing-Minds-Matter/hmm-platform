@@ -218,7 +218,7 @@ export function AnnouncementsList({ rows, nowIso, canPublish }: {
 
       <p role="status" aria-live="polite" className="sr-only">{notice}</p>
 
-      {viewed && <AnnouncementViewPanel key={viewed.id} a={viewed} tab={announcementTab(viewed, now)} onClose={closeView} />}
+      {viewed && <AnnouncementViewPanel key={viewed.id} a={viewed} tab={announcementTab(viewed, now)} onClose={closeView} onDelete={() => setDeleting(viewed)} />}
       {deleting && <ChampionDeleteDialog announcement={deleting} onClose={() => setDeleting(null)} onDeleted={afterDelete} />}
     </div>
   )

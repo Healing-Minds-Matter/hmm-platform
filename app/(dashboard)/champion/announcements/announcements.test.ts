@@ -214,7 +214,7 @@ describe('the page', () => {
     expect(screen.queryByRole('link', { name: /Add New Announcement/ })).toBeNull()
   })
 
-  it('Edit and Delete only where allowed; never in the message panel', async () => {
+  it('Edit and Delete only where allowed, on the card and in the message panel (QA 22 Dec 2026)', async () => {
     await show({ rows: rows.map(r => ({ ...r, canDelete: false })) })
     expect(screen.getAllByRole('link', { name: /^Edit / }).map(a => a.getAttribute('href'))).toEqual(['/champion/announcements/mine/edit'])
     expect(screen.queryByRole('button', { name: /^Delete ZZ/ })).toBeNull()
@@ -223,10 +223,25 @@ describe('the page', () => {
     expect(screen.getAllByRole('button', { name: /^Delete ZZ/ })).toHaveLength(1)
     act(() => { fireEvent.click(screen.getByRole('button', { name: 'View ZZ Hall closed for repairs' })) })
     const panel = screen.getByRole('dialog')
-    expect(within(panel).queryByRole('link', { name: /Edit/ })).toBeNull()
-    expect(within(panel).queryByRole('button', { name: /Delete/ })).toBeNull()
+    expect(within(panel).getByRole('link', { name: 'Edit' }).getAttribute('href')).toBe('/champion/announcements/mine/edit')
+    expect(within(panel).queryByText('View only')).toBeNull()
     expect(within(panel).getByText('Everyone in the club')).toBeTruthy()
     expect(nav.push).toHaveBeenLastCalledWith('/champion/announcements?view=mine', { scroll: false })
+    act(() => { fireEvent.click(within(panel).getByRole('button', { name: 'Delete' })) })
+    expect(screen.getByRole('alertdialog', { name: 'Delete this announcement?' })).toBeTruthy()
+  })
+
+  it('the panel: Delete without Edit with the delete permission alone; View only with neither (QA 22 Dec 2026)', async () => {
+    await show({ canPublish: false, rows: rows.map(r => (r.id === 'mine' ? { ...r, canManage: false, canDelete: true } : r)) }, 'view=mine')
+    let panel = screen.getByRole('dialog')
+    expect(within(panel).getByRole('button', { name: 'Delete' })).toBeTruthy()
+    expect(within(panel).queryByRole('link', { name: 'Edit' })).toBeNull()
+    cleanup()
+    await show({}, 'view=pin')
+    panel = screen.getByRole('dialog')
+    expect(within(panel).queryByRole('button', { name: 'Delete' })).toBeNull()
+    expect(within(panel).queryByRole('link', { name: 'Edit' })).toBeNull()
+    expect(within(panel).getByText('View only')).toBeTruthy()
   })
 
   it('the panel shows the whole message and says View only when the Champion can’t change it', async () => {

@@ -3,7 +3,7 @@
 // tags, icons and the focus-ring classes.
 
 import type { ReactNode } from 'react'
-import { BTN_PRIMARY, BTN_SECONDARY, BTN_ICON } from '@/components/hmm/ui'
+import { BTN_DANGER, BTN_PRIMARY, BTN_SECONDARY, BTN_ICON } from '@/components/hmm/ui'
 import { PRIORITY_LABEL, STATUS_LABEL, type ChampionAnnouncement, type AnnouncementTab } from './announcement-list'
 
 // Tailwind 4: focus:outline-none sets the outline style to none, so a
@@ -11,6 +11,7 @@ import { PRIORITY_LABEL, STATUS_LABEL, type ChampionAnnouncement, type Announcem
 export const RING = 'focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-hmm-focus'
 export const PRIMARY = `${BTN_PRIMARY} focus-visible:outline-solid`
 export const SECONDARY = `${BTN_SECONDARY} focus-visible:outline-solid`
+export const DANGER = `${BTN_DANGER} focus-visible:outline-solid`
 export const ICON_BTN = `${BTN_ICON} focus-visible:outline-solid`
 /**
  * Fixes for the shared parts, applied from the page so components/hmm stays
