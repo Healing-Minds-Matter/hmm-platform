@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
 import { loginPath } from '@/lib/login-redirect.server'
 import { createClient } from '@/lib/supabase/server'
-import { NewChampionEventModal } from './new-event-modal'
+import { ChampionEventSheetModal } from '../../event-sheet'
 
 export default async function InterceptedNewChampionEventPage() {
   const supabase = await createClient()
@@ -18,5 +18,5 @@ export default async function InterceptedNewChampionEventPage() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const club = profile.clubs as any
 
-  return <NewChampionEventModal club={{ id: club.id, name: club.name }} />
+  return <ChampionEventSheetModal ownClub={{ id: club.id, name: club.name }} />
 }
