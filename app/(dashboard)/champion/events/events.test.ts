@@ -237,6 +237,12 @@ describe('the page', () => {
     expect(nav.replace).toHaveBeenLastCalledWith('/champion/events?view=agenda&year=2026&month=12', { scroll: false })
   })
 
+  it('Month: each event shows its short start time in Sri Lanka time, as in the prototype', async () => {
+    await show()
+    const pill = screen.getAllByRole('link', { name: /ZZ Evening talk/ }).find(a => a.getAttribute('title') === 'ZZ Evening talk')!
+    expect(pill.textContent).toBe('6 pmZZ Evening talk')
+  })
+
   it('List: the date column stays pinned at every width, not only below 1024px (QA gap, 1280px)', async () => {
     await show({ state: { ...S, view: 'agenda' } })
     const box = screen.getByRole('table').parentElement!

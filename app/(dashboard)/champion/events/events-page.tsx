@@ -227,7 +227,10 @@ function periodLabel(view: CalendarView, year: number, month: number, day: numbe
 const dayName = (d: Date, o: Intl.DateTimeFormatOptions) => d.toLocaleDateString('en-AU', { ...o, timeZone: 'UTC' })
 
 // ── Month ───────────────────────────────────────────────────────────────────
-function Pill({ ev, href, withTime = false, dotOnPhone = false }: { ev: ChampionEvent; href: Href; withTime?: boolean; dotOnPhone?: boolean }) {
+// The Month view's short start time, as in the prototype: "4 pm", "4:30 pm".
+const shortTime = (iso: string) => timeOf(iso).replace(':00', '')
+
+function Pill({ ev, href, withTime = false, shortTimeOnly = false, dotOnPhone = false }: { ev: ChampionEvent; href: Href; withTime?: boolean; shortTimeOnly?: boolean; dotOnPhone?: boolean }) {
   return (
     <Link
       href={href({ event: ev.id })}
@@ -241,6 +244,7 @@ function Pill({ ev, href, withTime = false, dotOnPhone = false }: { ev: Champion
     >
       <i aria-hidden="true" className={`h-1.5 w-1.5 flex-none rounded-full bg-[var(--td)] ${dotOnPhone ? 'max-sm:h-2 max-sm:w-2' : ''}`} />
       {withTime && <b className="flex-none font-bold">{timeOf(ev.starts_at)}</b>}
+      {shortTimeOnly && <b className={`flex-none font-bold tabular-nums ${dotOnPhone ? 'max-sm:hidden' : ''}`}>{shortTime(ev.starts_at)}</b>}
       <span className={`truncate font-medium ${dotOnPhone ? 'max-sm:hidden' : ''}`}>{ev.title}</span>
     </Link>
   )
@@ -325,7 +329,7 @@ function MonthView({ year, month, events, href, todayKey }: { year: number; mont
                 }`}>{d.getUTCDate()}</span>
                 {isToday && <span aria-hidden="true" className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-hmm-amber-ink max-sm:hidden">Today</span>}
               </div>
-              {shown.map(ev => <Pill key={ev.id} ev={ev} href={href} dotOnPhone />)}
+              {shown.map(ev => <Pill key={ev.id} ev={ev} href={href} shortTimeOnly dotOnPhone />)}
               {more > 0 && (
                 <>
                   <button
