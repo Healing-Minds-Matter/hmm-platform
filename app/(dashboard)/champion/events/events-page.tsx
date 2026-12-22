@@ -126,7 +126,7 @@ export function ChampionEventsPage({ state, headerLine, events, clubs, typeCount
               highlight={!!type}
               onChange={v => go(href({ type: v }))}
               options={[
-                { value: '', label: 'All Event Types', count: totalCount, separator: true },
+                { value: '', label: 'All event types', count: totalCount, separator: true },
                 ...EVENT_TYPE_OPTIONS.map(t => ({ value: t.value, label: t.label, count: typeCounts[t.value] ?? 0 })),
               ]}
             />

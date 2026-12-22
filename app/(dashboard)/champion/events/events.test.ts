@@ -237,6 +237,12 @@ describe('the page', () => {
     expect(nav.replace).toHaveBeenLastCalledWith('/champion/events?view=agenda&year=2026&month=12', { scroll: false })
   })
 
+  it('the Type menu starts with "All event types", as in the prototype', async () => {
+    const { container } = await show()
+    expect(container.textContent).toContain('All event types')
+    expect(container.textContent).not.toContain('All Event Types')
+  })
+
   it('Month: each event shows its short start time in Sri Lanka time, as in the prototype', async () => {
     await show()
     const pill = screen.getAllByRole('link', { name: /ZZ Evening talk/ }).find(a => a.getAttribute('title') === 'ZZ Evening talk')!
