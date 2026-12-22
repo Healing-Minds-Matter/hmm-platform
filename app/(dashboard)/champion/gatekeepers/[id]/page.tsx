@@ -57,7 +57,7 @@ export default async function ChampionGatekeeperDetailPage({ params, searchParam
           <GatekeeperStatusControls gatekeeperId={id} isActive={gatekeeper.is_active} />
         </>
       )}
-      certificates={<CertificatesSection holderId={id} holderName={gatekeeper.full_name} openRenew={renew} />}
+      certificates={<CertificatesSection holderId={id} holderName={gatekeeper.full_name} openRenew={renew} theme="hmm" />}
     />
   )
 }

@@ -140,6 +140,10 @@ describe('no new ways to add, import, edit, deactivate or reactivate', () => {
     }
   })
 
+  it('the Certifications section uses the redesigned look', () => {
+    expect(read(DETAIL_PAGE)).toMatch(/<CertificatesSection [^>]*theme="hmm"/)
+  })
+
   it('the Gatekeeper page shows the same actions under the same conditions', () => {
     const src = read(DETAIL_PAGE)
     expect(src).toContain('{gatekeeper.is_active && <EditGatekeeperLink id={id} />}')
