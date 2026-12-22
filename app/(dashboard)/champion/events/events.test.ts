@@ -310,6 +310,16 @@ describe('the event panel, and New / Edit (redesign 11)', () => {
     expect(screen.getByRole('dialog', { name: 'ZZ Evening talk' }).textContent).not.toContain('Registered from your club')
   })
 
+  it('Link: a web address opens in a new tab; other text stays text (prototype)', async () => {
+    await show({ ...selected, virtual_link: 'https://example.com/zz-meet', can_manage: false })
+    const a = screen.getByRole('link', { name: /example\.com\/zz-meet/ })
+    expect([a.getAttribute('href'), a.getAttribute('target'), a.getAttribute('rel')]).toEqual(['https://example.com/zz-meet', '_blank', 'noopener noreferrer'])
+    cleanup()
+    await show({ ...selected, virtual_link: 'javascript:alert(1)', can_manage: false })
+    expect(screen.queryByRole('link', { name: /alert/ })).toBeNull()
+    expect(screen.getByText('javascript:alert(1)')).toBeTruthy()
+  })
+
   it('Cancel Event asks first, sends the same action and shows its message when it fails', async () => {
     const { cancelEventAction } = await import('@/actions/events')
     const cancel = vi.mocked(cancelEventAction)

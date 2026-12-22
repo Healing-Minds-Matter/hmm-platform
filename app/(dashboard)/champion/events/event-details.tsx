@@ -76,7 +76,16 @@ export function ChampionEventDetails({ event, closeHref, editHref }: { event: Ch
                 <span className="block text-[13px] font-medium text-hmm-ink-2">{eventTimeLine(event.starts_at, event.ends_at)}</span>
               </Row>
               <Row icon={EV_ICON.pin} label="Venue">{event.venue || <NotSpecified />}</Row>
-              {event.virtual_link && <Row icon={EV_ICON.send} label="Link">{event.virtual_link}</Row>}
+              {event.virtual_link && (
+                <Row icon={EV_ICON.send} label="Link">
+                  {/^https?:\/\//i.test(event.virtual_link) ? (
+                    // As in the prototype: a web address opens in a new tab; anything else (e.g. "Zoom #842-109") stays text.
+                    <a href={event.virtual_link} target="_blank" rel="noopener noreferrer" className="rounded font-semibold text-hmm-link underline underline-offset-2 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-link focus-visible:outline-solid">
+                      {event.virtual_link}<span className="sr-only"> (opens in a new tab)</span>
+                    </a>
+                  ) : event.virtual_link}
+                </Row>
+              )}
             </dl>
 
             <dl className={BOX}>
