@@ -21,6 +21,8 @@ vi.mock('@/lib/supabase/server', () => ({
       // A verified (aal2) session, as a Super Admin has after two-step verification (Review Finding 8).
       mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: 'aal2', nextLevel: 'aal2' }, error: null }) },
     },
+    // The Champion has every permission here; on/off is tested in champion-permissions.test.ts.
+    rpc: async () => ({ data: true, error: null }),
     from: () => ({ select: () => ({ eq: (_column: string, value: string) => ({
       single: async () => ({ data: db.caller }),
       // The shared guard reads the caller ('user-1'); the Gatekeeper actions then read the target Gatekeeper.
