@@ -15,6 +15,8 @@ const PEN = <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 
 // column pinned (ScrollTable), on the theme's own solid background.
 const PINNED_THEME = [
   'relative',
+  // HMM-505: scrolls inside its card on laptops too, not the whole page.
+  'overflow-x-auto',
   'max-lg:[&_thead_tr>*:first-child]:bg-hmm-surface!',
   'max-lg:[&_tbody_tr>*:first-child]:bg-hmm-surface!',
   'max-lg:[&_tr>*:first-child]:shadow-[1px_0_0_var(--hmm-line)]!',
