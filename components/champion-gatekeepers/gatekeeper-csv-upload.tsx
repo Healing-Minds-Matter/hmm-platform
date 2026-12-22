@@ -15,7 +15,7 @@ import { BULK_BATCH_SIZE, PROBLEM_COLUMN, type BulkRowResult } from '@/lib/bulk-
 import { downloadCsv } from '@/lib/csv-download'
 import { GATEKEEPER_CSV_COLUMNS, gatekeeperCsvHeaderError } from '@/lib/gatekeeper-csv'
 import { fill, GATEKEEPER_FORMS_TEXT } from '@/lib/champion/text'
-import { BODY, I, Icon, Note, PanelFoot, PRIMARY_BTN, SECONDARY_BTN, LINK_BTN } from './panel-ui'
+import { BODY, I, Icon, Note, PanelFoot, PRIMARY_BTN, SECONDARY_BTN, LINK_BTN, Tick } from './panel-ui'
 
 const T = GATEKEEPER_FORMS_TEXT.csv
 const F = GATEKEEPER_FORMS_TEXT
@@ -150,7 +150,7 @@ function CsvSteps({ clubName, onClose, onRestart }: { clubName: string; onClose:
                   <h4 className="m-0 font-[family-name:var(--font-inter)]! text-[14px] font-semibold! leading-normal tracking-normal! text-hmm-ink">
                     {step === 'preview'
                       ? counts.failed === 0
-                        ? fill(T.allReady, { rows: rows(counts.ready) })
+                        ? counts.ready === 1 ? T.oneReady : fill(T.allReady, { rows: rows(counts.ready) })
                         : fill(counts.failed === 1 ? T.someReady : T.someReadyMany, { ready: rows(counts.ready), failed: rows(counts.failed) })
                       : counts.failed
                         ? fill(T.registeredFailed, { people: plural(counts.created, NOUN), n: counts.failed })
@@ -170,10 +170,7 @@ function CsvSteps({ clubName, onClose, onRestart }: { clubName: string; onClose:
               )}
             </div>
             {step === 'preview' && counts.ready > 0 && !state?.stopped && (
-              <label className="flex cursor-pointer items-start gap-3 rounded-hmm-lg border border-hmm-glass-line bg-hmm-hover px-4 py-3.5 text-[13px] text-hmm-ink">
-                <input type="checkbox" name="send_welcome_email" defaultChecked className="mt-px h-[18px] w-[18px] flex-none accent-hmm-amber" />
-                <span>{T.welcomeAll}</span>
-              </label>
+              <Tick name="send_welcome_email" label={T.welcomeAll} help={T.welcomeAllHelp} />
             )}
           </Step>
         </ol>

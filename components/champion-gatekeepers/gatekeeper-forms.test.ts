@@ -111,7 +111,7 @@ describe('CSV upload: restyled only', () => {
   it('the same 50-row limit, columns, template and first step', () => {
     const html = renderToStaticMarkup(h(GatekeeperCsvUpload, { clubName: 'ZZ Club', onClose: () => {} }))
     expect(html).toContain('Up to 50 rows per upload')
-    expect(html).toContain('Header row required, exactly:')
+    expect(html).toContain('The first row must name these columns, in any order:')
     expect(html).toContain('All rows are added to ')
     expect(html).toContain('Download template')
     expect(field(html, 'intent', 'check')).toContain('disabled=""')
