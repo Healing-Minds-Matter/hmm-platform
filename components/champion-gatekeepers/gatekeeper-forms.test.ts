@@ -43,6 +43,8 @@ describe('the forms send the same fields as before', () => {
     const html = renderToStaticMarkup(h(CreateGatekeeperForm, { clubName: 'ZZ Club', redirectPath: '/champion/gatekeepers', certTypes: TYPES as never }))
     expect([...new Set(names(html))]).toEqual(['full_name', 'email', 'phone', 'preferred_language', 'send_welcome_email'])
     expect(field(html, 'preferred_language', 'en')).toContain('checked=""')
+    // Phase 1 offers only English (HMM-507).
+    expect(html).not.toMatch(/Sinhala|Tamil/)
     for (const n of ['full_name', 'email', 'phone']) expect(field(html, n), n).toContain('required=""')
     expect(field(html, 'send_welcome_email')).toContain('checked=""')
     // Certification rows (added with "+ Add certification") still send cert_type_id and cert_achieved_on.
@@ -68,7 +70,9 @@ describe('the forms send the same fields as before', () => {
     expect([...new Set(names(html))]).toEqual(['gatekeeper_id', 'version', 'club_id', 'full_name', 'email', 'phone', 'preferred_language'])
     expect(field(html, 'email')).toContain('readOnly=""')
     expect(field(html, 'email')).toContain('value="i@example.com"')
+    // A saved language that isn't offered any more stays shown and chosen (HMM-507).
     expect(field(html, 'preferred_language', 'ta')).toContain('checked=""')
+    expect(html).not.toContain('Sinhala')
     expect(html).toContain('Only a Super Admin can change a Gatekeeper’s email.')
     expect(html).not.toMatch(/Deactivate/)
   })

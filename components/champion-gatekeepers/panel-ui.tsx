@@ -11,6 +11,7 @@
 
 import { createContext, useContext, type ReactNode } from 'react'
 import { ModalOverlay } from '@/components/modal-overlay'
+import { languageOptions } from '@/lib/champion/gatekeeper-languages'
 import { GATEKEEPER_FORMS_TEXT as T } from '@/lib/champion/text'
 
 export { FOCUS, PRIMARY_BTN, SECONDARY_BTN, ERR_BTN, GHOST_ERR_BTN, LINK_BTN, LABEL, INPUT, SELECT, CHEVRON, I, Icon } from './panel-styles'
@@ -150,13 +151,16 @@ export function ReadOnly({ icon = I.lock, value, tag }: { icon?: ReactNode; valu
   )
 }
 
-/** Preferred Language: the three choices side by side (same field and values as the old list). */
+const LANGUAGE_COLUMNS = ['', 'grid-cols-1', 'grid-cols-2', 'grid-cols-3']
+
+/** Preferred Language: the choices side by side (same field and values as the old list). */
 export function LanguagePick({ legend, value }: { legend: string; value: string }) {
+  const options = languageOptions(value)
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
       <legend className={`${LABEL} mb-1.5 p-0`}>{legend}</legend>
-      <div className="grid grid-cols-3 gap-1.5">
-        {(Object.keys(T.languages) as (keyof typeof T.languages)[]).map(code => (
+      <div className={`grid gap-1.5 ${LANGUAGE_COLUMNS[options.length]}`}>
+        {options.map(code => (
           <label key={code} className="relative cursor-pointer">
             <input type="radio" name="preferred_language" value={code} defaultChecked={code === value} className="peer absolute opacity-0" />
             <span className="grid h-[42px] place-items-center rounded-xl border border-hmm-line-strong bg-hmm-surface px-1.5 text-center text-[13px] font-medium leading-tight text-hmm-ink-2 transition-colors peer-checked:border-hmm-amber peer-checked:font-semibold peer-checked:text-hmm-ink peer-checked:shadow-[0_0_0_3px_var(--hmm-amber-tint)] peer-focus-visible:outline-2 peer-focus-visible:outline-solid peer-focus-visible:outline-hmm-focus">
