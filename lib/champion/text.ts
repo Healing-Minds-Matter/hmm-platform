@@ -190,6 +190,21 @@ export const GATEKEEPERS_TEXT = {
 // The Gatekeeper forms (redesign step 4b): Add (one person or a CSV file),
 // Edit, Reactivate, Deactivate and "Add certification to several". The
 // wording is the live forms', word for word, except where noted.
+// Shown instead of a form when the Champion's permission is switched off
+// (HMM-551). The names in quotes are the Permissions screen's.
+export const NO_PERMISSION_TEXT = {
+  sub: 'Your access doesn’t include this.',
+  gatekeepers: {
+    add: { title: 'Add New Gatekeeper', message: 'You don\'t have permission to add Gatekeepers. Ask a Super Admin to turn on “Add New Gatekeepers” for you.' },
+    edit: { title: 'Edit Gatekeeper', message: 'You don\'t have permission to edit Gatekeepers. Ask a Super Admin to turn on “Edit Gatekeeper Profiles & Certifications” for you.' },
+    reactivate: { title: 'Reactivate Gatekeeper', message: 'You don\'t have permission to reactivate Gatekeepers. Ask a Super Admin to turn on “Deactivate Gatekeeper Accounts” for you.' },
+  },
+  events: {
+    schedule: 'You don\'t have permission to schedule events. Ask a Super Admin to turn on “Schedule Events” for you.',
+    edit: 'You don\'t have permission to edit events. Ask a Super Admin to turn on “Schedule Events” for you.',
+  },
+}
+
 export const GATEKEEPER_FORMS_TEXT = {
   close: 'Close',
   cancel: 'Cancel',

@@ -6,6 +6,7 @@ import type { CurrentCert } from '@/lib/cert-summary'
 import type { BulkPerson } from '@/components/certifications/bulk-award-button'
 import type { AwardableType } from '@/lib/certifications.server'
 import type { CertSummary } from '@/lib/cert-summary.server'
+import type { GatekeeperPermissions } from '@/lib/champion/permissions.server'
 import { pageNumbers } from '@/lib/club-list'
 import {
   CHAMPION_GATEKEEPERS_PATH, CHAMPION_STATUS_TONE, championGatekeeperChips, championGatekeepersHref,
@@ -24,7 +25,8 @@ import {
 // passes them here; this only lays them out. A row, name or eye button opens
 // the quick view (gatekeeper-quick-view.tsx). Edit, Reactivate, Renew, Add
 // Gatekeeper (with its CSV upload) and "Add certification to several" are
-// shown and reached exactly as before.
+// shown and reached as before, except that Add, Edit and Reactivate are left out
+// when the Champion's permission for them is switched off (HMM-551).
 
 export type ChampionListRow = QuickViewGatekeeper & { isSelf: boolean }
 
@@ -58,7 +60,7 @@ const ROW = [
 ].join(' ')
 
 export function GatekeepersList({
-  rows, shared, params, page, selfListed, ownNote = false, clubName, summaryTypes, mayRenew, bulk, today,
+  rows, shared, params, page, selfListed, ownNote = false, clubName, summaryTypes, mayRenew, may, bulk, today,
 }: {
   rows: ChampionListRow[]
   /** `gatekeeper=<id>` from a shared link, when that Gatekeeper isn't on this page. */
@@ -72,6 +74,8 @@ export function GatekeepersList({
   clubName: string
   summaryTypes: CertSummary['types']
   mayRenew: boolean
+  /** What this Champion may do; the server checks it again. */
+  may: GatekeeperPermissions
   /** "Add certification to several", when there is a certification to add. */
   bulk: { people: BulkPerson[]; types: AwardableType[]; certs: Map<string, CurrentCert[]>; certTypes: { id: string; name: string; code: string; status: string }[] } | null
   today: string
@@ -104,10 +108,12 @@ export function GatekeepersList({
             />
           )}
           {/* Opens Add Gatekeeper (one person, or the Bulk CSV Upload tab) as before. */}
-          <Link href={`${CHAMPION_GATEKEEPERS_PATH}/new`} className={PRIMARY_BTN}>
-            <Icon>{PLUS}</Icon>
-            {T.addGatekeeper}
-          </Link>
+          {(may.add || may.bulkImport) && (
+            <Link href={`${CHAMPION_GATEKEEPERS_PATH}/new`} className={PRIMARY_BTN}>
+              <Icon>{PLUS}</Icon>
+              {T.addGatekeeper}
+            </Link>
+          )}
         </div>
       </section>
 
@@ -167,7 +173,7 @@ export function GatekeepersList({
                   </tr>
                 </thead>
                 <tbody className="max-[761px]:block">
-                  {rows.map(g => <Row key={g.id} g={g} typeMap={typeMap} today={today} mayRenew={mayRenew} />)}
+                  {rows.map(g => <Row key={g.id} g={g} typeMap={typeMap} today={today} mayRenew={mayRenew} may={may} />)}
                 </tbody>
               </table>
             </div>
@@ -196,11 +202,12 @@ export function GatekeepersList({
   )
 }
 
-function Row({ g, typeMap, today, mayRenew }: {
+function Row({ g, typeMap, today, mayRenew, may }: {
   g: ChampionListRow
   typeMap: Map<string, { code: string; name: string; status: string }>
   today: string
   mayRenew: boolean
+  may: GatekeeperPermissions
 }) {
   const href = `${CHAMPION_GATEKEEPERS_PATH}/${g.id}`
   const nameCls = `rounded font-semibold hover:underline ${FOCUS} ${g.is_active ? 'text-hmm-ink' : 'text-hmm-ink-2'}`
@@ -247,10 +254,11 @@ function Row({ g, typeMap, today, mayRenew }: {
               <GatekeeperQuickViewLink gatekeeperId={g.id} label={fill(T.quickView, { name: g.full_name })} title={fill(T.quickView, { name: g.full_name })} className={ICON_BTN}>
                 <Icon>{EYE}</Icon>
               </GatekeeperQuickViewLink>
-              {/* As before: Edit for active Gatekeepers, Reactivate for inactive ones. */}
-              {g.is_active ? (
+              {/* Edit for active Gatekeepers, Reactivate for inactive ones, each only with its permission. */}
+              {g.is_active && may.edit && (
                 <Link href={`${href}/edit`} aria-label={fill(T.edit, { name: g.full_name })} title={fill(T.edit, { name: g.full_name })} className={ICON_BTN}><Icon>{PEN}</Icon></Link>
-              ) : (
+              )}
+              {!g.is_active && may.deactivate && (
                 <Link href={`${href}/reactivate`} aria-label={fill(T.reactivate, { name: g.full_name })} title={fill(T.reactivate, { name: g.full_name })} className={ICON_BTN}><Icon>{REACTIVATE}</Icon></Link>
               )}
             </>

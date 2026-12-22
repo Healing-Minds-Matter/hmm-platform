@@ -17,12 +17,12 @@ interface Gatekeeper {
   is_active: boolean
 }
 
-export function EditGatekeeperModal({ gatekeeper, status, clubName }: { gatekeeper: Gatekeeper; status: PersonCertStatus; clubName: string }) {
+export function EditGatekeeperModal({ gatekeeper, status, clubName, canDeactivate }: { gatekeeper: Gatekeeper; status: PersonCertStatus; clubName: string; canDeactivate: boolean }) {
   const router = useRouter()
   const close = () => router.back()
   return (
     <ChampionSheet onClose={close}>
-      <GatekeeperEditForm gatekeeper={gatekeeper} status={status} clubName={clubName} onClose={close} />
+      <GatekeeperEditForm gatekeeper={gatekeeper} status={status} clubName={clubName} canDeactivate={canDeactivate} onClose={close} />
     </ChampionSheet>
   )
 }

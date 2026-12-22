@@ -1,6 +1,8 @@
 import { notFound, redirect } from 'next/navigation'
 import { loginPath } from '@/lib/login-redirect.server'
 import { createClient } from '@/lib/supabase/server'
+import { myGatekeeperPermissions } from '@/lib/champion/permissions.server'
+import { NoPermissionSheet } from '@/components/champion-gatekeepers/no-permission'
 import { ReactivateGatekeeperModal } from './reactivate-gatekeeper-modal'
 
 // Tab title while this sheet is open (as HMM-508 on Super Admin).
@@ -18,6 +20,7 @@ export default async function InterceptedReactivateGatekeeperPage({ params }: { 
     .eq('id', user.id)
     .single()
   if (!callerProfile?.club_id) return null
+  if (!(await myGatekeeperPermissions(supabase)).deactivate) return <NoPermissionSheet form="reactivate" />
 
   const { data: gatekeeper } = await supabase
     .from('profiles')

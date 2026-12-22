@@ -1,6 +1,8 @@
 import { notFound, redirect } from 'next/navigation'
 import { loginPath } from '@/lib/login-redirect.server'
 import { createClient } from '@/lib/supabase/server'
+import { myGatekeeperPermissions } from '@/lib/champion/permissions.server'
+import { NoPermissionPage } from '@/components/champion-gatekeepers/no-permission'
 import { PanelPage } from '@/components/champion-gatekeepers/panel-ui'
 import { AlreadyActive } from './already-active'
 import { ReactivateGatekeeperForm } from './reactivate-gatekeeper-form'
@@ -19,6 +21,7 @@ export default async function ChampionReactivateGatekeeperPage({ params }: { par
     .eq('id', user.id)
     .single()
   if (!callerProfile?.club_id) redirect('/champion')
+  if (!(await myGatekeeperPermissions(supabase)).deactivate) return <NoPermissionPage form="reactivate" />
 
   const { data: gatekeeper } = await supabase
     .from('profiles')

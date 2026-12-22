@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { loginPath } from '@/lib/login-redirect.server'
 import { createClient } from '@/lib/supabase/server'
+import { mayScheduleEvents } from '@/lib/champion/permissions.server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { parseCalendarView, viewRange } from '@/app/(dashboard)/super-admin/events/date-grid'
 import { formatOrgTime, fromOrgWallClock, toOrgWallClock } from '@/lib/org-date'
@@ -84,12 +85,13 @@ export default async function ChampionEventsRoute({
   }
 
   const window30 = nextDaysWindow(now)
-  const [{ data: events }, { data: allForCounts }, { data: next30, error: next30Error }, { data: upcoming, error: upcomingError }] = await Promise.all([
+  const [{ data: events }, { data: allForCounts }, { data: next30, error: next30Error }, { data: upcoming, error: upcomingError }, canSchedule] = await Promise.all([
     eventsQuery,
     supabase.from('events').select('type').eq('is_cancelled', false),
     // Header: every club, whatever the filters.
     supabase.from('events').select('id').eq('is_cancelled', false).gte('starts_at', window30.from).lt('starts_at', window30.to),
     upcomingQuery,
+    mayScheduleEvents(supabase),
   ])
 
   const withClub = <T extends Parameters<typeof eventClubsLabel>[0]>(e: T) => ({ ...e, club_name: eventClubsLabel(e, clubNameById) })
@@ -114,7 +116,8 @@ export default async function ChampionEventsRoute({
       .maybeSingle()
     // Only events they created for their own club alone (RLS enforces the same).
     if (data) {
-      const can_manage = canManageEvent({ id: user.id, role: 'champion', club_id: profile.club_id }, data)
+      // …and only with the permission to schedule events (HMM-551).
+      const can_manage = canSchedule && canManageEvent({ id: user.id, role: 'champion', club_id: profile.club_id }, data)
       // Sheet row 66: only people from the Champion's own club (the database
       // function returns just those).
       const { data: registrants } = await supabase.rpc('event_registrants', { p_event_id: data.id })
@@ -132,6 +135,7 @@ export default async function ChampionEventsRoute({
       totalCount={(allForCounts ?? []).length}
       upcoming={soon ? { list: soon.list.map(withClub), total: soon.total } : null}
       selectedEvent={selectedEvent}
+      canSchedule={canSchedule}
       nowIso={now.toISOString()}
     />
   )
