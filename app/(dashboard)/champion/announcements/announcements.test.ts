@@ -246,6 +246,11 @@ describe('the page', () => {
     expect(nav.push).toHaveBeenLastCalledWith('/champion/announcements?view=sched', { scroll: false })
   })
 
+  it('the Audience menu uses the prototype wording (QA 22 Dec 2026)', async () => {
+    const { AUDIENCE_FILTER_LABEL } = await import('./announcement-list')
+    expect(AUDIENCE_FILTER_LABEL).toEqual({ all: 'All Champions & Gatekeepers', champions: 'Champions Only', specific_clubs: 'Your club' })
+  })
+
   it('a long title with no spaces wraps inside its card (QA 22 Dec 2026)', async () => {
     await show()
     const title = screen.getByRole('button', { name: 'ZZ Hall closed for repairs' }).className
