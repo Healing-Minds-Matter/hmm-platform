@@ -18,7 +18,7 @@ import { FieldError } from '@/components/field-error'
 import { formLevelError } from '@/lib/form-errors'
 import { TabBar, TabPanel } from '@/components/hmm/tab-bar'
 import { CONTROL, HI, Icon } from '@/components/hmm/ui'
-import { LANGUAGES, isDirty, type ProfileDraft } from './profile-model'
+import { isDirty, languageOptions, type ProfileDraft } from './profile-model'
 import { FIELD_ERROR, FIELD_LABEL, PRIMARY, SECONDARY } from './profile-ui'
 
 const PHONE = <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z" />
@@ -119,7 +119,7 @@ export function ProfileDetailsCard({ saved: initial, coverHistory, coverCount }:
                 <fieldset className="col-span-full m-0 min-w-0 border-0 p-0">
                   <legend className={`${FIELD_LABEL} mb-1.5 p-0`}>Preferred language</legend>
                   <div className="flex flex-wrap gap-2">
-                    {LANGUAGES.map(l => {
+                    {languageOptions(saved.preferred_language).map(l => {
                       const on = draft.preferred_language === l.value
                       return (
                         <label

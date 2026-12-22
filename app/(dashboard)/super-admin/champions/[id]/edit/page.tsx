@@ -2,6 +2,9 @@ import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { ChampionEditForm } from './champion-edit-form'
 
+// Tab title while this page or its sheet is open (HMM-508).
+export const metadata = { title: 'Edit Champion — HMM Super Admin' }
+
 export default async function EditChampionPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const supabase = await createClient()

@@ -80,7 +80,7 @@ export function ChampionCertKpis({ types, club, waiting }: {
       )}
       {club && (
         <KpiCard icon={PEOPLE} label="People holding one" delay={80} value={club.certified} extra={<Gauge pct={club.pct} />}>
-          {club.pct}% of {club.people.toLocaleString()}: active Gatekeepers in your club, and you
+          {club.pct}% of {club.people.toLocaleString()} active people in your club
         </KpiCard>
       )}
       {waiting !== null && (
@@ -163,7 +163,7 @@ export function ChampionTypesList({ types, holders }: { types: CertificationType
       <table className="w-full border-collapse text-[13.5px] text-hmm-ink">
         <thead>
           <tr>
-            <th scope="col" className={th}>Name</th>
+            <th scope="col" className={th}>Certification</th>
             <th scope="col" className={th}>Code</th>
             <th scope="col" className={th}>Validity</th>
             <th scope="col" className={th}>Offered</th>

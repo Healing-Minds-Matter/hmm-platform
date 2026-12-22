@@ -9,8 +9,8 @@ export const metadata = { title: 'Certifications — HMM Champion' }
 
 // Champions see the certification types their Gatekeepers can hold
 // (Story 10.1 Sc05); only Super Admins can add or change them.
-// Champion redesign 8: key figures and a Holders column, from what the
-// Champion's own access shows them (see types-figures.ts).
+// Champion redesign 8: key figures and a Holders column, from the same club
+// figures as the Champion dashboard (see types-figures.ts).
 export default async function ChampionCertificationsPage() {
   const supabase = await createClient()
   const { types, waiting, club } = await loadChampionTypes(supabase)

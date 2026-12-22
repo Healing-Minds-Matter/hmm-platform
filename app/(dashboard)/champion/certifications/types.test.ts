@@ -1,42 +1,36 @@
 // @vitest-environment jsdom
 // Champion Certifications, Types tab (Champion redesign 8): key figures and a
-// Holders column from what the Champion's own access shows them; view only.
+// Holders column from the same club figures as the Champion dashboard; view only.
 import { readFileSync, readdirSync } from 'node:fs'
 import { createElement as h } from 'react'
 import { cleanup, render, screen, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { CurrentCert } from '@/lib/cert-summary'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CertificationTypeRow } from '@/lib/certification-types'
 import { clubTypeFigures, typeCounts } from './types-figures'
 import { ChampionCertKpis, ChampionCertTabBar, ChampionTypesList } from './types-parts'
 
+// The dashboard's shared club figures (they read the whole club on the server).
+const clubFigures = vi.hoisted(() => vi.fn())
+vi.mock('@/components/certifications/certification-figures-card', () => ({ loadCertificationFigures: clubFigures }))
 vi.mock('server-only', () => ({}))
 vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => h('a', { href, ...rest }, children) }))
 
 afterEach(cleanup)
 
 const DIR = 'app/(dashboard)/champion/certifications'
-const cert = (holder: string, type: string, status: CurrentCert['status']): CurrentCert =>
-  ({ id: `${holder}-${type}`, holder_id: holder, type_id: type, status, achieved_on: '2026-01-01', expires_on: null })
 const type = (id: string, over: Partial<CertificationTypeRow> = {}) => ({
   id, name: `Type ${id}`, code: id.toUpperCase(), status: 'active', validity_value: 2, validity_unit: 'years',
   offered_from: '2024-01-01', offered_until: null, retire_on: null, returns_on: null, created_from_existing: false, ...over,
 }) as unknown as CertificationTypeRow
 
-describe('figures (the dashboard’s counting rules)', () => {
-  it('holders count every current certificate of a type; certified only valid or expiring soon', () => {
-    const f = clubTypeFigures(['me', 'g1', 'g2', 'g3'], [
-      cert('me', 'a', 'valid'), cert('g1', 'a', 'expiring_soon'), cert('g2', 'a', 'expired'), cert('g2', 'b', 'valid'),
-    ])
-    expect(f.holders).toEqual({ a: 3, b: 1 })
-    expect(f.certified).toBe(3) // me, g1, g2 (g2 through type b); g3 holds nothing
-    expect(f.people).toBe(4)
-    expect(f.pct).toBe(75)
+describe('figures (the dashboard’s club figures)', () => {
+  it('holders per type, certified people and their share of everyone counted', () => {
+    const f = clubTypeFigures({ people: ['me', 'c2', 'g1', 'g2', 'g3', 'g4'], perType: [{ typeId: 'a', holders: 3 }, { typeId: 'b', holders: 1 }], certified: 3 })
+    expect(f).toEqual({ holders: { a: 3, b: 1 }, certified: 3, people: 6, pct: 50 })
   })
 
-  it('counts only the people given (whom the Champion can read), and 0% for nobody', () => {
-    expect(clubTypeFigures(['me'], [cert('other-champion', 'a', 'valid')]).holders).toEqual({})
-    expect(clubTypeFigures([], [])).toEqual({ holders: {}, certified: 0, people: 0, pct: 0 })
+  it('0% for nobody', () => {
+    expect(clubTypeFigures({ people: [], perType: [], certified: 0 })).toEqual({ holders: {}, certified: 0, people: 0, pct: 0 })
   })
 
   it('types in use and retired', () => {
@@ -72,30 +66,42 @@ function fakeSupabase({ perms, rows }: { perms: Record<string, boolean>; rows: R
   }
 }
 
-describe('loading (the Champion’s own session only)', () => {
+describe('loading', () => {
   const rows = {
     certification_type_statuses: [type('a')],
-    profiles: [{ id: 'me', club_id: 'c1' }, { id: 'g1' }],
-    certificate_statuses: [cert('me', 'a', 'valid'), cert('g1', 'a', 'expired')],
+    profiles: [{ id: 'me', club_id: 'c1' }],
     self_reported_certificates: [{}, {}],
   }
+  beforeEach(() => {
+    clubFigures.mockReset()
+    clubFigures.mockResolvedValue({ people: ['me', 'c2', 'g1'], perType: [{ typeId: 'a', holders: 2 }], certified: 2 })
+  })
 
-  it('reads types, holders and the waiting count when allowed', async () => {
+  it('reads types and the waiting count, and the holders from the dashboard’s figures for the Champion’s own club', async () => {
     const { loadChampionTypes } = await import('./types-data')
     const { client } = fakeSupabase({ perms: { 'certifications.types.view': true, 'certifications.journey.view': true, 'certifications.review.view': true }, rows })
     const r = await loadChampionTypes(client as never)
     expect(r.types?.map(t => t.id)).toEqual(['a'])
-    expect(r.club?.holders).toEqual({ a: 2 })
+    expect(clubFigures).toHaveBeenCalledWith({ kind: 'club', clubId: 'c1' })
+    expect(r.club).toEqual({ holders: { a: 2 }, certified: 2, people: 3, pct: 67 })
     expect(r.waiting).toBe(2)
   })
 
-  it('without the journey permission: no holders or people figure, and no certificates read', async () => {
+  it('without the journey permission: no holders or people figure, and no club figures loaded', async () => {
     const { loadChampionTypes } = await import('./types-data')
     const { client, asked } = fakeSupabase({ perms: { 'certifications.types.view': true }, rows })
     const r = await loadChampionTypes(client as never)
     expect(r.club).toBeNull()
     expect(r.waiting).toBeNull()
+    expect(clubFigures).not.toHaveBeenCalled()
     expect(asked).not.toContain('certificate_statuses')
+  })
+
+  it('no figures when the shared loader refuses the club', async () => {
+    clubFigures.mockResolvedValue(null)
+    const { loadChampionTypes } = await import('./types-data')
+    const { client } = fakeSupabase({ perms: { 'certifications.journey.view': true }, rows })
+    expect((await loadChampionTypes(client as never)).club).toBeNull()
   })
 
   it('without permission to view types: no types', async () => {
@@ -104,6 +110,7 @@ describe('loading (the Champion’s own session only)', () => {
     expect((await loadChampionTypes(client as never)).types).toBeNull()
   })
 
+  // The club-wide figures come only through the dashboard's shared loader.
   it('no admin client, service key or Super Admin code in this folder', () => {
     for (const f of readdirSync(DIR, { recursive: true, encoding: 'utf8' }).filter(f => /\.tsx?$/.test(f) && !f.endsWith('.test.ts'))) {
       const src = readFileSync(`${DIR}/${f}`, 'utf8')
@@ -116,14 +123,13 @@ describe('loading (the Champion’s own session only)', () => {
 describe('key figures', () => {
   const club = { holders: {}, certified: 3, people: 6, pct: 50 }
 
-  it('say who is counted, without "Includes Champions"', () => {
+  it('say who is counted, in the prototype’s words', () => {
     render(h(ChampionCertKpis, { types: { inUse: 2, retired: 1 }, club, waiting: 0 }))
     const text = screen.getByRole('region', { name: 'Key figures' }).textContent!
     expect(text).toContain('Certification types')
     expect(text).toContain('1 retired')
     expect(text).toContain('People holding one')
-    expect(text).toContain('50% of 6: active Gatekeepers in your club, and you')
-    expect(text).not.toMatch(/Includes Champions/i)
+    expect(text).toContain('50% of 6 active people in your club')
     expect(screen.queryByRole('link', { name: /Review now/ })).toBeNull()
   })
 
@@ -154,7 +160,7 @@ describe('tabs and table', () => {
     const types = [type('a'), type('b', { status: 'retiring', retire_on: '2027-03-31' } as never), type('c', { status: 'retired', created_from_existing: true, validity_value: null, validity_unit: null } as never)]
     const { container } = render(h(ChampionTypesList, { types, holders: { a: 3, b: 4 } }))
     const table = screen.getByRole('table')
-    expect(within(table).getAllByRole('columnheader').map(c => c.textContent)).toEqual(['Name', 'Code', 'Validity', 'Offered', 'Status', 'Holders'])
+    expect(within(table).getAllByRole('columnheader').map(c => c.textContent)).toEqual(['Certification', 'Code', 'Validity', 'Offered', 'Status', 'Holders'])
     expect(within(table).getAllByRole('row').slice(1).map(r => r.lastElementChild!.textContent)).toEqual(['3', '4', '0'])
     expect(table.textContent).toContain('Active · retires')
     expect(table.textContent).toContain('Retired')
