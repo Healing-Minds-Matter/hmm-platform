@@ -3,7 +3,7 @@
 // focus-ring and button classes, icons, type colours and date helpers.
 
 import type { CSSProperties, ReactNode } from 'react'
-import { BTN_ICON, BTN_PRIMARY, BTN_SECONDARY } from '@/components/hmm/ui'
+import { BTN_DANGER, BTN_ICON, BTN_PRIMARY, BTN_SECONDARY } from '@/components/hmm/ui'
 import { formatOrgDate, formatOrgTime } from '@/lib/org-date'
 import { EVENT_TYPE_STYLES, eventTypeLabel } from '@/app/(dashboard)/super-admin/events/event-type'
 
@@ -13,6 +13,7 @@ export const RING = 'focus:outline-none focus-visible:outline-2 focus-visible:ou
 export const PRIMARY = `${BTN_PRIMARY} focus-visible:outline-solid`
 export const SECONDARY = `${BTN_SECONDARY} focus-visible:outline-solid`
 export const ICON_BTN = `${BTN_ICON} focus-visible:outline-solid`
+export const DANGER = `${BTN_DANGER} focus-visible:outline-solid`
 /** The shared toolbar/dropdown buttons don't add outline-solid; fixed from the page so components/hmm stays untouched. */
 export const RING_FIX = '[&_button:focus-visible]:outline-solid'
 
@@ -30,6 +31,14 @@ export const EV_ICON = {
   right: <path d="m9 6 6 6-6 6" />,
   x: <path d="M6 6l12 12M18 6 6 18" />,
   type: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="3" fill="currentColor" /></>,
+  // Event panel and New / Edit sheet (redesign task 11), as on the Super Admin page.
+  pin: <><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z" /><circle cx="12" cy="10" r="2.5" /></>,
+  send: <><path d="M22 2 11 13" /><path d="M22 2 15 22l-4-9-9-4z" /></>,
+  user: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
+  people: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 20a6.5 6.5 0 0 0-3-5.5" /></>,
+  note: <><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6M8 13h8M8 17h5" /></>,
+  edit: <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></>,
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
 }
 
 // ── Type colours ────────────────────────────────────────────────────────────

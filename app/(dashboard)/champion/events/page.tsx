@@ -13,8 +13,8 @@ export const metadata = { title: 'Events & Calendar — HMM Champion' }
 
 // Champion Events (Champion redesign 10): the calendar, filters and "Coming
 // up". The view, date, filters and the open event are in the web address.
-// Opening, scheduling, editing and cancelling work as before (the event panel
-// and the new/edit pages are unchanged here).
+// Opening, scheduling, editing and cancelling work as before; the event panel
+// and the New / Edit sheet have the redesigned look (redesign task 11).
 export default async function ChampionEventsRoute({
   searchParams,
 }: {
@@ -108,6 +108,9 @@ export default async function ChampionEventsRoute({
       .from('events')
       .select(EVENT_COLUMNS)
       .eq('id', selectedEventId)
+      // A cancelled event opens nothing (as on the Super Admin page), so its
+      // creator no longer gets Edit and Cancel for it.
+      .eq('is_cancelled', false)
       .maybeSingle()
     // Only events they created for their own club alone (RLS enforces the same).
     if (data) {
