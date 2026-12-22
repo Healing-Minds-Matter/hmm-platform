@@ -114,8 +114,9 @@ export function GatekeeperDetail({ gatekeeper: g, status, certs, types, today, c
         <Note tone="warn">{g.deactivation_reason === 'club_deactivated' ? T.clubDeactivated : T.manual}</Note>
       )}
 
-      <div className={`grid grid-cols-[330px_minmax(0,1fr)] items-start gap-[18px] max-[1181px]:grid-cols-1 ${showReason ? '' : 'mt-5 max-[761px]:mt-0'}`}>
-        <aside className="hmm-card sticky top-[88px] flex min-w-0 flex-col py-1 hover:transform-none! max-[1181px]:static">
+      {/* One column below 1440px, so the certificates table shows its Actions without scrolling (as on My profile). */}
+      <div className={`grid grid-cols-[330px_minmax(0,1fr)] items-start gap-[18px] max-[1439px]:grid-cols-1 ${showReason ? '' : 'mt-5 max-[761px]:mt-0'}`}>
+        <aside className="hmm-card sticky top-[88px] flex min-w-0 flex-col py-1 hover:transform-none! max-[1439px]:static">
           <SideSection>
             <div className="flex items-center gap-3.5">
               <span
