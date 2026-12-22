@@ -30,6 +30,7 @@ async function signedInClient(): Promise<ServerClient | { error: string }> {
 }
 
 const BUCKET = 'certification-files'
+const PDF_BATCH = 4   // certificate PDFs drawn at once when adding to several people
 const str = (formData: FormData, key: string) => ((formData.get(key) as string | null) ?? '').trim()
 const UUID_RE = /^[0-9a-f-]{36}$/i
 
@@ -102,6 +103,16 @@ async function deleteFile(path: string | null) {
   if (path) await createAdminClient().storage.from(BUCKET).remove([path])
 }
 
+// Digital or Both generates the certificate PDF from the type's current design (Story 10.5 Sc04);
+// without a design, a certificate can only be recorded as physical (Story 10.4 Sc02).
+// Used by adding one certificate and by adding to several people (Sc07: same rules).
+async function designVersionFor(type: Pick<CertificationTypeRow, 'id' | 'name'>, format: string): Promise<{ version: number | null } | { error: string }> {
+  if (format === 'physical') return { version: null }
+  const version = (await currentDesignVersions([type.id]))[type.id] ?? null
+  if (!version) return { error: `${type.name} has no digital certificate design yet, so it can only be recorded as physical.` }
+  return { version }
+}
+
 // ── Add / renew ──────────────────────────────────────────────────────────────
 // A renewal is an ordinary new certificate of the same type with a later date;
 // the database works out that it's a renewal (audit + notification).
@@ -128,11 +139,10 @@ export async function addCertificateAction(_prev: CertActionState, formData: For
   const format = str(formData, 'format') || 'physical'
   const invalid = validateAward({ achievedOn, format }, type, todayDateString(), previous)
   if (invalid) return { error: invalid }
-  // Digital or Both generates the certificate PDF from the type's current design (Story 10.5 Sc04);
-  // without a design, a certificate can only be recorded as physical (Story 10.4 Sc02).
   const digital = format !== 'physical'
-  const designVersion = digital ? (await currentDesignVersions([typeId]))[typeId] ?? null : null
-  if (digital && !designVersion) return { error: `${type!.name} has no digital certificate design yet, so it can only be recorded as physical.` }
+  const design = await designVersionFor(type!, format)
+  if ('error' in design) return { error: design.error }
+  const designVersion = design.version
 
   const uploaded = await uploadAttachment(formData, holderId)
   if ('error' in uploaded) return { error: uploaded.error }
@@ -271,6 +281,17 @@ export async function addCertificateToManyAction(_prev: BulkAwardState, formData
   if (invalid) return { error: invalid }
   const { data: allowed } = await supabase.rpc('cert_can', { p_permission: 'certifications.award' })
   if (allowed !== true) return { error: 'You don’t have permission to add certificates.' }
+  // HMM-538: Digital or Both follows the single award's rules (Story 10.5 Sc04, Sc07):
+  // the type's current design version is saved with each certificate, so the database
+  // numbers it, and its PDF is made below. The database also refuses a design version
+  // without this permission; asking once here gives one message instead of one per person.
+  const digital = format !== 'physical'
+  const design = await designVersionFor(type!, format)
+  if ('error' in design) return { error: design.error }
+  if (digital) {
+    const { data: mayGenerate } = await supabase.rpc('cert_can', { p_permission: 'certifications.digital.generate' })
+    if (mayGenerate !== true) return { error: 'You don’t have permission to generate digital certificates.' }
+  }
 
   const [{ data: people }, previous] = await Promise.all([
     supabase.from('profiles').select('id, full_name').in('id', holderIds),
@@ -279,6 +300,7 @@ export async function addCertificateToManyAction(_prev: BulkAwardState, formData
   const names = new Map((people ?? []).map(p => [p.id, p.full_name as string]))
 
   const done: NonNullable<BulkAwardState>['done'] = []
+  const issued: { row: number; id: string; number: string | null; renewed: boolean }[] = []
   for (const id of holderIds) {
     const name = names.get(id) ?? 'Unknown person'
     const prev = previous.get(id)
@@ -287,10 +309,31 @@ export async function addCertificateToManyAction(_prev: BulkAwardState, formData
     // (a Champion only for their own club's people). RLS refuses it too.
     const { data: inScope } = await supabase.rpc('cert_in_scope', { p_holder: id })
     if (inScope !== true) { done.push({ name, ok: false, note: 'You can’t add certificates for this person.' }); continue }
-    const { error } = await supabase.from('certificates').insert({ holder_id: id, type_id: type!.id, achieved_on: achievedOn, format: format as CertificateFormat })
-    done.push(error ? { name, ok: false, note: describeCertError(error) } : { name, ok: true, note: prev ? 'Renewed' : undefined })
+    if (!digital) {
+      const { error } = await supabase.from('certificates').insert({ holder_id: id, type_id: type!.id, achieved_on: achievedOn, format: format as CertificateFormat })
+      done.push(error ? { name, ok: false, note: describeCertError(error) } : { name, ok: true, note: prev ? 'Renewed' : undefined })
+      continue
+    }
+    const { data: inserted, error } = await supabase.from('certificates').insert({
+      holder_id: id, type_id: type!.id, achieved_on: achievedOn, format: format as CertificateFormat, design_version: design.version,
+    }).select('id, certificate_number').single()
+    if (error || !inserted) { done.push({ name, ok: false, note: describeCertError(error) }); continue }
+    issued.push({ row: done.length, id: inserted.id, number: inserted.certificate_number, renewed: !!prev })
+    done.push({ name, ok: true })
   }
   if (done.some(d => d.ok)) revalidateProfiles()
+
+  // The PDFs, a few at a time so a large session stays inside the request's time.
+  // A failed PDF leaves the certificate saved and numbered, as with a single award.
+  for (let i = 0; i < issued.length; i += PDF_BATCH) {
+    await Promise.all(issued.slice(i, i + PDF_BATCH).map(async c => {
+      const pdf = await issueCertificatePdf(c.id)
+      const lead = c.renewed ? 'Renewed · ' : ''
+      done[c.row].note = 'error' in pdf
+        ? `${lead}Certificate ${c.number} was numbered, but its PDF couldn’t be made. Use Edit → re-issue the PDF.`
+        : `${lead}Certificate ${c.number}`
+    }))
+  }
   return { done }
 }
 
