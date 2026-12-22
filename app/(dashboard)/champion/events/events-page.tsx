@@ -144,16 +144,16 @@ export function ChampionEventsPage({ state, headerLine, events, clubs, typeCount
 
           <div className="flex flex-wrap items-center justify-between gap-3 px-[18px] pb-2.5 pt-4 max-sm:px-4">
             <div className={`flex items-center gap-1.5 max-sm:w-full max-sm:justify-between ${view === 'agenda' ? 'max-sm:hidden' : ''}`}>
-              <button type="button" onClick={() => move(-1)} aria-label="Previous" className={`${ICON_BTN} h-[34px]! w-[34px]! rounded-full! border border-hmm-line-strong ${view === 'agenda' ? 'invisible' : ''}`}>
+              <button type="button" onClick={() => move(-1)} aria-label="Previous" className={`${ICON_BTN} h-[34px]! w-[34px]! rounded-full! border border-hmm-line-strong ${view === 'agenda' ? 'hidden' : ''}`}>
                 <Svg className="h-[17px] w-[17px]">{EV_ICON.left}</Svg>
               </button>
-              <h2 aria-live="polite" className="m-0 mx-2 min-w-[200px] text-center font-[family-name:var(--font-jakarta)]! text-[22px] font-extrabold! tracking-[-0.01em]! whitespace-nowrap text-hmm-ink max-sm:mx-1 max-sm:min-w-0 max-sm:text-[16px]">
+              <h2 aria-live="polite" className={`m-0 min-w-[200px] ${view === 'agenda' ? 'mx-0 text-left' : 'mx-2 text-center'} font-[family-name:var(--font-jakarta)]! text-[22px] font-extrabold! tracking-[-0.01em]! whitespace-nowrap text-hmm-ink max-sm:mx-1 max-sm:min-w-0 max-sm:text-[16px]`}>
                 {periodLabel(view, year, month, day)}
               </h2>
-              <button type="button" onClick={() => move(1)} aria-label="Next" className={`${ICON_BTN} h-[34px]! w-[34px]! rounded-full! border border-hmm-line-strong ${view === 'agenda' ? 'invisible' : ''}`}>
+              <button type="button" onClick={() => move(1)} aria-label="Next" className={`${ICON_BTN} h-[34px]! w-[34px]! rounded-full! border border-hmm-line-strong ${view === 'agenda' ? 'hidden' : ''}`}>
                 <Svg className="h-[17px] w-[17px]">{EV_ICON.right}</Svg>
               </button>
-              <button type="button" onClick={goToday} className={`${SECONDARY} ml-2 h-[34px]! rounded-full! px-3! text-[12.5px]! ${view === 'agenda' ? 'invisible' : ''}`}>Today</button>
+              <button type="button" onClick={goToday} className={`${SECONDARY} ml-2 h-[34px]! rounded-full! px-3! text-[12.5px]! ${view === 'agenda' ? 'hidden' : ''}`}>Today</button>
             </div>
             <div className="ml-auto max-sm:ml-0 max-sm:w-full max-sm:[&>div]:flex max-sm:[&>div]:w-full">
               <SegmentedFilter
