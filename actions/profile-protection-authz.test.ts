@@ -56,6 +56,7 @@ beforeEach(() => {
   }, {
     // Review Finding 2: these Gatekeepers have never signed in, so a Champion
     // may still correct their email (see gatekeeper-takeover-authz.test.ts).
+    cert_can: () => ({ data: true, error: null }),
     account_has_signed_in: () => ({ data: false, error: null }),
     // Review Finding 6: stands in for the database function, which checks the
     // caller itself and changes club + members + audit in one transaction.

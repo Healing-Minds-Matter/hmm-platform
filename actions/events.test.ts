@@ -34,11 +34,14 @@ vi.mock('@/lib/supabase/server', () => ({
       }),
     }),
     rpc: async (fn: string, args: Record<string, unknown>) => {
+      // The Champion has every permission here; on/off is tested in champion-permissions.test.ts.
+      if (fn === 'cert_can') return { data: true, error: null }
       db.rpcCalls.push({ fn, args })
       return { data: db.rpcError ? null : 'new-event', error: db.rpcError }
     },
   }),
 }))
+vi.mock('server-only', () => ({}))
 vi.mock('@/lib/audit', () => ({ writeAuditLog: vi.fn() }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('next/navigation', () => ({ redirect: vi.fn(() => { throw new Error('redirect') }) }))

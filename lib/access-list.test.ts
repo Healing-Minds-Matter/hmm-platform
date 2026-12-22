@@ -7,14 +7,14 @@ describe('groupAccessList', () => {
   const rows = [
     { key: 'view_event_calendar', label: 'View Event Calendar', category: 'Events & QPR Training Sessions', display_order: 13 },
     { key: 'download_facilitator_kits', label: 'Download Gatekeeper Facilitator Kits', category: 'Learning Resources & Library', display_order: 10 },
-    { key: 'schedule_qpr_sessions', label: 'Schedule Certification Programme Sessions', category: 'Events & QPR Training Sessions', display_order: 5 },
-    { key: 'schedule_qpr_sessions', label: 'Schedule Certification Programme Sessions', category: 'Events & QPR Training Sessions', display_order: 5 },
+    { key: 'schedule_qpr_sessions', label: 'Schedule Events', category: 'Events & QPR Training Sessions', display_order: 5 },
+    { key: 'schedule_qpr_sessions', label: 'Schedule Events', category: 'Events & QPR Training Sessions', display_order: 5 },
   ]
 
   it('groups by category with the display titles, in display order, each once', () => {
     expect(groupAccessList(rows)).toEqual([
       { category: 'Events & QPR Training Sessions', title: 'Events & Certification Programmes', items: [
-        { key: 'schedule_qpr_sessions', label: 'Schedule Certification Programme Sessions' },
+        { key: 'schedule_qpr_sessions', label: 'Schedule Events' },
         { key: 'view_event_calendar', label: 'View Event Calendar' },
       ] },
       { category: 'Learning Resources & Library', title: 'Learning Resources & Library', items: [

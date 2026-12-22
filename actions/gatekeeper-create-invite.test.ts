@@ -64,7 +64,7 @@ beforeEach(() => {
   h.db = createFakeDb({
     clubs: [{ id: CLUB_A, name: 'A', is_active: true }, { id: CLUB_B, name: 'B', is_active: true }],
     profiles: [p(SA, 'super_admin', null), p(CH_A, 'champion', CLUB_A), p(GK, 'gatekeeper', CLUB_A), p(CH_OFF, 'champion', CLUB_A, { is_active: false })],
-  }, { next_gatekeeper_code: () => ({ data: 'GK-1001', error: null }) })
+  }, { cert_can: () => ({ data: true, error: null }), next_gatekeeper_code: () => ({ data: 'GK-1001', error: null }) })
 })
 
 describe('createGatekeeperAction (single)', () => {
