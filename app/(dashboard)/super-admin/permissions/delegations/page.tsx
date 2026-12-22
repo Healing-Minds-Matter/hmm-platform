@@ -1,105 +1,107 @@
-import Link from 'next/link'
 import { ScrollTable } from '@/components/scroll-table'
+import { ListCard } from '@/components/hmm/page-header'
+import { EmptyState, ErrorState } from '@/components/hmm/list-states'
+import { PendingArea, PendingNavProvider } from '@/components/hmm/pending-nav'
 import { createClient } from '@/lib/supabase/server'
 import { formatOrgDate } from '@/lib/org-date'
 import { DelegationEndButton } from './delegation-end-button'
+import { TabToolbar } from '../tab-toolbar'
+import { P, PINNED, Person, Pill, TD, TH } from '../perm-ui'
+import { DELEGATION_STATUS, canEndDelegation, delegationStatus, filterDelegations, one, parseQuery, type DelegationRow } from '../permissions-view'
 
-function statusOf(startsAt: string, endsAt: string, endedEarlyAt: string | null, endedReason: string | null, delegatorActive: boolean) {
-  if (endedEarlyAt) {
-    return endedReason === 'delegator_deactivated'
-      ? { label: 'Ended (delegator deactivated)', cls: 'bg-gray-100 text-gray-600' }
-      : { label: 'Ended Early', cls: 'bg-gray-100 text-gray-600' }
-  }
-  if (!delegatorActive) return { label: 'Ended (delegator deactivated)', cls: 'bg-gray-100 text-gray-600' }
-  const now = new Date()
-  if (new Date(startsAt) > now) return { label: 'Scheduled', cls: 'bg-yellow-100 text-yellow-700' }
-  if (new Date(endsAt) <= now) return { label: 'Expired', cls: 'bg-gray-100 text-gray-600' }
-  return { label: 'Active', cls: 'bg-green-100 text-green-700' }
-}
+type PersonEmbed = { full_name: string; is_active?: boolean; club: { name: string } | { name: string }[] | null }
 
-export default async function DelegationsPage() {
+export default async function DelegationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string | string[] }>
+}) {
+  const q = parseQuery((await searchParams).q)
   const supabase = await createClient()
 
-  const { data: delegations } = await supabase
+  const { data: delegations, error } = await supabase
     .from('role_delegations')
     .select(`
       id, starts_at, ends_at, ended_early_at, ended_reason,
-      delegator:profiles!role_delegations_delegator_id_fkey(full_name, is_active),
-      delegate:profiles!role_delegations_delegate_id_fkey(full_name)
+      delegator:profiles!role_delegations_delegator_id_fkey(full_name, is_active, club:clubs!profiles_club_id_fkey(name)),
+      delegate:profiles!role_delegations_delegate_id_fkey(full_name, club:clubs!profiles_club_id_fkey(name))
     `)
     .order('starts_at', { ascending: false })
 
-  const rows = (delegations ?? []).map(d => ({
-    ...d,
-    delegator: Array.isArray(d.delegator) ? d.delegator[0] : d.delegator,
-    delegate: Array.isArray(d.delegate) ? d.delegate[0] : d.delegate,
-  }))
+  const all: DelegationRow[] = (delegations ?? []).map(d => {
+    const from = one(d.delegator as PersonEmbed | PersonEmbed[] | null)
+    const to = one(d.delegate as PersonEmbed | PersonEmbed[] | null)
+    return {
+      id: d.id,
+      starts_at: d.starts_at,
+      ends_at: d.ends_at,
+      ended_early_at: d.ended_early_at,
+      ended_reason: d.ended_reason,
+      delegatorActive: from?.is_active ?? true,
+      delegator: { name: from?.full_name ?? null, club: one(from?.club)?.name ?? null },
+      delegate: { name: to?.full_name ?? null, club: one(to?.club)?.name ?? null },
+    }
+  })
+  const rows = filterDelegations(all, q)
+  const now = new Date()
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-4 rounded-xl bg-white p-4 shadow-[0px_1px_1px_rgba(0,0,0,0.05)] max-lg:flex-wrap">
-        <p className="text-[13px] leading-5 text-[#475569]">
-          A delegate temporarily gains their delegator&apos;s full effective permission set, in
-          addition to their own, for the scheduled window.
+    <PendingNavProvider>
+      <ListCard label="Delegations" delay={0}>
+        <TabToolbar
+          path="/super-admin/permissions/delegations"
+          q={q}
+          searchLabel="Search delegations"
+          placeholder="Search by person or club"
+          action={{ href: '/super-admin/permissions/delegations/new', label: 'Create delegation' }}
+        />
+        <p className="m-0 border-b border-hmm-line px-[18px] py-2.5 text-[12.5px] text-hmm-muted max-sm:px-4">
+          A delegate keeps their own access and also borrows the delegator’s for the dates set. Dates are Sri Lanka time.
         </p>
-        <Link
-          href="/super-admin/permissions/delegations/new"
-          className="flex flex-shrink-0 items-center gap-2 rounded-lg bg-[#F4AC1E] px-5 py-2.5 text-[12px] font-semibold tracking-[0.24px] text-on-amber shadow-[0_1px_1px_rgba(0,0,0,0.05)] transition-colors hover:bg-[#E09B0F]"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icons/plus-small.svg" alt="" width={10.5} height={10.5} />
-          Create Delegation
-        </Link>
-      </div>
-
-      {rows.length === 0 ? (
-        <div className="rounded-xl bg-white p-12 text-center shadow-[0px_1px_1px_rgba(0,0,0,0.05)]">
-          <p className="text-sm text-[#64748B]">No delegations yet.</p>
-        </div>
-      ) : (
-        <div className="overflow-hidden rounded-xl bg-white shadow-[0px_1px_1px_rgba(0,0,0,0.05)]">
-          <ScrollTable label="Delegations" minWidth={880}>
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-[#F1F5F9] bg-[#F8FAFC] text-left text-[11px] font-bold uppercase tracking-[0.55px] text-[#64748B]">
-                <th className="px-6 py-3">Delegator</th>
-                <th className="px-6 py-3">Delegate</th>
-                <th className="px-6 py-3">Starts</th>
-                <th className="px-6 py-3">Ends</th>
-                <th className="px-6 py-3">Status</th>
-                <th className="px-6 py-3"></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#F1F5F9]">
-              {rows.map(d => {
-                const status = statusOf(d.starts_at, d.ends_at, d.ended_early_at, d.ended_reason, d.delegator?.is_active ?? true)
-                const canEnd = !d.ended_early_at && (d.delegator?.is_active ?? true) && new Date(d.ends_at) > new Date()
-                return (
-                  <tr key={d.id} className="hover:bg-slate-50">
-                    <td className="px-6 py-4 text-[13px] font-semibold text-[#0F172A]">{d.delegator?.full_name ?? '—'}</td>
-                    <td className="px-6 py-4 text-[13px] text-[#475569]">{d.delegate?.full_name ?? '—'}</td>
-                    <td className="px-6 py-4 text-[13px] text-[#475569]">
-                      {formatOrgDate(d.starts_at, { dateStyle: 'medium' })}
-                    </td>
-                    <td className="px-6 py-4 text-[13px] text-[#475569]">
-                      {formatOrgDate(d.ends_at, { dateStyle: 'medium' })}
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-[0.44px] ${status.cls}`}>
-                        {status.label}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 text-right text-sm">
-                      {canEnd && <DelegationEndButton delegationId={d.id} />}
-                    </td>
+        <PendingArea>
+          {error ? (
+            <ErrorState title="We couldn’t load the delegations" text="Please refresh the page to try again." />
+          ) : rows.length === 0 ? (
+            <EmptyState
+              icon={P.swap}
+              title={q ? 'Nothing matches your search' : 'No delegations yet'}
+              text={q ? 'Try a different name or club.' : 'Create one when someone needs to cover for a colleague on leave.'}
+            />
+          ) : (
+            <ScrollTable label="Delegations" minWidth={880} className={`${PINNED} overflow-x-auto`}>
+              <table className="w-full border-collapse text-[13.5px] text-hmm-ink">
+                <thead>
+                  <tr>
+                    <th scope="col" className={TH}>Delegator</th>
+                    <th scope="col" className={TH}>Delegate</th>
+                    <th scope="col" className={TH}>Starts</th>
+                    <th scope="col" className={TH}>Ends</th>
+                    <th scope="col" className={TH}>Status</th>
+                    <th scope="col" className={`${TH} text-right`}><span className="sr-only">Actions</span></th>
                   </tr>
-                )
-              })}
-            </tbody>
-          </table>
-          </ScrollTable>
-        </div>
-      )}
-    </div>
+                </thead>
+                <tbody>
+                  {rows.map(d => {
+                    const status = DELEGATION_STATUS[delegationStatus(d, now)]
+                    return (
+                      <tr key={d.id} className="hover:bg-hmm-subtle">
+                        <th scope="row" className={`${TD} text-left font-normal`}><Person name={d.delegator.name ?? 'A removed user'} sub={d.delegator.club} /></th>
+                        <td className={TD}><Person name={d.delegate.name ?? 'A removed user'} sub={d.delegate.club} /></td>
+                        <td className={`${TD} whitespace-nowrap tabular-nums`}>{formatOrgDate(d.starts_at, { dateStyle: 'medium' })}</td>
+                        <td className={`${TD} whitespace-nowrap tabular-nums`}>{formatOrgDate(d.ends_at, { dateStyle: 'medium' })}</td>
+                        <td className={TD}><Pill tone={status.tone}>{status.label}</Pill></td>
+                        <td className={`${TD} text-right`}>
+                          {canEndDelegation(d, now) && <DelegationEndButton delegationId={d.id} delegator={d.delegator.name} delegate={d.delegate.name} />}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </ScrollTable>
+          )}
+        </PendingArea>
+      </ListCard>
+    </PendingNavProvider>
   )
 }

@@ -1,0 +1,64 @@
+/* Sign-in pages frame (portal redesign, HMM-319), ported from the prototype's
+   index.html. Colours come from the --hmm-* tokens in app/globals.css. */
+
+.frame {
+  --au-panel: var(--hmm-page);
+  --au-field: var(--hmm-surface);
+  --au-dot: rgba(15, 23, 42, .07);
+  --au-amber: rgba(244, 172, 30, .4);
+  --au-teal: rgba(45, 212, 191, .3);
+  background: var(--hmm-page);
+  color: var(--hmm-ink);
+}
+:global(:root.hmm-dark) .frame {
+  --au-panel: var(--hmm-surface);
+  --au-field: var(--hmm-page);
+  --au-dot: rgba(255, 255, 255, .05);
+  --au-amber: rgba(244, 172, 30, .34);
+  --au-teal: rgba(45, 212, 191, .26);
+  background:
+    radial-gradient(60% 50% at 10% 0%, rgba(244, 172, 30, .10), transparent 70%),
+    radial-gradient(60% 60% at 100% 100%, rgba(33, 69, 127, .35), transparent 70%),
+    var(--hmm-page);
+}
+
+.panel { background: var(--au-panel); }
+
+/* Faint dots fading in at the bottom of the form side. */
+.form { position: relative; background: var(--au-panel); }
+.form::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 45%;
+  background-image: radial-gradient(var(--au-dot) 1.2px, transparent 1.3px);
+  background-size: 16px 16px;
+  -webkit-mask-image: linear-gradient(transparent, #000);
+  mask-image: linear-gradient(transparent, #000);
+  pointer-events: none;
+}
+.form > * { position: relative; z-index: 1; }
+
+.field { background: var(--au-field); }
+
+.video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+:global(:root.hmm-dark) .video { mix-blend-mode: lighten; }
+
+.orb { position: absolute; border-radius: 50%; pointer-events: none; filter: blur(40px); aspect-ratio: 1; }
+.orbAmber { width: 55%; right: -12%; top: -14%; background: radial-gradient(circle, var(--au-amber), transparent 68%); animation: orb-amber 18s ease-in-out infinite alternate; }
+.orbTeal { width: 60%; left: -16%; bottom: -20%; background: radial-gradient(circle, var(--au-teal), transparent 68%); animation: orb-teal 22s ease-in-out infinite alternate; }
+.paused .orb { animation-play-state: paused; }
+
+@keyframes orb-amber {
+  35% { transform: translate(-14%, 10%) scale(1.12); }
+  70% { transform: translate(-6%, 26%) scale(.94); }
+  100% { transform: translate(-22%, 16%) scale(1.06); }
+}
+@keyframes orb-teal {
+  40% { transform: translate(18%, -12%) scale(1.1); }
+  75% { transform: translate(30%, -4%) scale(.92); }
+  100% { transform: translate(12%, -22%) scale(1.05); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orb { animation: none; }
+}

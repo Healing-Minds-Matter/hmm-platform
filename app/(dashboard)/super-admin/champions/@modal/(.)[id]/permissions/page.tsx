@@ -1,7 +1,10 @@
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { ChampionPermissionsModal } from '../../../[id]/permissions/champion-permissions-modal'
-import { type EffectiveRow } from '@/app/(dashboard)/super-admin/permissions/effective/effective-permissions-table'
+import { loadChampionPermissions } from '@/app/(dashboard)/super-admin/champions/[id]/permissions/load-champion-permissions'
+
+// Tab title while this page or its sheet is open (HMM-508).
+export const metadata = { title: 'Champion Permissions — HMM Super Admin' }
 
 export default async function InterceptedChampionPermissionsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -16,13 +19,13 @@ export default async function InterceptedChampionPermissionsPage({ params }: { p
 
   if (!champion) notFound()
 
-  const { data: rows, error } = await supabase.rpc('list_effective_permissions', { p_user_id: id })
+  const { rows, error } = await loadChampionPermissions(supabase, id)
 
   return (
     <ChampionPermissionsModal
       champion={champion}
-      rows={(rows ?? []) as EffectiveRow[]}
-      error={error ? "This person’s permissions couldn’t be loaded. Please refresh the page and try again." : undefined}
+      rows={rows}
+      error={error}
     />
   )
 }
