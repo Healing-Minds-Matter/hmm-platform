@@ -11,6 +11,18 @@ export const LOGIN_PATH: Record<Portal, string> = {
   champion: '/champion/login',
 }
 
+// HMM-353: someone who signs in at the other portal's page is signed out and
+// sent to their own login page, which explains why. Keyed by the page they
+// are sent to.
+export const WRONG_PORTAL_ERROR: Record<Portal, string> = {
+  super_admin: 'used_champion_login',
+  champion: 'used_super_admin_login',
+}
+export const WRONG_PORTAL_MESSAGE: Record<Portal, string> = {
+  super_admin: 'That was the Champion sign-in. Please sign in here with your Super Admin account.',
+  champion: 'That was the Super Admin sign-in. Please sign in here with your Champion account.',
+}
+
 export const FORGOT_PASSWORD_PATH: Record<Portal, string> = {
   super_admin: '/forgot-password',
   champion: '/champion/forgot-password',

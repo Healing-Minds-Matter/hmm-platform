@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation'
 import Image from 'next/image'
 import Link from 'next/link'
 import { loginAction } from '@/actions/auth'
-import { FORGOT_PASSWORD_PATH } from '@/lib/portals'
+import { FORGOT_PASSWORD_PATH, WRONG_PORTAL_ERROR, WRONG_PORTAL_MESSAGE } from '@/lib/portals'
 import { HI, Icon } from '@/components/hmm/ui'
 import { GREETINGS, portalChip } from '@/components/auth/auth-copy'
 import { lookForPortal } from '@/components/auth/auth-look'
@@ -28,6 +28,7 @@ export function LoginForm({ portal }: { portal: 'super_admin' | 'champion' }) {
   const forcedLogoutMessage =
     errorParam === 'club_inactive' ? 'Your club is currently inactive. Please contact your administrator.' :
     errorParam === 'account_inactive' ? 'Your account has been deactivated. Please contact an administrator.' :
+    errorParam === WRONG_PORTAL_ERROR[portal] ? WRONG_PORTAL_MESSAGE[portal] :
     null
 
   const hasBanner = resetSuccess || sessionExpired || forcedLogoutMessage || state?.error
@@ -60,7 +61,7 @@ export function LoginForm({ portal }: { portal: 'super_admin' | 'champion' }) {
         <div className="flex flex-col gap-2.5">
           {resetSuccess && <ui.Notice tone="ok">Password reset successfully. Please sign in with your new password.</ui.Notice>}
           {sessionExpired && <ui.Notice tone="warn">Your session expired due to inactivity. Please sign in again.</ui.Notice>}
-          {forcedLogoutMessage && <ui.Notice tone="err">{forcedLogoutMessage}</ui.Notice>}
+          {forcedLogoutMessage && <ui.Notice tone="err" alert>{forcedLogoutMessage}</ui.Notice>}
           {state?.error && <ui.Notice tone="err" alert>{state.error}</ui.Notice>}
         </div>
       )}

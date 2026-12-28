@@ -7,7 +7,7 @@ import { MFA_PATH } from '@/lib/auth/mfa'
 import { createClient } from '@/lib/supabase/server'
 import { syncProfileEmail } from '@/lib/email-sync.server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { FORGOT_PASSWORD_PATH, LOGIN_PATH, PORTAL_HINT_COOKIE, parsePortal, portalForRole, type Portal } from '@/lib/portals'
+import { FORGOT_PASSWORD_PATH, LOGIN_PATH, PORTAL_HINT_COOKIE, WRONG_PORTAL_ERROR, parsePortal, portalForRole, type Portal } from '@/lib/portals'
 import {
   KEEP_SIGNED_IN_COOKIE, KEEP_SIGNED_IN_MAX_AGE_MS, LAST_ACTIVE_COOKIE, SESSION_MAX_AGE_MS,
   sessionEnded, signInIdFromAccessToken,
@@ -107,14 +107,14 @@ export async function loginAction(
   // profile row (Security Finding 2), only this.
   const account = await fetchAccountStatus(supabase)
   if (!account.ok) {
-    await supabase.auth.signOut()
+    await supabase.auth.signOut({ scope: 'local' })
     return { error: 'Sign-in failed. Please try again.' }
   }
   const profile = account.status
 
   // Scenario 03: deactivated account
   if (!profile || !isAllowedIn(profile)) {
-    await supabase.auth.signOut()
+    await supabase.auth.signOut({ scope: 'local' })
     if (profile?.deactivation_reason === 'club_deactivated') {
       return { error: 'Your club is currently inactive. Please contact your administrator.' }
     }
@@ -130,16 +130,16 @@ export async function loginAction(
   // this is purely about not letting people use the wrong door.
   if (profile.role === 'super_admin') {
     if (portal === 'champion') {
-      await supabase.auth.signOut()
-      return { error: 'This is a Super Admin account. Please sign in from the Super Admin login page.' }
+      await supabase.auth.signOut({ scope: 'local' })
+      redirect(`${LOGIN_PATH.super_admin}?error=${WRONG_PORTAL_ERROR.super_admin}`)
     }
     await startSessionCookies('super_admin')
     redirect('/super-admin')
   }
   if (profile.role === 'champion') {
     if (portal === 'super_admin') {
-      await supabase.auth.signOut()
-      return { error: 'This is a Champion account. Please sign in from the Champion login page.' }
+      await supabase.auth.signOut({ scope: 'local' })
+      redirect(`${LOGIN_PATH.champion}?error=${WRONG_PORTAL_ERROR.champion}`)
     }
     // "Keep me signed in" is for Champions only (HMM-494).
     await startSessionCookies('champion', keepSignedIn ? signInIdFromAccessToken(signIn?.session?.access_token) : null)
@@ -147,7 +147,7 @@ export async function loginAction(
   }
 
   // Gatekeepers are mobile-only
-  await supabase.auth.signOut()
+  await supabase.auth.signOut({ scope: 'local' })
   return { error: 'This account is not authorised to access the web application.' }
 }
 
