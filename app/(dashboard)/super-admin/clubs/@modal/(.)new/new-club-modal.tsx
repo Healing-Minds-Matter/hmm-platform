@@ -9,7 +9,7 @@ export function NewClubModal() {
   const close = () => router.back()
 
   return (
-    <ModalOverlay onClose={close}>
+    <ModalOverlay onClose={close} variant="sheet" maxWidth={500}>
       <CreateClubForm onClose={close} />
     </ModalOverlay>
   )

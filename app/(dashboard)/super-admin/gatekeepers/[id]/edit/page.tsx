@@ -8,21 +8,25 @@ export default async function EditGatekeeperPage({ params }: { params: Promise<{
   const { id } = await params
   const supabase = await createClient()
 
-  const [{ data: gatekeeper }, { data: clubs }] = await Promise.all([
+  const [{ data: gatekeeper }, { data: clubs }, { data: champions }] = await Promise.all([
     supabase
       .from('profiles')
-      .select('id, full_name, email, phone, preferred_language, club_id, version')
+      .select('id, full_name, email, phone, preferred_language, club_id, version, gatekeeper_code, is_active')
       .eq('id', id)
       .eq('role', 'gatekeeper')
       .single(),
     supabase.from('clubs').select('id, name, club_code').eq('is_active', true).order('name'),
+    supabase.from('profiles').select('id, full_name, club_id').eq('role', 'champion').eq('is_active', true).order('full_name'),
   ])
 
   if (!gatekeeper) notFound()
 
   return (
-    <div className="flex justify-center p-8 max-sm:p-4">
-      <GatekeeperEditForm gatekeeper={gatekeeper} clubs={clubs ?? []} />
+    // Opened directly (not from the gatekeeper page): the same panel, as a card.
+    <div data-hmm-page className="p-6 max-sm:p-4">
+      <div className="mx-auto h-[min(900px,calc(100dvh-120px))] max-w-[560px] overflow-hidden rounded-2xl">
+        <GatekeeperEditForm gatekeeper={gatekeeper} clubs={clubs ?? []} champions={champions ?? []} />
+      </div>
     </div>
   )
 }

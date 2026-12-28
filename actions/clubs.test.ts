@@ -74,13 +74,13 @@ function csvForm(text: string, intent: 'check' | 'save' = 'save') {
 }
 
 const MIXED_FILE = `${CLUB_CSV_COLUMNS.join(',')}
-Rotaract Club of Colombo,RAC-001,"12 Galle Rd, Colombo 03",colombo@example.com,077 123 4567,City club
-Rotaract Club of Kandy,RAC-002,,,,
-Rotaract Club of Matara,rac-009,Matara,,,
+Rotaract Club of Colombo,RAC-001,"12 Galle Rd, Colombo 03",Colombo,colombo@example.com,077 123 4567,City club
+Rotaract Club of Kandy,RAC-002,,Colombo,,,
+Rotaract Club of Matara,rac-009,Matara,Matara,,,
 
-Rotaract Club of Jaffna,RAC-004,Jaffna,jaffna@,,
-Rotaract Club of Negombo,RAC-001,Negombo,,,
-Rotaract Club of Kurunegala,RAC-006,Kurunegala,,0372 222 333,`
+Rotaract Club of Jaffna,RAC-004,Jaffna,Jaffna,jaffna@,,
+Rotaract Club of Negombo,RAC-001,Negombo,Colombo,,,
+Rotaract Club of Kurunegala,RAC-006,Kurunegala,Kurunegala,,0372 222 333,`
 
 const MIXED_PROBLEMS = [
   { row: 3, label: 'Rotaract Club of Kandy', status: 'failed', error: 'Address is required.' },
@@ -101,14 +101,14 @@ beforeEach(() => {
 describe('createClubsBulkAction', () => {
   it('rejects a Champion and creates nothing', async () => {
     db.role = 'champion'
-    const state = await createClubsBulkAction(null, csvForm(`${HEADER}\nClub A,RAC-1,Colombo,,,`))
+    const state = await createClubsBulkAction(null, csvForm(`${HEADER}\nClub A,RAC-1,Colombo,Colombo,,,`))
     expect(state).toEqual({ error: 'Only Super Admins can add clubs.' })
     expect(db.inserts).toHaveLength(0)
   })
 
   it('rejects a Gatekeeper too', async () => {
     db.role = 'gatekeeper'
-    expect(await createClubsBulkAction(null, csvForm(`${HEADER}\nClub A,RAC-1,Colombo,,,`))).toEqual({
+    expect(await createClubsBulkAction(null, csvForm(`${HEADER}\nClub A,RAC-1,Colombo,Colombo,,,`))).toEqual({
       error: 'Only Super Admins can add clubs.',
     })
   })
@@ -143,19 +143,19 @@ describe('createClubsBulkAction', () => {
     })
     expect(db.inserts).toEqual([
       {
-        name: 'Rotaract Club of Colombo', club_code: 'RAC-001', location: '12 Galle Rd, Colombo 03',
+        name: 'Rotaract Club of Colombo', club_code: 'RAC-001', location: '12 Galle Rd, Colombo 03', district: 'Colombo',
         contact_email: 'colombo@example.com', contact_phone: '+94771234567', description: 'City club', created_by: 'user-1',
       },
       {
-        name: 'Rotaract Club of Kurunegala', club_code: 'RAC-006', location: 'Kurunegala',
+        name: 'Rotaract Club of Kurunegala', club_code: 'RAC-006', location: 'Kurunegala', district: 'Kurunegala',
         contact_email: null, contact_phone: '+94372222333', description: null, created_by: 'user-1',
       },
     ])
     expect(db.audit).toEqual([
       { actorId: 'user-1', action: 'club.created', entityType: 'club', entityId: 'club-2',
-        details: { club_code: 'RAC-001', name: 'Rotaract Club of Colombo', source: 'bulk_csv' } },
+        details: { club_code: 'RAC-001', name: 'Rotaract Club of Colombo', district: 'Colombo', source: 'bulk_csv' } },
       { actorId: 'user-1', action: 'club.created', entityType: 'club', entityId: 'club-3',
-        details: { club_code: 'RAC-006', name: 'Rotaract Club of Kurunegala', source: 'bulk_csv' } },
+        details: { club_code: 'RAC-006', name: 'Rotaract Club of Kurunegala', district: 'Kurunegala', source: 'bulk_csv' } },
     ])
     expect(revalidatePath).toHaveBeenCalledWith('/super-admin/clubs')
   })
@@ -168,7 +168,7 @@ describe('createClubsBulkAction', () => {
   })
 
   it('rejects more than 50 rows and creates nothing', async () => {
-    const rows = Array.from({ length: 51 }, (_, i) => `Club ${i},C-${i},Colombo,,,`).join('\n')
+    const rows = Array.from({ length: 51 }, (_, i) => `Club ${i},C-${i},Colombo,Colombo,,,`).join('\n')
     expect(await createClubsBulkAction(null, csvForm(`${HEADER}\n${rows}`))).toEqual({
       error: 'The CSV has 51 rows — maximum is 50 per upload.',
     })
@@ -176,7 +176,7 @@ describe('createClubsBulkAction', () => {
   })
 
   it('save step re-checks: a club added since the preview is skipped, not duplicated', async () => {
-    const file = `${HEADER}\nRotaract Club of Ella,RAC-020,Ella,,,`
+    const file = `${HEADER}\nRotaract Club of Ella,RAC-020,Ella,Badulla,,,`
     expect(await createClubsBulkAction(null, csvForm(file, 'check'))).toMatchObject({ results: [{ status: 'ready' }] })
     db.clubs.push({ id: 'club-z', name: 'Someone Else Club', club_code: 'rac-020' })
     expect(await createClubsBulkAction(null, csvForm(file, 'save'))).toMatchObject({
@@ -186,7 +186,7 @@ describe('createClubsBulkAction', () => {
   })
 
   it('treats a missing intent as a check, never a save', async () => {
-    const form = csvForm(`${HEADER}\nClub A,RAC-1,Colombo,,,`)
+    const form = csvForm(`${HEADER}\nClub A,RAC-1,Colombo,Colombo,,,`)
     form.delete('intent')
     expect(await createClubsBulkAction(null, form)).toMatchObject({ intent: 'check', results: [{ status: 'ready' }] })
     expect(db.inserts).toHaveLength(0)
@@ -194,7 +194,7 @@ describe('createClubsBulkAction', () => {
 
   it('turns a clash only the database can see into a plain message', async () => {
     db.clubs.push({ id: 'club-y', name: 'Twin Club', club_code: null, savedMeanwhile: true })
-    const state = await createClubsBulkAction(null, csvForm(`${HEADER}\nTwin Club,TW-1,Colombo,,,`))
+    const state = await createClubsBulkAction(null, csvForm(`${HEADER}\nTwin Club,TW-1,Colombo,Colombo,,,`))
     expect(state).toMatchObject({ results: [{ row: 2, error: 'A club with that name already exists.' }] })
   })
 })
@@ -207,35 +207,39 @@ describe('createClubAction (single form) uses the same rules', () => {
   }
 
   it('creates a club and writes the usual audit entry', async () => {
-    const state = await createClubAction(null, form({ club_code: 'RAC-020', name: 'Rotaract Club of Ella', location: 'Ella' }))
+    const state = await createClubAction(null, form({ club_code: 'RAC-020', name: 'Rotaract Club of Ella', location: 'Ella', district: 'Badulla' }))
     expect(state).toEqual({ success: true })
     expect(db.audit).toEqual([
       { actorId: 'user-1', action: 'club.created', entityType: 'club', entityId: 'club-2',
-        details: { club_code: 'RAC-020', name: 'Rotaract Club of Ella' } },
+        details: { club_code: 'RAC-020', name: 'Rotaract Club of Ella', district: 'Badulla' } },
     ])
   })
 
   it('refuses a Champion and creates nothing', async () => {
     db.role = 'champion'
-    const state = await createClubAction(null, form({ club_code: 'RAC-020', name: 'Rotaract Club of Ella', location: 'Ella' }))
+    const state = await createClubAction(null, form({ club_code: 'RAC-020', name: 'Rotaract Club of Ella', location: 'Ella', district: 'Badulla' }))
     expect(state?.error).toBe('Only Super Admins can add clubs.')
     expect(db.inserts).toHaveLength(0)
     expect(db.audit).toHaveLength(0)
   })
 
   it('treats codes as duplicates regardless of capitals', async () => {
-    const state = await createClubAction(null, form({ club_code: 'rac-009', name: 'New', location: 'Galle' }))
+    const state = await createClubAction(null, form({ club_code: 'rac-009', name: 'New', location: 'Galle', district: 'Galle' }))
     expect(state?.error).toBe('Club code "rac-009" is already taken. Please choose a unique code.')
     expect(state?.values?.club_code).toBe('rac-009')
   })
 
   // Sheet row 32: server errors come back tied to their field.
   it('ties server-side errors to the field they are about', async () => {
-    expect((await createClubAction(null, form({ club_code: 'rac-009', name: 'New', location: 'Galle' })))?.fieldErrors)
+    expect((await createClubAction(null, form({ club_code: 'rac-009', name: 'New', location: 'Galle', district: 'Galle' })))?.fieldErrors)
       .toEqual({ club_code: 'Club code "rac-009" is already taken. Please choose a unique code.' })
     expect((await createClubAction(null, form({ club_code: 'RAC-030', name: 'X', location: '' })))?.fieldErrors)
       .toEqual({ location: 'Address is required.' })
-    expect((await createClubAction(null, form({ club_code: 'RAC-031', name: 'Y', location: 'Kandy', contact_email: 'nope' })))?.fieldErrors)
+    expect((await createClubAction(null, form({ club_code: 'RAC-031', name: 'Y', location: 'Kandy', district: 'Kandy', contact_email: 'nope' })))?.fieldErrors)
       .toEqual({ contact_email: 'Enter a valid contact email, e.g. club@example.com.' })
+    expect((await createClubAction(null, form({ club_code: 'RAC-032', name: 'Z', location: 'Kandy' })))?.fieldErrors)
+      .toEqual({ district: 'District is required.' })
+    expect((await createClubAction(null, form({ club_code: 'RAC-033', name: 'Z2', location: 'Kandy', district: 'Negombo' })))?.fieldErrors)
+      .toEqual({ district: 'Choose one of the 25 Sri Lanka districts or Maldives.' })
   })
 })

@@ -20,7 +20,7 @@ export function ReactivateChampionModal({
   const close = () => router.back()
 
   return (
-    <ModalOverlay onClose={close}>
+    <ModalOverlay onClose={close} variant="sheet" maxWidth={500}>
       <ReactivateChampionForm champion={champion} currentClub={currentClub} activeClubs={activeClubs} onClose={close} />
     </ModalOverlay>
   )

@@ -19,7 +19,11 @@ import { todayDateString } from '@/lib/org-date'
 import { fetchAllRows, inBatches } from '@/lib/fetch-all-rows'
 import { ScrollTable } from '@/components/scroll-table'
 
-export async function CertificationFiguresCard({ scope }: { scope: { kind: 'all' } | { kind: 'club'; clubId: string } }) {
+export type CertFiguresScope = { kind: 'all' } | { kind: 'club'; clubId: string }
+
+/** The figures shown by this card (and by the redesigned Super Admin dashboard's
+ *  table), or null when the signed-in user may not see this club's figures. */
+export async function loadCertificationFigures(scope: CertFiguresScope) {
   const supabase = await createClient()
   let people: string[]
   let clubCerts: Map<string, CurrentCert[]> | null = null
@@ -55,6 +59,13 @@ export async function CertificationFiguresCard({ scope }: { scope: { kind: 'all'
   const { certified } = certifiedFigures(summary.byHolder, people)
   const newThisMonth = certifiedThisMonth(summary.byHolder, people, `${todayDateString().slice(0, 7)}-01`)
   const typeName = new Map(summary.types.map(t => [t.id, t]))
+  return { people, perType, withoutCertifications, certified, newThisMonth, typeName }
+}
+
+export async function CertificationFiguresCard({ scope }: { scope: CertFiguresScope }) {
+  const figures = await loadCertificationFigures(scope)
+  if (!figures) return null
+  const { people, perType, withoutCertifications, certified, newThisMonth, typeName } = figures
   // A Champion's numbers open their Gatekeepers list with the same filter.
   const link = (typeId: string | null, status?: string) => scope.kind === 'club'
     ? `/champion/gatekeepers?${new URLSearchParams({ cert: typeId ?? 'none', ...(status ? { cstatus: status } : {}) })}`

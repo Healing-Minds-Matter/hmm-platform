@@ -128,6 +128,10 @@ describe('HMM-442: lists and dashboards no longer load every row in one go', () 
     'components/certifications/certification-figures-card.tsx',
     'app/(dashboard)/super-admin/clubs/[id]/page.tsx',
     // Clubs and Champions now count in the database (HMM-457, club-figures.test.ts).
+    // Their list pages still read Champions (and, for the quick view, inactive
+    // Gatekeepers and upcoming events) through these loaders, in batches.
+    'lib/club-list.server.ts',
+    'lib/champion-list.server.ts',
   ])('%s reads rows in batches', p => {
     expect(read(p)).toContain('fetchAllRows')
   })

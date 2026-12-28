@@ -1,12 +1,14 @@
 import { createClient } from '@/lib/supabase/server'
-import { NewExceptionForm } from './new-exception-form'
+import { NewExceptionPageForm } from './new-exception-page-form'
 
-export const metadata = { title: 'Grant Individual Exception — HMM Super Admin' }
+export const metadata = { title: 'Add Individual Exception — HMM Super Admin' }
 
+// Opened directly (a link in a new tab, or a refresh): the same form as the
+// sheet, in a card on the page.
 export default async function NewExceptionPage() {
   const supabase = await createClient()
 
-  const [{ data: users }, { data: permissions }] = await Promise.all([
+  const [{ data: users }, { data: permissions }, { data: roleDefaults }] = await Promise.all([
     supabase
       .from('profiles')
       .select('id, full_name, role')
@@ -19,11 +21,9 @@ export default async function NewExceptionPage() {
       .select('key, label, category, restricted_to')
       .order('category')
       .order('display_order'),
+    // Read-only, for the "Role default" hints (HMM-479); the same rows as the Role defaults tab.
+    supabase.from('permissions').select('role, permission, is_enabled').in('role', ['champion', 'gatekeeper']),
   ])
 
-  return (
-    <div className="flex justify-center p-8 max-sm:p-4">
-      <NewExceptionForm users={users ?? []} permissions={permissions ?? []} />
-    </div>
-  )
+  return <NewExceptionPageForm users={users ?? []} permissions={permissions ?? []} roleDefaults={roleDefaults} />
 }

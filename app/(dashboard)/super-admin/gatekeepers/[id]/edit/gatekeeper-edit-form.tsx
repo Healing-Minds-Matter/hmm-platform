@@ -1,13 +1,24 @@
 'use client'
 
-import { useActionState, useEffect } from 'react'
+// Edit Gatekeeper panel for Super Admins (portal redesign, Dec 2026; design:
+// the prototype's "Edit Gatekeeper" side sheet). Same fields, field names,
+// checks, version check and server action as before (updateGatekeeperAction);
+// only the look changed. "Account status" reuses the existing deactivate
+// question and reactivate step. The Champion portal has its own edit form.
+
+import Link from 'next/link'
+import { useActionState, useEffect, useRef, useState } from 'react'
 import { useSubmitWithoutReset } from '@/hooks/use-submit-without-reset'
 import { useRouter } from 'next/navigation'
 import { updateGatekeeperAction } from '@/actions/gatekeepers'
 import { FormErrorsProvider, useFormErrors } from '@/hooks/use-form-errors'
-import { FieldError } from '@/components/field-error'
 import { formLevelError } from '@/lib/form-errors'
 import { EMAIL_CHANGE_HINT, EmailPendingNotice } from '@/components/email-pending-notice'
+import { StatusPill } from '../../../clubs/club-quick-view'
+import { BTN_PRIMARY, BTN_SECONDARY, Icon, SI, Sheet, SheetFooter, SheetHeader, SheetSection, TextField } from '../../../clubs/club-sheet'
+import { ClubSelect } from '../../../champions/club-select'
+import { LanguageChoice, LinkedChampions, type Champion, type Club } from '../../add-gatekeeper-sheet'
+import { GatekeeperDeactivateConfirm } from '../../gatekeeper-deactivate-confirm'
 
 interface Gatekeeper {
   id: string
@@ -17,22 +28,22 @@ interface Gatekeeper {
   preferred_language: string
   club_id: string | null
   version: number
+  gatekeeper_code: string | null
+  is_active: boolean
 }
-interface Club { id: string; name: string; club_code: string | null }
 
-const LANGUAGE_OPTIONS = [
-  { value: 'en', label: 'English (Primary)' },
-  { value: 'si', label: 'Sinhala' },
-  { value: 'ta', label: 'Tamil' },
-]
+const FORM_ID = 'edit-gatekeeper-form'
+const initials = (name: string) => name.trim().split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase()
 
 export function GatekeeperEditForm({
   gatekeeper,
   clubs,
+  champions,
   onClose,
 }: {
   gatekeeper: Gatekeeper
   clubs: Club[]
+  champions: Champion[]
   onClose?: () => void
 }) {
   const router = useRouter()
@@ -41,6 +52,10 @@ export function GatekeeperEditForm({
   const fe = useFormErrors(state)
   const { bindForm, onSubmit: checkThen } = fe
   const submit = useSubmitWithoutReset(formAction)
+  const [clubId, setClubId] = useState(gatekeeper.club_id ?? '')
+  const [confirmDeactivate, setConfirmDeactivate] = useState(false)
+  const deactivateButton = useRef<HTMLButtonElement>(null)
+  const cancelDeactivate = () => { setConfirmDeactivate(false); requestAnimationFrame(() => deactivateButton.current?.focus()) }
 
   useEffect(() => {
     // An email change waits for the new address to confirm: keep the form open to say so.
@@ -49,134 +64,114 @@ export function GatekeeperEditForm({
   }, [state])
 
   return (
-    <div className="mx-auto flex max-h-[90vh] w-full max-w-[672px] flex-col overflow-hidden rounded-2xl bg-white shadow-[0_25px_50px_-12px_rgba(0,0,0,0.25)] font-[family-name:var(--font-inter)]">
-      <div className="flex items-start justify-between gap-4 px-6 pb-4 pt-6">
-        <div className="flex flex-col gap-[3px]">
-          <h1 className="text-[18px] font-bold leading-[24px] text-[#0F172A]">Edit Gatekeeper</h1>
-          <p className="text-[12px] leading-[16px] text-[#64748B]">
-            Update {gatekeeper.full_name}&apos;s information and club assignment.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={close}
-          aria-label="Close"
-          className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-[#64748B] transition-colors hover:bg-[#F1F5F9]"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icons/x-close.svg" alt="" width={11.67} height={11.67} />
-        </button>
+    <Sheet>
+      <SheetHeader
+        badge={initials(gatekeeper.full_name)}
+        badgeMuted={!gatekeeper.is_active}
+        title="Edit Gatekeeper"
+        sub={gatekeeper.gatekeeper_code ? <>{gatekeeper.gatekeeper_code} · {gatekeeper.email}</> : gatekeeper.email}
+        extra={<StatusPill active={gatekeeper.is_active} inactiveLabel="Inactive" />}
+        onClose={close}
+      />
+
+      <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-6 py-5 max-sm:px-4">
+        <form id={FORM_ID} ref={bindForm} noValidate onSubmit={checkThen(submit)} className="flex flex-col gap-5">
+          <FormErrorsProvider value={fe}>
+            <input type="hidden" name="gatekeeper_id" value={gatekeeper.id} />
+            <input type="hidden" name="version" value={gatekeeper.version} />
+
+            {state?.conflict && (
+              <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-hmm-warn/30 bg-hmm-warn-soft px-3.5 py-3 text-[13px] text-hmm-warn">
+                <Icon className="mt-px h-4 w-4 flex-none">{SI.warn}</Icon>
+                <span>
+                  This record was updated by another user while you were editing. Please{' '}
+                  <button type="button" onClick={() => window.location.reload()} className="font-semibold underline">
+                    reload the latest version
+                  </button>{' '}
+                  and reapply your changes.
+                </span>
+              </div>
+            )}
+            {state?.emailPending && <EmailPendingNotice email={state.emailPending} onDone={close} theme="hmm" />}
+            {formLevelError(state) && (
+              <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-hmm-err/30 bg-hmm-err-soft px-3.5 py-3 text-[13px] text-hmm-err">
+                <Icon className="mt-px h-4 w-4 flex-none">{SI.info}</Icon>
+                <span>{formLevelError(state)}</span>
+              </div>
+            )}
+
+            <SheetSection id="edit-gatekeeper-person" title="Personal details">
+              <TextField name="full_name" label="Full Name" required placeholder="e.g. Kasuni Perera" defaultValue={gatekeeper.full_name} />
+              <TextField name="email" label="Email Address" type="email" required icon={SI.mail} help={EMAIL_CHANGE_HINT} defaultValue={gatekeeper.email} />
+              <TextField name="phone" label="Phone Number" type="tel" required icon={SI.phone} placeholder="e.g. +94 77 123 4567" defaultValue={gatekeeper.phone} />
+              <LanguageChoice defaultValue={gatekeeper.preferred_language} />
+            </SheetSection>
+
+            <SheetSection id="edit-gatekeeper-club" title="Club assignment & mentorship">
+              <ClubSelect
+                clubs={clubs.map(c => ({ id: c.id, name: c.club_code ? `${c.name} (${c.club_code})` : c.name }))}
+                defaultValue={gatekeeper.club_id}
+                onChange={setClubId}
+                help="One club per gatekeeper."
+              />
+              <LinkedChampions champions={champions} clubId={clubId} />
+            </SheetSection>
+
+            <p className="m-0 flex items-start gap-2.5 rounded-xl bg-hmm-navy-soft px-3.5 py-3 text-[12.5px] text-hmm-ink-2">
+              <Icon className="mt-px h-4 w-4 flex-none text-hmm-muted">{SI.info}</Icon>
+              <span>Certifications are managed in the Certifications section of the Gatekeeper&apos;s profile.</span>
+            </p>
+          </FormErrorsProvider>
+        </form>
+
+        {/* Outside the edit form: deactivating is its own form and action. */}
+        <SheetSection id="edit-gatekeeper-status" title="Account status">
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-hmm-line bg-hmm-inset px-3.5 py-3">
+            <span aria-hidden="true" className={`h-2.5 w-2.5 flex-none rounded-full ${gatekeeper.is_active ? 'bg-hmm-ok' : 'bg-hmm-muted'}`} />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <b className="text-[13.5px] font-semibold text-hmm-ink">{gatekeeper.is_active ? 'Active account' : 'Inactive account'}</b>
+              <small className="text-[12.5px] text-hmm-muted">
+                {gatekeeper.is_active ? 'Can sign in to the mobile app.' : 'Login access is revoked. Records are kept.'}
+              </small>
+            </span>
+            {gatekeeper.is_active ? (
+              !confirmDeactivate && (
+                <button
+                  ref={deactivateButton}
+                  type="button"
+                  onClick={() => setConfirmDeactivate(true)}
+                  className={`${BTN_SECONDARY} h-9! border-hmm-err/40! text-hmm-err! hover:bg-hmm-err-soft!`}
+                >
+                  Deactivate
+                </button>
+              )
+            ) : (
+              // Replace, so closing the reactivate step returns to the page, not here.
+              <Link href={`/super-admin/gatekeepers/${gatekeeper.id}/reactivate`} replace className={`${BTN_SECONDARY} h-9!`}>
+                <Icon className="h-4 w-4">{SI.refresh}</Icon>
+                Reactivate
+              </Link>
+            )}
+          </div>
+          {gatekeeper.is_active && confirmDeactivate && (
+            <div className="rounded-xl border border-hmm-line bg-hmm-surface p-4">
+              <GatekeeperDeactivateConfirm
+                gatekeeper={gatekeeper}
+                onCancel={cancelDeactivate}
+                onDone={close}
+              />
+            </div>
+          )}
+        </SheetSection>
       </div>
 
-      <form ref={bindForm} noValidate onSubmit={checkThen(submit)} className="flex flex-1 flex-col overflow-hidden">
-      <FormErrorsProvider value={fe}>
-        <input type="hidden" name="gatekeeper_id" value={gatekeeper.id} />
-        <input type="hidden" name="version" value={gatekeeper.version} />
-
-        <div className="flex flex-1 flex-col gap-4 overflow-y-auto bg-[#F8FAFC] p-6">
-          {state?.conflict && (
-            <div className="rounded-lg bg-yellow-50 p-3 text-sm text-yellow-800" role="alert">
-              This record was updated by another user while you were editing. Please{' '}
-              <button type="button" onClick={() => window.location.reload()} className="underline">reload the latest version</button>{' '}
-              and reapply your changes.
-            </div>
-          )}
-          {state?.emailPending && <EmailPendingNotice email={state.emailPending} onDone={close} />}
-          {formLevelError(state) && (
-            <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">{formLevelError(state)}</div>
-          )}
-
-          <div className="flex flex-col gap-4 rounded-xl bg-white p-5">
-            <h2 className="border-b border-[#E2E8F0] pb-2 text-[11px] font-bold uppercase tracking-[0.55px] text-[#64748B]">
-              Personal Details
-            </h2>
-            <div>
-              <label htmlFor="full_name" className="mb-1.5 block text-[13px] font-medium text-[#0F172A]">
-                Full Name <span className="text-[#DC2626]">*</span>
-              </label>
-              <input
-                id="full_name" name="full_name" type="text" required defaultValue={gatekeeper.full_name}
-                className="h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-[#0F172A] focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[#1E4BB8]"
-              />
-              <FieldError name="full_name" />
-            </div>
-            <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
-              <div>
-                <label htmlFor="email" className="mb-1.5 block text-[13px] font-medium text-[#0F172A]">
-                  Email Address <span className="text-[#DC2626]">*</span>
-                </label>
-                <input
-                  id="email" name="email" type="email" required defaultValue={gatekeeper.email}
-                  className="h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-[#0F172A] focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[#1E4BB8]"
-                />
-                <FieldError name="email" />
-                <p className="mt-1.5 text-[11px] text-[#94A3B8]">{EMAIL_CHANGE_HINT}</p>
-              </div>
-              <div>
-                <label htmlFor="phone" className="mb-1.5 block text-[13px] font-medium text-[#0F172A]">
-                  Phone Number <span className="text-[#DC2626]">*</span>
-                </label>
-                <input
-                  id="phone" name="phone" type="tel" required defaultValue={gatekeeper.phone ?? ''}
-                  className="h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-[#0F172A] focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[#1E4BB8]"
-                />
-                <FieldError name="phone" />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
-              <div>
-                <label htmlFor="club_id" className="mb-1.5 block text-[13px] font-medium text-[#0F172A]">
-                  Assigned Club <span className="text-[#DC2626]">*</span>
-                </label>
-                <div className="relative">
-                  <select
-                    id="club_id" name="club_id" required defaultValue={gatekeeper.club_id ?? ''}
-                    className="h-10 w-full appearance-none rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 pr-9 text-sm text-[#0F172A] focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[#1E4BB8]"
-                  >
-                    <option value="" disabled>Select an active club...</option>
-                    {clubs.map(c => <option key={c.id} value={c.id}>{c.name}{c.club_code ? ` (${c.club_code})` : ''}</option>)}
-                  </select>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/icons/chevron-down.svg" alt="" className="pointer-events-none absolute right-3.5 top-1/2 h-[6px] w-[9px] -translate-y-1/2" />
-                </div>
-                <FieldError name="club_id" />
-              </div>
-              <div>
-                <label htmlFor="preferred_language" className="mb-1.5 block text-[13px] font-medium text-[#0F172A]">
-                  Preferred Language
-                </label>
-                <div className="relative">
-                  <select
-                    id="preferred_language" name="preferred_language" defaultValue={gatekeeper.preferred_language}
-                    className="h-10 w-full appearance-none rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 pr-9 text-sm text-[#0F172A] focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[#1E4BB8]"
-                  >
-                    {LANGUAGE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                  </select>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/icons/chevron-down.svg" alt="" className="pointer-events-none absolute right-3.5 top-1/2 h-[6px] w-[9px] -translate-y-1/2" />
-                </div>
-              </div>
-            </div>
-            <p className="rounded-lg bg-[#EFF6FF] px-3.5 py-2.5 text-[12px] text-[#265BA2]">
-              Certifications are managed in the Certifications section of the Gatekeeper&apos;s profile.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-end gap-2.5 border-t border-[#E2E8F0] px-6 py-4">
-          <button type="button" onClick={close} className="flex h-10 items-center rounded-lg bg-[#F1F5F9] px-4 text-[13px] font-medium text-[#0F172A] transition-colors hover:bg-[#E2E8F0]">
-            Cancel
-          </button>
-          <button
-            type="submit" disabled={isPending}
-            className="flex h-10 items-center gap-2 rounded-lg bg-[#F4AC1E] px-5 text-[13px] font-semibold text-on-amber shadow-[0_1px_1px_rgba(0,0,0,0.05)] transition-colors hover:bg-[#E09B0F] disabled:opacity-60"
-          >
-            {!isPending && <img src="/icons/check.svg" alt="" width={11.55} height={8.52} />}
-            {isPending ? 'Saving…' : 'Save Changes'}
-          </button>
-        </div>
-      </FormErrorsProvider>
-      </form>
-    </div>
+      <SheetFooter hint="* Required">
+        <button type="button" onClick={close} className={BTN_SECONDARY}>Cancel</button>
+        <button type="submit" form={FORM_ID} disabled={isPending} className={BTN_PRIMARY}>
+          {!isPending && <Icon className="h-4 w-4">{SI.check}</Icon>}
+          {isPending ? 'Saving…' : 'Save Changes'}
+        </button>
+      </SheetFooter>
+    </Sheet>
   )
 }

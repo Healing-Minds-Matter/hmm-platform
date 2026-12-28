@@ -22,7 +22,9 @@ describe('dashboards no longer show a QPR certification status', () => {
     expect(mentions).toEqual([])
   })
   it('both dashboards still show the per-type certifications table', () => {
-    expect(read(files.superAdminPage)).toContain("<CertificationFiguresCard scope={{ kind: 'all' }} />")
+    // Super Admin: the redesigned card, with the same figures as the shared one.
+    expect(read(files.superAdminPage)).toContain('<CertTypesCard />')
+    expect(read('components/dashboard/cert-types-card.tsx')).toContain("loadCertificationFigures({ kind: 'all' })")
     expect(read(files.championPage)).toContain("<CertificationFiguresCard scope={{ kind: 'club', clubId: data.clubId }} />")
   })
 })

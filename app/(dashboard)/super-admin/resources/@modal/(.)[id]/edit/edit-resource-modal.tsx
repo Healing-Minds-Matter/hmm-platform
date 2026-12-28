@@ -1,30 +1,20 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { ModalOverlay } from '@/components/modal-overlay'
-import { EditResourceForm } from '../../../resource-form'
+import { EditResourceForm, type ResourceValues } from '../../../resource-form'
+import { ResourceSheetModal } from '../../../resource-sheet'
 import type { ResourceCategory } from '@/lib/resource-categories'
 
-interface ResourceValues {
-  id: string
-  title: string
-  description: string | null
-  type: string
-  category: string | null
-  category_id: string | null
-  publication_date: string
-  content_url: string | null
-  content_text: string | null
-  status: string
-}
-
+// Edit Resource, opened from the list or the detail page: the redesigned
+// side sheet (HMM-340). After saving, the page under it reloads its data.
 export function EditResourceModal({ resource, categories }: { resource: ResourceValues; categories: ResourceCategory[] }) {
   const router = useRouter()
   const close = () => router.back()
+  const saved = () => { router.back(); router.refresh() }
 
   return (
-    <ModalOverlay onClose={close}>
-      <EditResourceForm resource={resource} categories={categories} onClose={close} />
-    </ModalOverlay>
+    <ResourceSheetModal onClose={close}>
+      <EditResourceForm resource={resource} categories={categories} onClose={close} onSaved={saved} />
+    </ResourceSheetModal>
   )
 }

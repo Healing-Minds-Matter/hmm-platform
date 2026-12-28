@@ -59,7 +59,10 @@ describe('amber buttons use navy text', () => {
   })
 
   it('finds the amber buttons to check', () => {
-    expect(amberLines().filter(l => l.text.includes('text-on-amber')).length).toBeGreaterThanOrEqual(50)
+    // A sanity floor that drops as pages move to the redesign's bg-hmm-amber / text-hmm-on-amber
+    // tokens (navy text in both themes), which this scan doesn't count. 47 lines at Dec 2026;
+    // 36 after the Permissions page moved to the redesign (HMM-346); 31 after Resources (HMM-340); 23 after the sign-in pages (HMM-319).
+    expect(amberLines().filter(l => l.text.includes('text-on-amber')).length).toBeGreaterThanOrEqual(23)
   })
 
   it('no amber element sets white text or a white icon', () => {
@@ -77,16 +80,13 @@ describe('amber buttons use navy text', () => {
     expect(offending).toEqual([])
   })
 
-  it('Reset / Set Your Password: the button and the rule ticks are navy on amber', () => {
-    const lines = readFileSync('app/(auth)/reset-password/reset-password-form.tsx', 'utf8')
-      .split('\n')
-      .filter(l => /(^|[\s"'`])bg-\[#F5A623\]/.test(l) && /(^|[\s"'`])text-/.test(l))
-    // the rule tick and the submit button (the strength-bar segments hold no text)
-    expect(lines.length).toBe(2)
-    for (const l of lines) {
-      expect(l).toContain('text-on-amber')
-      expect(l).not.toMatch(/(^|[\s"'`:])text-white(?=[\s"'`]|$)/)
-    }
+  it('Reset / Set Your Password: the rule ticks and the button are navy on amber', () => {
+    // Moved to the redesign tokens in HMM-319 (text-hmm-on-amber is navy in both themes).
+    const form = readFileSync('app/(auth)/reset-password/reset-password-form.tsx', 'utf8')
+    expect(form).toContain('bg-hmm-amber text-hmm-on-amber')
+    expect(form).toMatch(/type="submit"[^>]*className=\{PRIMARY\}/)
+    const ui = readFileSync('components/auth/auth-ui.tsx', 'utf8')
+    expect(ui).toMatch(/PRIMARY = `[^`]*bg-hmm-amber [^`]*text-hmm-on-amber/)
   })
 
   it('icons shown on amber buttons are navy, not white', () => {

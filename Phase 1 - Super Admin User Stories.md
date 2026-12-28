@@ -220,10 +220,10 @@ Covers the six dashboard elements defined in Section 5.2.1 of the requirements. 
 
 | \# | Element | Metric Definition | Display Type | Filter |
 | :---- | :---- | :---- | :---- | :---- |
-| 1 | Total Active Gatekeeper Count per Club | Count of active Gatekeepers, broken down by club | Horizontal bar chart; one bar per club, sorted descending by count. Bar label shows club name \+ count | None (current-state) |
+| 1 | Total Active Gatekeeper Count per Club | Count of active Gatekeepers, broken down by club | Shown on the Gatekeeper activity map ("Active gatekeepers" view): a count per district, and per club when a district is selected. *The per-club bar chart was removed in the portal redesign (Dec 2026, HMM-320).* | None (current-state) |
 | 2 | Total Active Champions | Aggregate count of active Champions across all clubs | KPI number tile (large number \+ label) | None (current-state) |
 | 3 | Club Onboarding Progress | Count of new Gatekeepers onboarded per club within the selected period | Horizontal bar chart, one bar per active club, scaled relative to the highest count in the period, with the raw count labeled on each bar | Own filter \- This Month (default) / Last Month / This Quarter |
-| 4 | Club-wise Gatekeeper Count (active/inactive) | Count of Gatekeepers per club, split by status | Stacked horizontal bar chart \- one bar per club, split into active and inactive segments, with a legend | None (current-state) |
+| 4 | Club-wise Gatekeeper Count (active/inactive) | Count of Gatekeepers per club, split by status | Not shown on the Dashboard: *the stacked bar chart was removed in the portal redesign (Dec 2026, HMM-320).* Each club's page shows its active and inactive Gatekeeper counts | None (current-state) |
 | 5 | Upcoming Events | Count of events scheduled after today, system-wide, with a mini-list of the next 3 events (name, club, date) | KPI number tile \+ mini-list below it | Own filter \- Next 7 Days / Next 30 Days (default) / All Upcoming |
 | 6 | Total QPR Certified Gatekeepers & Champions | Count of users with a currently active (non-expired) QPR certification, shown as count and % of total users | KPI number tile (e.g., "342 / 400 (85.5%) certified") | None (current-state) |
 
@@ -231,7 +231,7 @@ Layout Notes
 
 * KPI tiles (\#2, \#5, \#6) are grouped in a top row.
 
-* Chart-based elements (\#1, \#3, \#4) are grouped below, each in its own card/panel.
+* Chart-based elements (\#3) and the Gatekeeper activity map (\#1) are grouped below, each in its own card/panel. \#4 is not on the Dashboard (see the table).
 
 * Filters for \#3 and \#5 are local to their own widget only; no shared/global filter control.
 
@@ -243,7 +243,7 @@ All six Dashboard elements shall include data from active clubs only. Deactivate
 **Scenario 01: Dashboard Loads with Correct Widget Types**  
 GIVEN the Super Admin logs in  
 WHEN they land on the Dashboard  
-THEN the system shall render: a bar chart of active Gatekeepers per club, a KPI tile for total active Champions, a bar chart for club onboarding progress, a stacked bar chart for club-wise Gatekeeper status, a KPI tile with mini-list for upcoming events, and a KPI tile for total QPR-certified count
+THEN the system shall render: a Gatekeeper activity map showing active Gatekeepers by district and per club, a KPI tile for total active Champions, a bar chart for club onboarding progress, a KPI tile with mini-list for upcoming events, and a KPI tile for total QPR-certified count (the per-club Gatekeeper bar chart and the club-wise status chart were removed in the portal redesign, Dec 2026, HMM-320)
 
 **Scenario 02: No Data Available**  
 GIVEN a newly created club has no Gatekeepers, Champions, or events yet  
@@ -262,7 +262,7 @@ THEN the system shall display the exact underlying number in a tooltip
 
 **Scenario 05: Large Number of Clubs**  
 GIVEN the number of clubs exceeds what can be legibly displayed in a single chart (e.g., more than 10\)  
-WHEN the Dashboard renders the per-club charts (\#1, \#3, \#4)  
+WHEN the Dashboard renders the per-club chart (\#3)  
 THEN the system shall display the top N clubs by count with a "View All" link/button leading to a full sortable table
 
 **Scenario 06: Drill-Down Navigation**  
