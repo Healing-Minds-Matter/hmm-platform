@@ -12,6 +12,7 @@ import { AI, DANGER, PRIMARY, Svg, Tags, dateTime } from './announcement-parts'
 import { AnnouncementSheet } from './announcement-sheet'
 import { appSender, appTimeAgo, gatekeepersSeeIt } from './app-preview'
 import { AppPreview } from './app-preview-card'
+import { AnnouncementBody } from '@/components/hmm/announcement-body'
 
 function audienceLong(a: AnnouncementRow): string {
   if (a.audience !== 'specific_clubs') return AUDIENCE_NAME[a.audience]
@@ -43,7 +44,7 @@ export function AnnouncementViewPanel({ a, tab, now, onClose, onDelete }: {
       <SheetBody>
         <section aria-labelledby="ann-view-msg">
           <h3 id="ann-view-msg" className={`${EYEBROW} mb-2`}>Message</h3>
-          <p className="m-0 whitespace-pre-line break-words text-[14px] leading-[1.6] text-hmm-ink">{a.body}</p>
+          <AnnouncementBody body={a.body} className="text-[14px] leading-[1.6] text-hmm-ink" />
         </section>
         <section aria-labelledby="ann-view-app">
           <h3 id="ann-view-app" className={`${EYEBROW} mb-2`}>In the Gatekeeper app</h3>
