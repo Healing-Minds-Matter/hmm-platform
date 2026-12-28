@@ -16,6 +16,7 @@ import { todayDateString } from '@/lib/org-date'
 import { TYPE_COLUMNS, formatCertDate, type CertificationTypeRow } from '@/lib/certification-types'
 import { currentDesignVersions, issueCertificatePdf } from '@/lib/certificate-issue.server'
 import { ATTACHMENT_CONTENT_TYPES, attachmentContentError, checkAttachment, describeCertError, validateAward, validateRemoval, type CertificateFormat } from '@/lib/certificates'
+import { signAttachmentUpload, verifyUploadedAttachment, type AttachmentMeta } from '@/lib/certificate-attachment.server'
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>
 
@@ -60,7 +61,7 @@ const NO_ATTACHMENT_PERMISSION = 'You don’t have permission to add or replace 
 
 function sendsAttachment(formData: FormData): boolean {
   const file = formData.get('attachment')
-  return !!checkAttachment(file && typeof file === 'object' ? file as File : null)
+  return !!str(formData, 'attachment_path') || !!checkAttachment(file && typeof file === 'object' ? file as File : null)
 }
 
 async function canManageAttachments(supabase: ServerClient): Promise<boolean> {
@@ -82,6 +83,9 @@ async function loadType(supabase: ServerClient, id: string): Promise<Certificati
 
 // Uploads the form's attachment (if any). Returns the stored path, null for no file, or an error.
 async function uploadAttachment(formData: FormData, holderId: string): Promise<{ path: string | null } | { error: string }> {
+  // HMM-559: the browser already uploaded it (any size up to 10 MB).
+  const uploadedPath = str(formData, 'attachment_path')
+  if (uploadedPath) return verifyUploadedAttachment(uploadedPath, `certificates/${holderId}`)
   const file = formData.get('attachment') as File | null
   const checked = checkAttachment(file && typeof file === 'object' ? file : null)
   if (!checked) return { path: null }
@@ -97,6 +101,29 @@ async function uploadAttachment(formData: FormData, holderId: string): Promise<{
   })
   if (error) return { error: 'The attachment couldn’t be uploaded. Please try again.' }
   return { path }
+}
+
+// HMM-559: a one-time upload address for an official certificate's file.
+// The same checks as saving: allowed to add or edit this person's
+// certificates, and to manage attachments.
+export async function startCertificateAttachmentUploadAction(
+  target: { holderId?: string; certificateId?: string },
+  meta: AttachmentMeta,
+): Promise<{ path: string; token: string } | { error: string }> {
+  const supabase = await createClient()
+  let holderId = target.holderId ?? ''
+  let permission = 'certifications.award'
+  if (target.certificateId) {
+    if (!UUID_RE.test(target.certificateId)) return { error: 'Certificate not found.' }
+    const { data: cert } = await supabase.from('certificate_statuses').select('holder_id').eq('id', target.certificateId).maybeSingle()
+    if (!cert) return { error: 'Certificate not found.' }
+    holderId = cert.holder_id as string
+    permission = 'certifications.official.edit'
+  }
+  if (!UUID_RE.test(holderId)) return { error: 'Person not found.' }
+  if (!(await can(supabase, permission, holderId))) return { error: 'You don’t have permission to change this person’s certificates.' }
+  if (!(await canManageAttachments(supabase))) return { error: NO_ATTACHMENT_PERMISSION }
+  return signAttachmentUpload(`certificates/${holderId}`, meta)
 }
 
 async function deleteFile(path: string | null) {

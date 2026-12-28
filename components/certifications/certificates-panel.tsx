@@ -12,13 +12,15 @@ import { ScrollTable } from '@/components/scroll-table'
 import { downloadBlob, fetchPdf, printBlob } from '@/components/certifications/pdf-actions'
 import { Badge, Code, FormCard, formKit, smallButtonClass, toneDot, PRIMARY_BTN, type CertTheme } from '@/components/certifications/cert-ui'
 import { CertThemeProvider, useFormKit } from '@/components/certifications/cert-theme'
+import { AttachmentField } from '@/components/certifications/attachment-field'
+import { uploadChosenAttachment } from '@/lib/certificate-upload'
 import { formatCertDate, lastAwardDate, programmeEnded, validityLabel, type CertificationTypeRow } from '@/lib/certification-types'
 import {
-  ATTACHMENT_ACCEPT, FORMAT_LABEL, REMOVE_REASONS, STATUS_BADGE, canRenew, describeChanges, expiryFor,
+  FORMAT_LABEL, REMOVE_REASONS, STATUS_BADGE, canRenew, describeChanges, expiryFor,
   type CertificateFormat, type CertificateRow, type JourneyEntry,
 } from '@/lib/certificates'
 import {
-  addCertificateAction, attachmentLinkAction, certificatePdfLinkAction, editCertificateAction, removeCertificateAction, restoreCertificateAction,
+  addCertificateAction, attachmentLinkAction, startCertificateAttachmentUploadAction, certificatePdfLinkAction, editCertificateAction, removeCertificateAction, restoreCertificateAction,
   type CertActionState,
 } from '@/actions/certificates'
 import type { CertPermissions } from '@/lib/certificates.server'
@@ -348,9 +350,21 @@ function AttachmentButton({ certificateId, theme }: { certificateId: string; the
   )
 }
 
+// HMM-559: a chosen file is uploaded straight to storage first; the save
+// then carries only its stored path.
+async function withUploadedAttachment(action: (s: CertActionState, f: FormData) => Promise<CertActionState>, s: CertActionState, f: FormData): Promise<CertActionState> {
+  const holderId = f.get('holder_id')
+  const certificateId = f.get('certificate_id')
+  const failed = await uploadChosenAttachment(f, meta => startCertificateAttachmentUploadAction({
+    holderId: typeof holderId === 'string' && holderId ? holderId : undefined,
+    certificateId: typeof certificateId === 'string' && certificateId ? certificateId : undefined,
+  }, meta))
+  return failed ?? action(s, f)
+}
+
 function useClosingAction(action: (s: CertActionState, f: FormData) => Promise<CertActionState>, onDone: (m?: string) => void) {
   const router = useRouter()
-  const [state, formAction, pending] = useActionState(action, null)
+  const [state, formAction, pending] = useActionState((s: CertActionState, f: FormData) => withUploadedAttachment(action, s, f), null)
   useEffect(() => {
     if (state?.success) { onDone(state.message); router.refresh() }
   }, [state, onDone, router])
@@ -452,14 +466,7 @@ function CertificateViewer({ url, onClose, theme }: { url: string; onClose: () =
 }
 
 function AttachmentInput({ replacing }: { replacing?: boolean }) {
-  const K = useFormKit()
-  return (
-    <div>
-      <label className={K.LABEL} htmlFor="cert-attachment">{replacing ? 'Replace attachment (optional)' : 'Attachment (optional)'}</label>
-      <input id="cert-attachment" type="file" name="attachment" accept={ATTACHMENT_ACCEPT} className={K.file} />
-      <p className={K.HINT}>PDF, JPG or PNG, up to 10 MB.</p>
-    </div>
-  )
+  return <AttachmentField id="cert-attachment" label={replacing ? 'Replace attachment (optional)' : 'Attachment (optional)'} hint="PDF, JPG or PNG, up to 10 MB." />
 }
 
 // ── Add / renew (Stories 10.5, 10.7) ─────────────────────────────────────────
