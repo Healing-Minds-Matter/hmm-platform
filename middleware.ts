@@ -86,6 +86,12 @@ async function handleRequest(request: NextRequest) {
   // Idle = no request for 30 minutes; maximum = 12 hours after sign-in. A
   // Champion who ticked "Keep me signed in" has no idle limit and 7 days.
   let account: Awaited<ReturnType<typeof fetchAccountStatus>> | null = null
+  // HMM-566: a background prefetch must never be the request that signs the
+  // user out. Its redirect (with the reason in the address) is thrown away,
+  // so the real click that follows would find no session and open the plain
+  // login page without saying why. A prefetch gets the redirect but leaves
+  // the session alone; the next real request signs out and shows the reason.
+  const isPrefetch = request.headers.get('next-router-prefetch') === '1' || request.headers.get('purpose') === 'prefetch'
   if (user) {
     const now = Date.now()
     const { data: { session } } = await supabase.auth.getSession()
@@ -103,6 +109,7 @@ async function handleRequest(request: NextRequest) {
       const role = account.ok ? account.status?.role : null
       ended = sessionEnded(now, lastActive, signedInAt, isKeptSignIn(keepCookie, session?.access_token, role))
     }
+    if (ended && isPrefetch) return NextResponse.redirect(loginUrl('?error=session_expired'))
     if (ended) {
       await supabase.auth.signOut({ scope: 'local' })
       // A server action (including the browser's own idle sign-out, which
@@ -120,7 +127,6 @@ async function handleRequest(request: NextRequest) {
       return res
     }
     // Background prefetches aren't the user doing anything.
-    const isPrefetch = request.headers.get('next-router-prefetch') === '1' || request.headers.get('purpose') === 'prefetch'
     if (!isPrefetch || lastActive === null) {
       supabaseResponse.cookies.set(LAST_ACTIVE_COOKIE, String(now), {
         httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: SESSION_MAX_AGE_MS / 1000,
@@ -135,6 +141,9 @@ async function handleRequest(request: NextRequest) {
   let profile: AccountStatus | null = null
   if (user && (!isPublic || AUTH_PAGES.includes(pathname))) {
     const result = account ?? await fetchAccountStatus(supabase)
+    if (result.ok && !isAllowedIn(result.status) && isPrefetch && !isPublic) {
+      return NextResponse.redirect(loginUrl(`?error=${inactiveLoginError(result.status)}`))
+    }
     if (result.ok && !isAllowedIn(result.status)) {
       await supabase.auth.signOut({ scope: 'local' })
       // Already on a sign-in page, or a server action (can't follow a

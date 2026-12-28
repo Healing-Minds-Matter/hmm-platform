@@ -28,11 +28,11 @@ const T0 = Date.UTC(2026, 11, 16, 4, 0, 0)
 const signIn = (id: string) => `x.${Buffer.from(JSON.stringify({ session_id: id, amr: [{ method: 'password', timestamp: T0 / 1000 }] })).toString('base64url')}.y`
 
 /** A visit `after` ms after sign-in; last active at sign-in unless `last` says otherwise. */
-async function visit(after: number, { keep, last = 0, path = '/champion', action = false }: { keep?: string; last?: number | null; path?: string; action?: boolean } = {}) {
+async function visit(after: number, { keep, last = 0, path = '/champion', action = false, prefetch = false }: { keep?: string; last?: number | null; path?: string; action?: boolean; prefetch?: boolean } = {}) {
   vi.setSystemTime(T0 + after)
   const cookie = [last === null ? '' : `hmm_last_active=${T0 + last}`, keep === undefined ? '' : `hmm_keep_signed_in=${keep}`].filter(Boolean).join('; ')
   const res = await middleware(new NextRequest(new URL(path, 'http://localhost:3000'), {
-    method: action ? 'POST' : 'GET', headers: { cookie, ...(action ? { 'next-action': 'abc' } : {}) },
+    method: action ? 'POST' : 'GET', headers: { cookie, ...(action ? { 'next-action': 'abc' } : {}), ...(prefetch ? { 'next-router-prefetch': '1' } : {}) },
   }))
   return { res, to: res.headers.get('location')?.replace('http://localhost:3000', '') ?? null }
 }
@@ -47,6 +47,13 @@ describe('not ticked: as before', () => {
     expect((await visit(29 * MIN)).to).toBeNull()
     expect((await visit(30 * MIN)).to).toBe(EXPIRED)
     expect((await visit(31 * MIN)).to).toBe(EXPIRED)
+  })
+  it('HMM-566: a background prefetch after 30 minutes gets the redirect but leaves the session for the real click', async () => {
+    const pre = await visit(31 * MIN, { prefetch: true })
+    expect(pre.to).toBe(EXPIRED)
+    expect(s.signOuts).toBe(0)
+    expect((await visit(31 * MIN)).to).toBe(EXPIRED)
+    expect(s.signOuts).toBe(1)
   })
   it('12 hours, still active → signed out', async () => {
     expect((await visit(12 * HOUR - 1, { last: 12 * HOUR - MIN })).to).toBeNull()
