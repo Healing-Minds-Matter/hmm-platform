@@ -16,15 +16,19 @@ export default async function ChampionAnnouncementsPage() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect(await loginPath())
 
-  // No extra .eq() filters needed — RLS ("announcements: champion read")
-  // already scopes this to published, active announcements meant for them
-  // plus every announcement for the Champion's own club, which is exactly
-  // the set this page is meant to show.
+  // RLS ("announcements: champion read") scopes this to published, active
+  // announcements meant for them plus their own club's announcements.
+  // HMM-564: someone else's draft or scheduled announcement is not theirs to
+  // read until it goes live, even when it is addressed to their club. The
+  // database rule says the same once migration 20261228000000 is applied;
+  // this filter keeps the page right until then.
+  const nowIso = new Date().toISOString()
   const { data: announcements } = await supabase
     .from('announcements')
     // announcement_recipients(count): the database only lets a Champion count
     // the people on their own announcements, so it is used for those only.
     .select(`id, title, body, publish_date, expiry_date, priority, audience, status, created_by, is_pinned, ${ANNOUNCEMENT_CLUBS_EMBED}, announcement_recipients(count)`)
+    .or(`created_by.eq.${user.id},and(status.eq.published,publish_date.lte.${nowIso})`)
     // Sheet row 16: newest first, id breaks ties so paging is stable.
     .order('created_at', { ascending: false })
     .order('id')
@@ -69,5 +73,5 @@ export default async function ChampionAnnouncementsPage() {
     }
   })
 
-  return <AnnouncementsList rows={rows} nowIso={new Date().toISOString()} canPublish={canPublish === true} />
+  return <AnnouncementsList rows={rows} nowIso={nowIso} canPublish={canPublish === true} />
 }
