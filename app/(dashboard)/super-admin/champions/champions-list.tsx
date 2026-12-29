@@ -145,11 +145,13 @@ export function ChampionsList({ all, clubs, types, params, openChampionId }: {
                     return (
                       <ChampionQuickViewRow key={ch.id} championId={ch.id} className="cursor-pointer transition-colors hover:bg-hmm-subtle [&:last-child>*]:border-b-0">
                         <th scope="row" className={`${td} text-left font-normal`}>
-                          <span className="flex min-w-[220px] max-w-[300px] items-center gap-3">
+                          <span className="flex min-w-[200px] max-w-[300px] items-center gap-3">
                             <span aria-hidden="true" className={`grid h-9 w-9 flex-none place-items-center rounded-full text-[12.5px] font-bold ${ch.is_active ? 'bg-hmm-navy-soft text-hmm-navy' : 'bg-hmm-subtle text-hmm-muted'}`}>
                               {initials(ch.full_name)}
                             </span>
-                            <span className="flex min-w-0 flex-col">
+                            {/* HMM-556: minmax(0,1fr) lets the long name/email truncate instead of
+                                setting the column's minimum width, so the row's buttons fit at 1280px. */}
+                            <span className="grid min-w-0 grid-cols-[minmax(0,1fr)]">
                               <ChampionQuickViewLink championId={ch.id} title={name} className={`truncate rounded font-semibold hover:underline focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-hmm-focus ${ch.is_active ? 'text-hmm-ink' : 'text-hmm-ink-2'}`}>
                                 {name}
                               </ChampionQuickViewLink>
@@ -159,7 +161,7 @@ export function ChampionsList({ all, clubs, types, params, openChampionId }: {
                         </th>
                         <td className={td}>
                           {ch.club ? (
-                            <span className="flex min-w-[160px] max-w-[240px] flex-col">
+                            <span className="grid min-w-[140px] max-w-[240px] grid-cols-[minmax(0,1fr)]">
                               <b className="truncate font-medium text-hmm-ink" title={ch.club.name}>{ch.club.name}</b>
                               <small className="truncate text-[12px] text-hmm-muted">
                                 {ch.club.district ?? 'No district'}
