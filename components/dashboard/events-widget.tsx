@@ -12,6 +12,7 @@ import type { EventsData } from '@/actions/dashboard'
 import { DEFAULT_EVENTS_FILTER, EVENTS_FILTERS, type EventsFilter } from '@/lib/dashboard-events'
 import { CERTIFICATION_PROGRAMME_EVENT, EVENT_TYPE_STYLES, eventTypeLabel } from '@/app/(dashboard)/super-admin/events/event-type'
 import { formatOrgDate, formatOrgTime, isoToOrgDateTime } from '@/lib/org-date'
+import { LoadError } from '@/components/load-error'
 
 // Short pill text per event type, for this compact list.
 const SHORT_LABEL: Record<string, string> = {
@@ -60,7 +61,8 @@ function EventRow({ ev }: { ev: EventsData['events'][number] }) {
   )
 }
 
-export function EventsWidget({ initialData }: { initialData: EventsData }) {
+/** `initialData`: null when it couldn't be read (HMM-631); so is a later range. */
+export function EventsWidget({ initialData }: { initialData: EventsData | null }) {
   const [filter, setFilter] = useState<EventsFilter>(DEFAULT_EVENTS_FILTER)
   const [data, setData] = useState(initialData)
   const [isPending, startTransition] = useTransition()
@@ -73,7 +75,7 @@ export function EventsWidget({ initialData }: { initialData: EventsData }) {
     })
   }
   const heading = EVENTS_FILTERS.find(f => f.id === filter)?.heading ?? ''
-  const shown = data.events.length
+  const shown = data?.events.length ?? 0
 
   return (
     <article className="hmm-card hmm-rise flex h-full min-w-0 flex-col px-[22px] py-5 max-sm:p-[18px]" style={{ '--d': '540ms' } as React.CSSProperties}>
@@ -81,7 +83,7 @@ export function EventsWidget({ initialData }: { initialData: EventsData }) {
         <div className="min-w-0 flex-[1_1_160px]">
           <h2 className="font-[family-name:var(--font-inter)]! text-[15.5px] font-semibold! tracking-[-0.01em]! text-hmm-ink">Upcoming events</h2>
           <p className="mt-0.5 text-[12.5px] text-hmm-muted" aria-live="polite">
-            {heading}{data.total > shown ? ` · ${shown} of ${data.total} shown` : ''}
+            {heading}{data && data.total > shown ? ` · ${shown} of ${data.total} shown` : ''}
           </p>
         </div>
         <div role="group" aria-label="Events range" className="inline-flex max-w-full flex-wrap gap-0.5 rounded-[9px] bg-hmm-subtle p-[3px]">
@@ -103,7 +105,9 @@ export function EventsWidget({ initialData }: { initialData: EventsData }) {
       </div>
 
       <div className={`flex flex-1 flex-col transition-opacity ${isPending ? 'opacity-50' : ''}`}>
-        {shown === 0 ? (
+        {!data ? (
+          <LoadError className="flex-1 justify-center py-6" />
+        ) : shown === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-2 px-3 py-6 text-center">
             <span aria-hidden="true" className="grid h-11 w-11 place-items-center rounded-xl bg-hmm-subtle text-hmm-navy">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></svg>
@@ -119,7 +123,7 @@ export function EventsWidget({ initialData }: { initialData: EventsData }) {
       </div>
 
       <div className="mt-3.5 flex flex-wrap justify-between gap-3 border-t border-hmm-line pt-3 text-[12.5px] text-hmm-muted">
-        <span><b className="font-semibold text-hmm-ink">{data.total}</b> event{data.total !== 1 ? 's' : ''} in this period</span>
+        <span>{data && <><b className="font-semibold text-hmm-ink">{data.total}</b> event{data.total !== 1 ? 's' : ''} in this period</>}</span>
         <Link href="/super-admin/events" className="rounded font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus">
           View calendar →
         </Link>

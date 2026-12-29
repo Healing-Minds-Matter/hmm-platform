@@ -8,6 +8,7 @@ import { CI } from '@/components/champion/shell-icons'
 import type { MonthlyCount } from '@/actions/champion-dashboard'
 import { percentOf, type CertificationHealth } from '@/lib/champion/dashboard'
 import { DASHBOARD_TEXT, fill } from '@/lib/champion/text'
+import { LoadError } from '@/components/load-error'
 
 const T = DASHBOARD_TEXT.kpi
 const PLUS = <path d="M12 5v14M5 12h14" />
@@ -70,41 +71,56 @@ function MonthBars({ months }: { months: MonthlyCount[] }) {
   )
 }
 
+/** A figure that is null couldn't be read: its card says so (HMM-631). */
 export function KpiCards({ active, inactive, newThisMonth, months, health }: {
-  active: number
-  inactive: number
-  newThisMonth: number
-  months: MonthlyCount[]
-  health: CertificationHealth
+  active: number | null
+  inactive: number | null
+  newThisMonth: number | null
+  months: MonthlyCount[] | null
+  health: CertificationHealth | null
 }) {
-  const total = active + inactive
-  const share = (n: number) => `${health.total ? (n / health.total) * 100 : 0}%`
-  const legend = [
+  const failed = <LoadError className="col-span-2" />
+  const total = active !== null && inactive !== null ? active + inactive : null
+  const share = (n: number) => `${health?.total ? (n / health.total) * 100 : 0}%`
+  const legend = health ? [
     { text: fill(T.expiringSoon, { n: health.expiringSoon }), tone: 'bg-hmm-amber' },
     { text: fill(T.expired, { n: health.expired }), tone: 'bg-hmm-chart-err' },
     { text: fill(T.withNone, { n: health.none }), tone: 'bg-hmm-chart-none' },
-  ]
+  ] : []
 
   return (
     <section aria-label={DASHBOARD_TEXT.keyFigures} className="grid grid-cols-1 gap-4 min-[641px]:grid-cols-2 min-[1181px]:grid-cols-4">
       <KpiCard icon={CI.gk} label={T.active} delay={60}>
-        <Figure value={active.toLocaleString()} unit={fill(T.ofTotal, { n: total.toLocaleString() })} />
-        <Gauge pct={percentOf(active, total)} />
-        <Note>{T.activeNote}</Note>
+        {active === null || total === null ? failed : (
+          <>
+            <Figure value={active.toLocaleString()} unit={fill(T.ofTotal, { n: total.toLocaleString() })} />
+            <Gauge pct={percentOf(active, total)} />
+            <Note>{T.activeNote}</Note>
+          </>
+        )}
       </KpiCard>
 
       <KpiCard icon={CI.user} label={T.inactive} delay={120}>
-        <Figure value={inactive.toLocaleString()} />
-        <Note>{T.inactiveNote}</Note>
+        {inactive === null ? failed : (
+          <>
+            <Figure value={inactive.toLocaleString()} />
+            <Note>{T.inactiveNote}</Note>
+          </>
+        )}
       </KpiCard>
 
       <KpiCard icon={PLUS} label={T.newThisMonth} delay={180}>
-        <Figure value={newThisMonth.toLocaleString()} />
-        <MonthBars months={months} />
-        <Note>{T.newNote}</Note>
+        {newThisMonth === null ? failed : (
+          <>
+            <Figure value={newThisMonth.toLocaleString()} />
+            {months && <MonthBars months={months} />}
+            <Note>{T.newNote}</Note>
+          </>
+        )}
       </KpiCard>
 
       <KpiCard icon={CI.cert} label={T.health} delay={240}>
+        {health === null ? failed : <>
         <Figure value={health.certifiedPct === null ? '–' : `${health.certifiedPct}%`} unit={T.certified} />
         <div aria-hidden="true" className="col-span-2 flex h-2 gap-0.5 self-center overflow-hidden rounded-full bg-hmm-subtle">
           {health.total > 0 && (
@@ -126,6 +142,7 @@ export function KpiCards({ active, inactive, newThisMonth, months, health }: {
         </p>
         {/* Unlike the three cards before it, this one counts the club's Champions too. */}
         <Note>{T.includesChampions}</Note>
+        </>}
       </KpiCard>
     </section>
   )

@@ -104,6 +104,20 @@ describe('loading', () => {
     expect((await loadChampionTypes(client as never)).club).toBeNull()
   })
 
+  // HMM-631: a failed read is not shown as "No certification types yet".
+  it('a failed read is reported, not shown as no types', async () => {
+    clubFigures.mockRejectedValue(new Error('read failed'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { loadChampionTypes } = await import('./types-data')
+    const { client } = fakeSupabase({ perms: { 'certifications.types.view': true, 'certifications.journey.view': true }, rows })
+    const r = await loadChampionTypes(client as never)
+    expect(r.failed).toBe(true)
+    expect(r.club).toBeNull()
+    render(h(ChampionTypesList, { types: r.types, holders: null, failed: r.failed }))
+    expect(screen.getByRole('alert').textContent).toContain('Couldn’t load this.Please refresh.')
+    expect(screen.queryByText('No certification types yet.')).toBeNull()
+  })
+
   it('without permission to view types: no types', async () => {
     const { loadChampionTypes } = await import('./types-data')
     const { client } = fakeSupabase({ perms: { 'certifications.journey.view': true }, rows })

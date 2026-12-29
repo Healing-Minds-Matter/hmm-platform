@@ -9,6 +9,7 @@ import { useState, useTransition } from 'react'
 import type { BarItem, OnboardingFilter } from '@/actions/dashboard'
 import { getOnboardingProgress } from '@/actions/dashboard'
 import { ClubTableModal } from '@/components/dashboard/club-table-modal'
+import { LoadError } from '@/components/load-error'
 
 const MAX_LEGEND = 4
 
@@ -35,7 +36,8 @@ export function OnboardingWidget({
   initialData,
   initialMomChangePct,
 }: {
-  initialData: BarItem[]
+  /** null when it couldn't be read (HMM-631); so is a later period. */
+  initialData: BarItem[] | null
   initialMomChangePct: number | null
 }) {
   const [filter, setFilter] = useState<OnboardingFilter>('this_month')
@@ -49,14 +51,14 @@ export function OnboardingWidget({
     setFilter(next)
     startTransition(async () => {
       const fresh = await getOnboardingProgress(next)
-      setData(fresh.items)
-      setMomChangePct(fresh.momChangePct)
+      setData(fresh?.items ?? null)
+      setMomChangePct(fresh?.momChangePct ?? null)
     })
   }
 
   // Clubs with any new Gatekeepers this period, most first. A club with none
   // adds nothing to a share chart, so it only appears in the View all table.
-  const withOnboarding = [...data].filter(d => d.count > 0).sort((a, b) => b.count - a.count)
+  const withOnboarding = [...(data ?? [])].filter(d => d.count > 0).sort((a, b) => b.count - a.count)
   const total = withOnboarding.reduce((sum, d) => sum + d.count, 0)
   const otherCount = withOnboarding.slice(MAX_LEGEND).reduce((sum, d) => sum + d.count, 0)
   const segments = [
@@ -101,7 +103,9 @@ export function OnboardingWidget({
         </div>
 
         <div className={`flex flex-1 flex-col transition-opacity ${isPending ? 'opacity-50' : ''}`} aria-live="polite">
-          {total === 0 ? (
+          {!data ? (
+            <LoadError className="flex-1 justify-center py-8" />
+          ) : total === 0 ? (
             <p className="flex flex-1 items-center justify-center py-8 text-center text-[13px] text-hmm-muted">No new gatekeepers in this period</p>
           ) : (
             <>
@@ -145,7 +149,7 @@ export function OnboardingWidget({
           )}
         </div>
 
-        {data.length > 10 && (
+        {data && data.length > 10 && (
           <button
             type="button"
             onClick={() => setShowAll(true)}
@@ -155,7 +159,7 @@ export function OnboardingWidget({
           </button>
         )}
       </article>
-      {showAll && (
+      {showAll && data && (
         <ClubTableModal
           title="New gatekeepers by club"
           heading="Club Onboarding Progress — All Clubs"

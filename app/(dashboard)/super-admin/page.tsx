@@ -8,6 +8,7 @@ import { CertTypesCard } from '@/components/dashboard/cert-types-card'
 import { ExpiringCard } from '@/components/dashboard/expiring-card'
 import { KpiCards, OverviewHeader } from '@/components/dashboard/overview-kpis'
 import { loadDashboardKpis } from '@/lib/dashboard-kpis.server'
+import { tryLoad } from '@/lib/load-error'
 import { ActivityMapCard } from '@/components/dashboard/activity-map/activity-map-card'
 
 export const metadata = { title: 'Dashboard — HMM Super Admin' }
@@ -27,14 +28,15 @@ export default async function SuperAdminDashboard() {
 
   if (profile?.role !== 'super_admin') redirect('/champion')
 
-  const [data, kpis] = await Promise.all([getDashboardData(), loadDashboardKpis(supabase)])
+  // kpis: null when it couldn't be read; the cards say so (HMM-631).
+  const [data, kpis] = await Promise.all([getDashboardData(), tryLoad(() => loadDashboardKpis(supabase))])
 
   return (
     // data-hmm-page: redesigned page, so the portal background shows through
     // (globals.css .hmm-main).
     <div data-hmm-page className="flex flex-col gap-5 p-6 max-sm:p-4">
 
-      <OverviewHeader activeClubs={kpis.clubs.active} />
+      <OverviewHeader activeClubs={kpis?.clubs.active ?? null} />
       <KpiCards kpis={kpis} />
 
       {/* ── Gatekeeper activity across Sri Lanka: clubs by district ── */}

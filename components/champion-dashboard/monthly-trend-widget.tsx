@@ -4,10 +4,20 @@
 import type { MonthlyCount } from '@/actions/champion-dashboard'
 import { DASHBOARD_TEXT } from '@/lib/champion/text'
 import { CARD, CardHead } from './dashboard-ui'
+import { LoadError } from '@/components/load-error'
 
 const T = DASHBOARD_TEXT.trend
 
-export function MonthlyTrendWidget({ data }: { data: MonthlyCount[] }) {
+/** `data`: null when it couldn't be read, so the card says so (HMM-631). */
+export function MonthlyTrendWidget({ data }: { data: MonthlyCount[] | null }) {
+  if (!data) {
+    return (
+      <article className={CARD} style={{ '--d': '420ms' } as React.CSSProperties}>
+        <CardHead title={T.title} sub={T.sub} />
+        <LoadError className="py-6" />
+      </article>
+    )
+  }
   const max = Math.max(1, ...data.map(d => d.count))
 
   return (

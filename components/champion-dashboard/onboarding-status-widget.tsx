@@ -2,6 +2,7 @@ import Link from 'next/link'
 import type { NotLoggedInGatekeeper } from '@/actions/champion-dashboard'
 import { DASHBOARD_TEXT, fill } from '@/lib/champion/text'
 import { CARD, CardHead, ROW_LINK } from './dashboard-ui'
+import { LoadError } from '@/components/load-error'
 
 const T = DASHBOARD_TEXT.onboarding
 
@@ -15,11 +16,14 @@ function initials(name: string): string {
 // in from. Figma's Mobile-App-Status-column equivalent on the Super Admin
 // Gatekeepers screen was excluded for lacking exactly this kind of backing;
 // this one has it. Each row opens the Gatekeeper's page.
-export function OnboardingStatusWidget({ data }: { data: NotLoggedInGatekeeper[] }) {
+// `data`: null when it couldn't be read, so the card says so (HMM-631).
+export function OnboardingStatusWidget({ data }: { data: NotLoggedInGatekeeper[] | null }) {
   return (
     <article className={CARD} style={{ '--d': '480ms' } as React.CSSProperties}>
       <CardHead title={T.title} sub={T.sub} />
-      {data.length === 0 ? (
+      {!data ? (
+        <LoadError className="py-6" />
+      ) : data.length === 0 ? (
         <p className="m-0 text-[14px] text-hmm-muted">{T.allIn}</p>
       ) : (
         <>

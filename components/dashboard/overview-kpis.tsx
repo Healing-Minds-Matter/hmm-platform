@@ -4,6 +4,7 @@
 
 import { formatOrgDate } from '@/lib/org-date'
 import type { DashboardKpis, MonthCount } from '@/lib/dashboard-kpis'
+import { LoadError } from '@/components/load-error'
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`
 
@@ -14,17 +15,22 @@ function monthName(month: string): string {
 
 // ── Header ────────────────────────────────────────────────────────────────────
 
-export function OverviewHeader({ activeClubs }: { activeClubs: number }) {
+/** `activeClubs`: null when it couldn't be read (the count is left out). */
+export function OverviewHeader({ activeClubs }: { activeClubs: number | null }) {
   const today = formatOrgDate(new Date(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }, 'en-GB')
   return (
     <section className="hmm-rise flex flex-wrap items-end gap-4">
       <div>
         <p className="flex flex-wrap items-center gap-2 text-[12.5px] text-hmm-muted">
-          <span className="inline-flex items-center gap-1.5 font-semibold text-hmm-ok">
-            <i aria-hidden="true" className="h-[7px] w-[7px] rounded-full bg-hmm-ok shadow-[0_0_0_3px_var(--hmm-ok-soft)]" />
-            {plural(activeClubs, 'club')} active
-          </span>
-          <span aria-hidden="true">·</span>
+          {activeClubs !== null && (
+            <>
+              <span className="inline-flex items-center gap-1.5 font-semibold text-hmm-ok">
+                <i aria-hidden="true" className="h-[7px] w-[7px] rounded-full bg-hmm-ok shadow-[0_0_0_3px_var(--hmm-ok-soft)]" />
+                {plural(activeClubs, 'club')} active
+              </span>
+              <span aria-hidden="true">·</span>
+            </>
+          )}
           <span>{today}</span>
         </p>
         <h1 className="mt-1 font-[family-name:var(--font-inter)]! text-[26px] font-bold! leading-[1.15] tracking-[-0.025em]! text-hmm-ink sm:text-[30px]">
@@ -125,7 +131,20 @@ function Gauge({ pct }: { pct: number | null }) {
 
 // ── The four cards ────────────────────────────────────────────────────────────
 
-export function KpiCards({ kpis }: { kpis: DashboardKpis }) {
+/** `kpis`: null when the figures couldn't be read; each card says so (HMM-631). */
+export function KpiCards({ kpis }: { kpis: DashboardKpis | null }) {
+  if (!kpis) {
+    const cards: [keyof typeof ICONS, string][] = [['cert', 'Certified gatekeepers'], ['user', 'Champions'], ['club', 'Active clubs'], ['clock', 'Certification health']]
+    return (
+      <section aria-label="Key figures" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {cards.map(([icon, label], i) => (
+          <KpiCard key={label} icon={icon} label={label} delay={60 * (i + 1)}>
+            <LoadError className="col-span-2" />
+          </KpiCard>
+        ))}
+      </section>
+    )
+  }
   const { clubs, gatekeepers, champions, health } = kpis
   const certifiedPct = gatekeepers.total ? (gatekeepers.certified / gatekeepers.total) * 100 : null
   const clubsPct = clubs.total ? (clubs.active / clubs.total) * 100 : null

@@ -121,6 +121,7 @@ export const DASHBOARD_TEXT = {
   },
   events: {
     upcoming: 'Upcoming in Next 14 Days ({n})',
+    upcomingNoCount: 'Upcoming in Next 14 Days',
     upcomingSub: 'Upcoming sessions for your club',
     calendar: 'View Club Calendar',
     noUpcoming: 'No upcoming events in the next 14 days.',

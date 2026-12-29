@@ -23,7 +23,7 @@ export default async function ChampionAnnouncementsPage() {
   // database rule says the same once migration 20261228000000 is applied;
   // this filter keeps the page right until then.
   const nowIso = new Date().toISOString()
-  const { data: announcements } = await supabase
+  const { data: announcements, error: announcementsError } = await supabase
     .from('announcements')
     // announcement_recipients(count): the database only lets a Champion count
     // the people on their own announcements, so it is used for those only.
@@ -36,7 +36,7 @@ export default async function ChampionAnnouncementsPage() {
   // Champions may only read their own club (RLS), but an announcement can be
   // for several clubs — names only, read with the admin client. Unchanged by
   // the redesign.
-  const [{ data: clubs }, { data: canPublish }, { data: canDelete }, { data: me }] = await Promise.all([
+  const [{ data: clubs, error: clubsError }, { data: canPublish }, { data: canDelete }, { data: me }] = await Promise.all([
     createAdminClient().from('clubs').select('id, name'),
     // Sheet row 61: what this Champion's permissions allow.
     supabase.rpc('cert_can', { p_permission: 'publish_club_announcements' }),
@@ -79,5 +79,6 @@ export default async function ChampionAnnouncementsPage() {
     }
   })
 
-  return <AnnouncementsList rows={rows} nowIso={nowIso} canPublish={canPublish === true} />
+  // HMM-631: a failed read shows the error, not "No announcements yet".
+  return <AnnouncementsList rows={rows} nowIso={nowIso} canPublish={canPublish === true} loadFailed={!!(announcementsError || clubsError)} />
 }

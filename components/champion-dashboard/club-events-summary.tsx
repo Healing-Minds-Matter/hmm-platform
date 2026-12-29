@@ -7,6 +7,7 @@ import { formatOrgDate, formatOrgTime, toOrgWallClock } from '@/lib/org-date'
 import { dayTile } from '@/lib/champion/dashboard'
 import { DASHBOARD_TEXT, fill } from '@/lib/champion/text'
 import { CARD, CardHead, ROW_LINK } from './dashboard-ui'
+import { LoadError } from '@/components/load-error'
 
 const T = DASHBOARD_TEXT.events
 
@@ -51,12 +52,14 @@ function EventRow({ event }: { event: EventSummary }) {
   )
 }
 
-function EventList({ events, empty }: { events: EventSummary[]; empty: string }) {
+function EventList({ events, empty }: { events: EventSummary[] | null; empty: string }) {
+  // null: couldn't be read (HMM-631).
+  if (!events) return <LoadError className="py-6" />
   if (!events.length) return <p className="m-0 text-[14px] text-hmm-muted">{empty}</p>
   return <ul className="m-0 flex list-none flex-col p-0">{events.map(e => <EventRow key={e.id} event={e} />)}</ul>
 }
 
-export function ClubEventsSummary({ upcoming, completed }: { upcoming: EventSummary[]; completed: EventSummary[] }) {
+export function ClubEventsSummary({ upcoming, completed }: { upcoming: EventSummary[] | null; completed: EventSummary[] | null }) {
   const calendar = (
     <Link
       href="/champion/events"
@@ -70,7 +73,7 @@ export function ClubEventsSummary({ upcoming, completed }: { upcoming: EventSumm
   return (
     <section className="mt-4 grid grid-cols-1 gap-4 min-[1081px]:grid-cols-2">
       <article className={CARD} style={{ '--d': '540ms' } as React.CSSProperties}>
-        <CardHead title={fill(T.upcoming, { n: upcoming.length })} sub={T.upcomingSub} right={calendar} />
+        <CardHead title={upcoming ? fill(T.upcoming, { n: upcoming.length }) : T.upcomingNoCount} sub={T.upcomingSub} right={calendar} />
         <EventList events={upcoming} empty={T.noUpcoming} />
       </article>
       <article className={CARD} style={{ '--d': '600ms' } as React.CSSProperties}>

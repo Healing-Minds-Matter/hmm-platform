@@ -4,11 +4,18 @@ import 'server-only'
 import { createClient } from '@/lib/supabase/server'
 import { TYPE_COLUMNS, programmeEnded, type CertificationTypeRow, type IssuedFacts, type RetirementOption } from '@/lib/certification-types'
 import { todayDateString } from '@/lib/org-date'
+import { dataOf } from '@/lib/load-error'
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>
 
 export async function loadTypes(supabase: ServerClient): Promise<CertificationTypeRow[]> {
   const { data } = await supabase.from('certification_type_statuses').select(TYPE_COLUMNS).order('name')
+  return (data as CertificationTypeRow[] | null) ?? []
+}
+
+/** As loadTypes, but a failed read throws instead of looking like no types (HMM-631). */
+export async function readTypes(supabase: ServerClient): Promise<CertificationTypeRow[]> {
+  const data = dataOf(await supabase.from('certification_type_statuses').select(TYPE_COLUMNS).order('name'), 'certification types')
   return (data as CertificationTypeRow[] | null) ?? []
 }
 
