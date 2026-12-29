@@ -10,6 +10,7 @@ import { invalid, type FieldErrors } from '@/lib/form-errors'
 import { endDelegationsForDeactivatedUser, endDelegationsForMovedUser } from '@/lib/delegations.server'
 import { createAuthAccount } from '@/lib/create-invited-user'
 import { hasSignedIn, issueAccountSetupInvite } from '@/lib/account-setup.server'
+import { sendWelcomeOrRemove, welcomeEmailSiteUrl } from '@/lib/welcome-email.server'
 import { parsePhone } from '@/lib/phone'
 import { checkPhoneAvailable, describePhoneDbError, phoneChanged } from '@/lib/phone-uniqueness.server'
 import { requireRole } from '@/lib/auth/guards.server'
@@ -82,6 +83,11 @@ export async function createChampionAction(
     if (phoneError) return invalid('phone', phoneError)
   }
 
+  // HMM-636: the welcome link needs the site address; check it before
+  // anything is created.
+  const site = welcomeEmailSiteUrl()
+  if ('error' in site) return { error: site.error }
+
   // Review Finding 3: no temporary password. The account is created with a
   // random password nobody is told, and the Champion chooses their own from
   // a single-use set-password link (sent below). Uses the service-role key,
@@ -120,12 +126,10 @@ export async function createChampionAction(
     return dbErrorState(profileError, { constraints: { profiles_email_key: { field: 'email', message: EMAIL_TAKEN } } })
   }
 
-  const sent = await issueAccountSetupInvite({ userId: newUserId, requestedBy: caller.id })
-  if ('error' in sent) {
-    // No half-made account: without the email they'd have no way to sign in.
-    await createAdminClient().auth.admin.deleteUser(newUserId)
-    return { error: `The account was not created: ${sent.error}` }
-  }
+  // HMM-636: no half-made account. Without the email they'd have no way to
+  // sign in, and a retry would say the email is taken.
+  const sent = await sendWelcomeOrRemove({ userId: newUserId, requestedBy: caller.id, siteUrl: site.siteUrl })
+  if ('error' in sent) return { error: sent.error }
 
   await writeAuditLog({
     actorId: caller.id,

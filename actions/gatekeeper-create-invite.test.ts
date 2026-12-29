@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createFakeDb, fakeClient, type FakeDb } from '@/lib/testing/fake-supabase'
 
 // Review Finding 3: Gatekeeper creation (single and bulk) never creates,
@@ -16,6 +16,7 @@ const h = vi.hoisted(() => ({
   me: null as string | null,
   invites: [] as { userId: string; requestedBy: string }[],
   inviteResult: { ok: true } as { ok: true } | { error: string },
+  inviteThrows: false,
   deleted: [] as string[],
 }))
 
@@ -32,7 +33,11 @@ vi.mock('@/lib/audit', () => ({ writeAuditLog: vi.fn() }))
 vi.mock('@/lib/create-invited-user', () => ({ createAuthAccount: vi.fn(async () => ({ userId: NEW_USER })) }))
 vi.mock('@/lib/account-setup.server', () => ({
   hasSignedIn: vi.fn(async () => false),
-  issueAccountSetupInvite: vi.fn(async (p: { userId: string; requestedBy: string }) => { h.invites.push(p); return h.inviteResult }),
+  issueAccountSetupInvite: vi.fn(async (p: { userId: string; requestedBy: string }) => {
+    h.invites.push(p)
+    if (h.inviteThrows) throw new Error('fetch failed')
+    return h.inviteResult
+  }),
 }))
 vi.mock('@/lib/email-change.server', () => ({ isEmailAvailable: vi.fn(async () => true), requestAccountEmailChange: vi.fn() }))
 vi.mock('@/lib/phone-uniqueness.server', () => ({
@@ -46,6 +51,9 @@ vi.mock('next/navigation', () => ({ redirect: vi.fn(() => { throw new Error('NEX
 import { createGatekeeperAction, createGatekeepersBulkAction } from '@/actions/gatekeepers'
 import { createAuthAccount } from '@/lib/create-invited-user'
 import { BULK_SEND_LATER_NOTE } from '@/lib/account-sign-in'
+import { SITE_URL_NOT_SET, WELCOME_EMAIL_FAILED } from '@/lib/welcome-email.server'
+
+const SITE = 'http://localhost:3000'
 
 const form = (f: Record<string, string>) => { const d = new FormData(); for (const [k, v] of Object.entries(f)) d.set(k, v); return d }
 const single = (over: Record<string, string> = {}) => form({
@@ -58,6 +66,7 @@ beforeEach(() => {
   h.invites = []
   h.deleted = []
   h.inviteResult = { ok: true }
+  h.inviteThrows = false
   vi.mocked(createAuthAccount).mockClear()
   const p = (pid: string, role: string, club_id: string | null, extra: Record<string, unknown> = {}) =>
     ({ id: pid, role, club_id, is_active: true, email: `${pid}@example.com`, full_name: 'X', ...extra })
@@ -66,6 +75,7 @@ beforeEach(() => {
     profiles: [p(SA, 'super_admin', null), p(CH_A, 'champion', CLUB_A), p(GK, 'gatekeeper', CLUB_A), p(CH_OFF, 'champion', CLUB_A, { is_active: false })],
   }, { cert_can: () => ({ data: true, error: null }), next_gatekeeper_code: () => ({ data: 'GK-1001', error: null }) })
 })
+afterEach(() => { vi.unstubAllEnvs() })
 
 describe('createGatekeeperAction (single)', () => {
   it('not signed in → login, no account', async () => {
@@ -87,7 +97,7 @@ describe('createGatekeeperAction (single)', () => {
     const r = await createGatekeeperAction(null, single({ send_welcome_email: 'on' }))
     expect(r).toEqual({ success: true, inviteDeferred: false })
     noPasswordAnywhere(r)
-    expect(h.invites).toEqual([{ userId: NEW_USER, requestedBy: who }])
+    expect(h.invites).toEqual([{ userId: NEW_USER, requestedBy: who, siteUrl: SITE }])
     const profile = h.db.tables.profiles.find(row => row.id === NEW_USER)!
     expect(profile).toMatchObject({ role: 'gatekeeper', club_id: CLUB_A, must_change_password: false })
   })
@@ -116,13 +126,33 @@ describe('createGatekeeperAction (single)', () => {
     noPasswordAnywhere(r)
     expect(h.invites).toEqual([])
   })
-  it('the set-password email can’t be sent → the account is removed again, error shown', async () => {
+  it('HMM-636: the set-password email can’t be sent → profile and account removed again, clear message', async () => {
     h.me = CH_A
     h.inviteResult = { error: 'The invite email couldn’t be sent. Please try again.' }
     const r = await createGatekeeperAction(null, single({ send_welcome_email: 'on' }))
-    expect(r?.success).toBeFalsy()
-    expect(r?.error).toMatch(/not created/)
+    expect(r).toEqual({ error: WELCOME_EMAIL_FAILED })
     expect(h.deleted).toEqual([NEW_USER])
+    expect(h.db.tables.profiles.find(row => row.id === NEW_USER)).toBeUndefined()
+  })
+  it('HMM-636: the send throws → still removed, same message', async () => {
+    h.me = CH_A
+    h.inviteThrows = true
+    expect(await createGatekeeperAction(null, single({ send_welcome_email: 'on' }))).toEqual({ error: WELCOME_EMAIL_FAILED })
+    expect(h.deleted).toEqual([NEW_USER])
+    expect(h.db.tables.profiles.find(row => row.id === NEW_USER)).toBeUndefined()
+  })
+  it('HMM-636: site address not set on a deployed site → refused before anything is created', async () => {
+    h.me = CH_A
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('NEXT_PUBLIC_SITE_URL', '')
+    expect(await createGatekeeperAction(null, single({ send_welcome_email: 'on' }))).toEqual({ error: SITE_URL_NOT_SET })
+    expect(createAuthAccount).not.toHaveBeenCalled()
+  })
+  it('HMM-636: “send later” needs no site address', async () => {
+    h.me = CH_A
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('NEXT_PUBLIC_SITE_URL', '')
+    expect(await createGatekeeperAction(null, single())).toEqual({ success: true, inviteDeferred: true })
   })
 })
 
@@ -139,6 +169,32 @@ describe('createGatekeepersBulkAction', () => {
     expect(r?.results?.[0].note).toBeUndefined()
     noPasswordAnywhere(r)
     expect(h.invites).toHaveLength(1)
+  })
+  it('HMM-636: a row whose email can’t be sent fails and leaves no account; other rows go on', async () => {
+    h.me = SA
+    let calls = 0
+    const { issueAccountSetupInvite } = await import('@/lib/account-setup.server')
+    vi.mocked(issueAccountSetupInvite).mockImplementationOnce(async () => { calls++; return { error: 'x' } })
+    const r = await createGatekeepersBulkAction(null, csv([
+      `Asha Perera,asha@example.com,0771234567,${CLUB_A}`,
+      `Bina Silva,bina@example.com,0771234568,${CLUB_A}`,
+    ], { send_welcome_email: 'on' }))
+    expect(calls).toBe(1)
+    expect(r?.results).toEqual([
+      expect.objectContaining({ row: 2, status: 'failed', error: WELCOME_EMAIL_FAILED }),
+      expect.objectContaining({ row: 3, status: 'created' }),
+    ])
+    expect(h.deleted).toEqual([NEW_USER])
+  })
+  it('HMM-636: site address not set → the whole save is refused before any row is created; the check step still works', async () => {
+    h.me = SA
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('NEXT_PUBLIC_SITE_URL', '')
+    const rows = [`Asha Perera,asha@example.com,0771234567,${CLUB_A}`]
+    expect(await createGatekeepersBulkAction(null, csv(rows, { send_welcome_email: 'on' }))).toEqual({ error: SITE_URL_NOT_SET })
+    expect(createAuthAccount).not.toHaveBeenCalled()
+    const checked = await createGatekeepersBulkAction(null, csv(rows, { send_welcome_email: 'on', intent: 'check' }))
+    expect(checked?.results).toEqual([expect.objectContaining({ status: 'ready' })])
   })
   it('deactivated Champion → whole upload refused, no accounts', async () => {
     h.me = CH_OFF

@@ -56,3 +56,36 @@ describe('sendTemporaryPasswordResetNotice (Fix B)', () => {
     expect(text).toContain('Gatekeeper app')
   })
 })
+
+describe('sendEmail time limit (HMM-636)', () => {
+  const sendOne = async () => {
+    const { sendPasswordChangedEmail } = await import('@/lib/send-email')
+    return sendPasswordChangedEmail({ to: 'zz@example.com', fullName: 'ZZ', changedAt: new Date() })
+  }
+
+  it('gives up after 10 s with no reply and returns an error instead of hanging', async () => {
+    vi.useFakeTimers()
+    vi.stubEnv('SENDGRID_API_KEY', 'test-key')
+    vi.stubGlobal('fetch', vi.fn((_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
+      init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+    })))
+    const pending = sendOne()
+    await vi.advanceTimersByTimeAsync(10_000)
+    const result = await pending
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+    expect(result.error).toBeTruthy()
+    expect(result.reason).toMatch(/within 10 s/)
+  })
+
+  it('a network failure comes back as an error, not a throw', async () => {
+    vi.stubEnv('SENDGRID_API_KEY', 'test-key')
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('fetch failed') }))
+    const result = await sendOne()
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+    expect(result.error).toBeTruthy()
+    expect(result.reason).toMatch(/could not reach SendGrid/)
+  })
+})
