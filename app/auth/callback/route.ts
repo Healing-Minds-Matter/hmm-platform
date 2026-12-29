@@ -6,6 +6,8 @@ import { safeNextPath } from '@/lib/auth/safe-next'
 import {
   RESET_GRANT_COOKIE,
   RESET_GRANT_MAX_AGE_SECONDS,
+  RESET_SESSION_COOKIE,
+  RESET_SESSION_MAX_AGE_SECONDS,
   createResetGrant,
   requestNewLinkPath,
 } from '@/lib/password-reset-grant.server'
@@ -61,6 +63,14 @@ export async function GET(request: NextRequest) {
       secure: process.env.NODE_ENV === 'production',
       path: '/',
       maxAge: RESET_GRANT_MAX_AGE_SECONDS,
+    })
+    // HMM-358: lets /reset-password tell a reset session apart later on.
+    cookieStore.set(RESET_SESSION_COOKIE, sessionId, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      path: '/',
+      maxAge: RESET_SESSION_MAX_AGE_SECONDS,
     })
   }
 
