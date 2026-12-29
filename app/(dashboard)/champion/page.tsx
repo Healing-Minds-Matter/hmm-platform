@@ -12,6 +12,9 @@ import { GatekeepersOverview } from '@/components/champion-dashboard/gatekeepers
 import { MonthlyTrendWidget } from '@/components/champion-dashboard/monthly-trend-widget'
 import { OnboardingStatusWidget } from '@/components/champion-dashboard/onboarding-status-widget'
 import { ClubEventsSummary } from '@/components/champion-dashboard/club-events-summary'
+import { LoadErrorCard } from '@/components/load-error'
+import { tryLoad } from '@/lib/load-error'
+import { DASHBOARD_TEXT } from '@/lib/champion/text'
 
 export const metadata = { title: 'Dashboard — HMM Champion' }
 
@@ -33,13 +36,19 @@ export default async function ChampionDashboard() {
   const data = await getChampionDashboardData()
   // Certification figures per type (Story 10.12 Sc03), for the "Certification
   // health" card and the Certifications table; no type is shown separately.
-  const figures = data.clubId ? await loadCertificationFigures({ kind: 'club', clubId: data.clubId }) : null
-  const validity = figures ? await loadTypeValidity(figures.perType.map(f => f.typeId)) : new Map<string, string>()
-  const health = certificationHealth({
-    total: figures?.people.length ?? 0,
-    certified: figures?.certified ?? 0,
-    expiringSoon: figures?.expiringSoon ?? 0,
-    withoutCertifications: figures?.withoutCertifications ?? 0,
+  // null when they couldn't be read: both cards say so (HMM-631).
+  const certs = data.clubId
+    ? await tryLoad(async () => {
+        const figures = await loadCertificationFigures({ kind: 'club', clubId: data.clubId })
+        if (!figures) throw new Error('Certification figures not available')
+        return { figures, validity: await loadTypeValidity(figures.perType.map(f => f.typeId)) }
+      })
+    : null
+  const health = certs && certificationHealth({
+    total: certs.figures.people.length,
+    certified: certs.figures.certified,
+    expiringSoon: certs.figures.expiringSoon,
+    withoutCertifications: certs.figures.withoutCertifications,
   })
 
   return (
@@ -56,7 +65,9 @@ export default async function ChampionDashboard() {
         health={health}
       />
 
-      {figures && <CertificationsCard figures={figures} validity={validity} />}
+      {certs
+        ? <CertificationsCard figures={certs.figures} validity={certs.validity} />
+        : data.clubId && <LoadErrorCard title={DASHBOARD_TEXT.certifications.title} sub={DASHBOARD_TEXT.certifications.sub} className="mb-4" delay={300} />}
 
       {/* Three across; two on tablets with the last one full width; one on phones. */}
       <section className="grid grid-cols-1 gap-4 min-[641px]:grid-cols-2 min-[1181px]:grid-cols-3 min-[641px]:max-[1181px]:[&>:last-child]:col-span-2">

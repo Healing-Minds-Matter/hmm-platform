@@ -13,7 +13,7 @@ export const metadata = { title: 'Certifications — HMM Champion' }
 // figures as the Champion dashboard (see types-figures.ts).
 export default async function ChampionCertificationsPage() {
   const supabase = await createClient()
-  const { types, waiting, club } = await loadChampionTypes(supabase)
+  const { types, waiting, club, failed } = await loadChampionTypes(supabase)
 
   return (
     <HmmPage>
@@ -25,7 +25,7 @@ export default async function ChampionCertificationsPage() {
       <ChampionCertKpis types={types && typeCounts(types)} club={club} waiting={waiting} />
       <section className="hmm-card hmm-rise min-w-0 hover:transform-none!" style={{ '--d': '160ms' } as CSSProperties} aria-label="Certification types">
         <ChampionCertTabBar current="types" typeCount={types?.length ?? null} reviews={waiting} />
-        <ChampionTypesList types={types} holders={club?.holders ?? null} />
+        <ChampionTypesList types={types} holders={club?.holders ?? null} failed={failed} />
       </section>
     </HmmPage>
   )

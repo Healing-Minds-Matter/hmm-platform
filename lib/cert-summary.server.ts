@@ -5,7 +5,8 @@ import 'server-only'
 
 import { createClient } from '@/lib/supabase/server'
 import { CURRENT_CERT_COLUMNS, byHolder, type CurrentCert } from '@/lib/cert-summary'
-import { fetchAllRows, inBatches } from '@/lib/fetch-all-rows'
+import { countOf, fetchAllRows, inBatches } from '@/lib/fetch-all-rows'
+import { dataOf } from '@/lib/load-error'
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>
 
@@ -29,9 +30,10 @@ export async function loadCertificates(supabase: ServerClient, holderIds?: strin
 }
 
 export async function loadCertSummary(supabase: ServerClient, holderIds?: string[]): Promise<CertSummary> {
-  const [certs, { data: types }] = await Promise.all([
+  // A failed read throws (HMM-631): no types would look like no certifications.
+  const [certs, types] = await Promise.all([
     loadCertificates(supabase, holderIds),
-    supabase.from('certification_type_statuses').select('id, name, code, status').order('name'),
+    supabase.from('certification_type_statuses').select('id, name, code, status').order('name').then(r => dataOf(r, 'certification types')),
   ])
   const held = new Set(certs.map(c => c.type_id))
   if (holderIds) {
@@ -41,7 +43,7 @@ export async function loadCertSummary(supabase: ServerClient, holderIds?: string
     const counts = await Promise.all(unseenRetired.map(t =>
       supabase.from('certificate_statuses').select('id', { count: 'exact', head: true })
         .eq('is_current', true).is('removed_at', null).eq('type_id', t.id)))
-    unseenRetired.forEach((t, i) => { if (counts[i].count) held.add(t.id) })
+    unseenRetired.forEach((t, i) => { if (countOf(counts[i])) held.add(t.id) })
   }
   return {
     byHolder: byHolder(certs),

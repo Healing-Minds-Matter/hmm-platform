@@ -18,13 +18,15 @@ import { loadCertSummary } from '@/lib/cert-summary.server'
 import { byHolder, certificationFigures, certifiedFigures, certifiedThisMonth, CURRENT_CERT_COLUMNS, type CurrentCert } from '@/lib/cert-summary'
 import { todayDateString } from '@/lib/org-date'
 import { fetchAllRows, inBatches } from '@/lib/fetch-all-rows'
+import { dataOf } from '@/lib/load-error'
 
 export type CertFiguresScope = { kind: 'all' } | { kind: 'club'; clubId: string }
 
 export type CertificationFigures = NonNullable<Awaited<ReturnType<typeof loadCertificationFigures>>>
 
 /** The figures both dashboards show, or null when the signed-in user may not
- *  see this club's figures. */
+ *  see this club's figures. A failed read throws (HMM-631), so it is never
+ *  shown as no one being certified. */
 export async function loadCertificationFigures(scope: CertFiguresScope) {
   const supabase = await createClient()
   let people: string[]
@@ -32,7 +34,7 @@ export async function loadCertificationFigures(scope: CertFiguresScope) {
   if (scope.kind === 'club') {
     // Only the signed-in user's own club (or any club for a Super Admin).
     const { data: { user } } = await supabase.auth.getUser()
-    const { data: me } = user ? await supabase.from('profiles').select('role, club_id').eq('id', user.id).single() : { data: null }
+    const me = user ? dataOf(await supabase.from('profiles').select('role, club_id').eq('id', user.id).single(), 'profile') : null
     if (!me || (me.role !== 'super_admin' && me.club_id !== scope.clubId)) return null
     const admin = createAdminClient()
     // Read in batches so nobody past 1,000 is left out (HMM-442).
@@ -44,7 +46,7 @@ export async function loadCertificationFigures(scope: CertFiguresScope) {
         .order('id').range(from, to) as unknown as PromiseLike<{ data: CurrentCert[] | null; error: { message: string } | null }>)))
     clubCerts = byHolder(certRows.flat())
   } else {
-    const { data: clubs } = await supabase.from('clubs').select('id').eq('is_active', true)
+    const clubs = dataOf(await supabase.from('clubs').select('id').eq('is_active', true), 'clubs')
     const clubIds = (clubs ?? []).map(c => c.id)
     people = clubIds.length
       ? (await fetchAllRows<{ id: string }>((from, to) =>

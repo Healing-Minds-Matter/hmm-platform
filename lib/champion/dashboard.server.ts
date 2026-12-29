@@ -9,13 +9,15 @@ import 'server-only'
 
 import { createClient } from '@/lib/supabase/server'
 import { validityLabel, type ValidityUnit } from '@/lib/certification-types'
+import { dataOf } from '@/lib/load-error'
 
 export async function loadTypeValidity(typeIds: string[]): Promise<Map<string, string>> {
   if (!typeIds.length) return new Map()
   const supabase = await createClient()
-  const { data } = await supabase
+  // A failed read throws (HMM-631).
+  const data = dataOf(await supabase
     .from('certification_type_statuses')
     .select('id, validity_value, validity_unit')
-    .in('id', typeIds)
+    .in('id', typeIds), 'validity')
   return new Map((data ?? []).map(v => [v.id, validityLabel({ validity_value: v.validity_value, validity_unit: v.validity_unit as ValidityUnit | null })]))
 }

@@ -16,6 +16,7 @@ import { PageHeader } from '@/components/hmm/page-header'
 import { ListToolbar } from '@/components/hmm/list-toolbar'
 import { ListDropdown } from '@/components/hmm/list-dropdown'
 import { EmptyState } from '@/components/hmm/list-states'
+import { LoadErrorState } from '@/components/load-error'
 import { EYEBROW, HI, Icon } from '@/components/hmm/ui'
 import { formatOrgDate, formatOrgTime } from '@/lib/org-date'
 import {
@@ -35,9 +36,11 @@ const SIDE_CARD = 'hmm-card hmm-rise flex min-w-0 flex-col gap-3 p-[18px] hover:
 type OnView = (id: string, from: HTMLElement | null) => void
 type OnDelete = (a: ChampionAnnouncement) => void
 
-export function AnnouncementsList({ rows, nowIso, canPublish }: {
+export function AnnouncementsList({ rows, nowIso, canPublish, loadFailed = false }: {
   rows: ChampionAnnouncement[]
   nowIso: string
+  /** The announcements couldn't be read: the list shows the error (HMM-631). */
+  loadFailed?: boolean
   /** cert_can('publish_club_announcements'), as before. */
   canPublish: boolean
   /** cert_can('delete_announcements'), as before. */
@@ -197,7 +200,9 @@ export function AnnouncementsList({ rows, nowIso, canPublish }: {
             </ListToolbar>
           </div>
           <div ref={listRef} tabIndex={-1} className="focus:outline-none">
-            {rows.length === 0 ? (
+            {loadFailed ? (
+              <LoadErrorState onRetry={() => router.refresh()} />
+            ) : rows.length === 0 ? (
               // The live wording; the link only with the publish permission (redesign 13).
               <EmptyState
                 icon={AI.megaphone}
@@ -223,10 +228,12 @@ export function AnnouncementsList({ rows, nowIso, canPublish }: {
           </div>
         </section>
 
-        <div className="grid min-w-0 items-start gap-5 md:max-xl:grid-cols-2">
-          <PinnedCard rows={pinnedNow(rows, now)} onView={openView} />
-          <ComingUpCard rows={comingUp(rows, now)} onView={openView} onShowScheduled={showScheduled} />
-        </div>
+        {!loadFailed && (
+          <div className="grid min-w-0 items-start gap-5 md:max-xl:grid-cols-2">
+            <PinnedCard rows={pinnedNow(rows, now)} onView={openView} />
+            <ComingUpCard rows={comingUp(rows, now)} onView={openView} onShowScheduled={showScheduled} />
+          </div>
+        )}
       </div>
 
       <p role="status" aria-live="polite" className="sr-only">{notice}</p>

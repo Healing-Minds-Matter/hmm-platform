@@ -5,6 +5,7 @@ import { EVENT_CLUBS_EMBED, eventClubsLabel, isEventForClub } from '@/lib/event-
 import { DEFAULT_EVENTS_FILTER, EVENTS_SHOWN, EVENT_WINDOW_DAYS, type EventsFilter } from '@/lib/dashboard-events'
 import { countOf } from '@/lib/fetch-all-rows'
 import { orgMonthNumber, orgMonthStart } from '@/lib/org-date'
+import { dataOf, tryLoad } from '@/lib/load-error'
 
 export type BarItem = { club_id: string; club_name: string; count: number }
 // Only the older per-club stacked chart (stacked-bar-widget.tsx) uses this; the
@@ -15,11 +16,12 @@ export type EventsData = { total: number; events: UpcomingEvent[] }
 export type OnboardingFilter = 'this_month' | 'last_month' | 'this_quarter'
 export type { EventsFilter } from '@/lib/dashboard-events'
 
+// HMM-631: null = couldn't be read; the widget says so instead of showing 0.
 export type DashboardData = {
-  totalActiveChampions: number
-  onboardingProgress: BarItem[]
+  totalActiveChampions: number | null
+  onboardingProgress: BarItem[] | null
   onboardingMomChangePct: number | null
-  upcomingEvents: EventsData
+  upcomingEvents: EventsData | null
 }
 
 const EMPTY: DashboardData = {
@@ -28,6 +30,8 @@ const EMPTY: DashboardData = {
   onboardingMomChangePct: null,
   upcomingEvents: { total: 0, events: [] },
 }
+
+export type OnboardingProgressResult = { items: BarItem[]; momChangePct: number | null }
 
 // Release step 20: these figures cover every club, so only an active Super
 // Admin may ask for them (shared guard). RLS still limits what each read sees.
@@ -71,99 +75,24 @@ function momChange(current: number, previous: number): number | null {
   return Math.round(((current - previous) / previous) * 1000) / 10
 }
 
-export async function getDashboardData(): Promise<DashboardData> {
-  const supabase = await superAdminClient()
-  if (!supabase) return EMPTY
+type Client = NonNullable<Awaited<ReturnType<typeof superAdminClient>>>
+type Club = { id: string; name: string }
 
-  const { data: clubs } = await supabase
-    .from('clubs')
-    .select('id, name')
-    .eq('is_active', true)
-
-  const activeClubs = clubs ?? []
-  const clubIds = activeClubs.map(c => c.id)
-  if (!clubIds.length) return EMPTY
-
-  const nameById = Object.fromEntries(activeClubs.map(c => [c.id, c.name]))
-
-  const now = new Date()
-  const thisMonthStart = orgMonthStart(0, now).toISOString()
-  const lastMonthStart = orgMonthStart(-1, now).toISOString()
-  // First load of Upcoming events uses the widget's default range.
-  const defaultDays = EVENT_WINDOW_DAYS[DEFAULT_EVENTS_FILTER]
-  const eventsUntil = defaultDays === null ? null : new Date(now.getTime() + defaultDays * 24 * 60 * 60 * 1000).toISOString()
-  let eventsQuery = supabase.from('events').select(`id, title, starts_at, type, type_description, ${EVENT_CLUBS_EMBED}`).gt('starts_at', now.toISOString()).eq('is_cancelled', false).order('starts_at', { ascending: true })
-  if (eventsUntil) eventsQuery = eventsQuery.lte('starts_at', eventsUntil)
-
-  // Gatekeepers per club, counted by the database: loading the rows would stop
-  // at 1,000 (HMM-442).
-  const gatekeepers = (clubId: string) =>
-    supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'gatekeeper').eq('club_id', clubId)
-  const [
-    perClub,
-    { count: champCount },
-    { count: lastMonthGkCount },
-    { data: events },
-  ] = await Promise.all([
-    // Only "new this month" is needed: the per-club active/inactive charts were
-    // removed in the redesign.
-    Promise.all(clubIds.map(async clubId => ({
-      clubId,
-      newThisMonth: countOf(await gatekeepers(clubId).gte('created_at', thisMonthStart)),
-    }))),
-    supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'champion').eq('is_active', true).in('club_id', clubIds),
-    supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'gatekeeper').in('club_id', clubIds).gte('created_at', lastMonthStart).lt('created_at', thisMonthStart),
-    eventsQuery,
-  ])
-
-  const newGkByClub: Record<string, number> = {}
-  let newGkTotal = 0
-  for (const c of perClub) {
-    newGkByClub[c.clubId] = c.newThisMonth
-    newGkTotal += c.newThisMonth
-  }
-
-  // Events for an active club, or open to all clubs.
-  const eventList = (events ?? []).filter(e => isEventForClub(e, clubIds))
-
-  return {
-    totalActiveChampions: champCount ?? 0,
-
-    onboardingProgress: activeClubs
-      .map(c => ({ club_id: c.id, club_name: c.name, count: newGkByClub[c.id] ?? 0 }))
-      .sort((a, b) => b.count - a.count),
-
-    onboardingMomChangePct: momChange(newGkTotal, lastMonthGkCount ?? 0),
-
-    upcomingEvents: {
-      total: eventList.length,
-      events: eventList.slice(0, EVENTS_SHOWN).map(e => ({
-        id: e.id,
-        title: e.title,
-        club_name: eventClubsLabel(e, nameById),
-        starts_at: e.starts_at,
-        type: e.type,
-        type_description: e.type_description,
-      })),
-    },
-  }
+// The reads below throw when the database read fails (HMM-631), so a failed
+// read is shown as an error, never as 0 or "No events".
+async function activeClubsOf(supabase: Client): Promise<Club[]> {
+  return dataOf(await supabase.from('clubs').select('id, name').eq('is_active', true), 'clubs') ?? []
 }
 
-export type OnboardingProgressResult = { items: BarItem[]; momChangePct: number | null }
-
-export async function getOnboardingProgress(filter: OnboardingFilter): Promise<OnboardingProgressResult> {
-  const supabase = await superAdminClient()
-  if (!supabase) return { items: [], momChangePct: null }
-  const { data: clubs } = await supabase.from('clubs').select('id, name').eq('is_active', true)
-  const activeClubs = clubs ?? []
+// New Gatekeepers per active club in the period, with the change against the
+// period before. Counted per club by the database: loading the rows would stop
+// at 1,000 (HMM-442).
+async function onboardingFor(supabase: Client, activeClubs: Club[], filter: OnboardingFilter): Promise<OnboardingProgressResult> {
   if (!activeClubs.length) return { items: [], momChangePct: null }
-
   const clubIds = activeClubs.map(c => c.id)
-  const now = new Date()
-  const { currentStart, currentEnd, prevStart, prevEnd } = getPeriodBounds(filter, now)
+  const { currentStart, currentEnd, prevStart, prevEnd } = getPeriodBounds(filter, new Date())
 
-  // Counted per club by the database: loading the rows would stop at 1,000 (HMM-442).
-  const [perClub, { count: prevCount }] = await Promise.all([
+  const [perClub, prevCount] = await Promise.all([
     Promise.all(clubIds.map(async clubId => {
       let query = supabase
         .from('profiles')
@@ -180,7 +109,8 @@ export async function getOnboardingProgress(filter: OnboardingFilter): Promise<O
       .eq('role', 'gatekeeper')
       .in('club_id', clubIds)
       .gte('created_at', prevStart.toISOString())
-      .lt('created_at', prevEnd.toISOString()),
+      .lt('created_at', prevEnd.toISOString())
+      .then(countOf),
   ])
 
   const countByClub: Record<string, number> = {}
@@ -194,17 +124,13 @@ export async function getOnboardingProgress(filter: OnboardingFilter): Promise<O
     items: activeClubs
       .map(c => ({ club_id: c.id, club_name: c.name, count: countByClub[c.id] ?? 0 }))
       .sort((a, b) => b.count - a.count),
-    momChangePct: momChange(currentTotal, prevCount ?? 0),
+    momChangePct: momChange(currentTotal, prevCount),
   }
 }
 
-export async function getUpcomingEvents(filter: EventsFilter): Promise<EventsData> {
-  const supabase = await superAdminClient()
-  if (!supabase) return { total: 0, events: [] }
-  const { data: clubs } = await supabase.from('clubs').select('id, name').eq('is_active', true)
-  const activeClubs = clubs ?? []
+// Upcoming events (not cancelled) for an active club or open to all clubs.
+async function eventsFor(supabase: Client, activeClubs: Club[], filter: EventsFilter): Promise<EventsData> {
   if (!activeClubs.length) return { total: 0, events: [] }
-
   const clubIds = activeClubs.map(c => c.id)
   const nameById = Object.fromEntries(activeClubs.map(c => [c.id, c.name]))
   const now = new Date()
@@ -222,9 +148,8 @@ export async function getUpcomingEvents(filter: EventsFilter): Promise<EventsDat
     query = query.lte('starts_at', end.toISOString())
   }
 
-  const { data: events } = await query
-  // Events for an active club, or open to all clubs.
-  const eventList = (events ?? []).filter(e => isEventForClub(e, clubIds))
+  const events = dataOf(await query, 'events') ?? []
+  const eventList = events.filter(e => isEventForClub(e, clubIds))
 
   return {
     total: eventList.length,
@@ -237,4 +162,44 @@ export async function getUpcomingEvents(filter: EventsFilter): Promise<EventsDat
       type_description: e.type_description,
     })),
   }
+}
+
+export async function getDashboardData(): Promise<DashboardData> {
+  const supabase = await superAdminClient()
+  if (!supabase) return EMPTY
+
+  const activeClubs = await tryLoad(() => activeClubsOf(supabase))
+  if (!activeClubs) return { totalActiveChampions: null, onboardingProgress: null, onboardingMomChangePct: null, upcomingEvents: null }
+  const clubIds = activeClubs.map(c => c.id)
+
+  // First load of each widget uses its default range (This month; Upcoming
+  // events' default).
+  const [champions, onboarding, upcomingEvents] = await Promise.all([
+    tryLoad(async () => clubIds.length
+      ? countOf(await supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'champion').eq('is_active', true).in('club_id', clubIds))
+      : 0),
+    tryLoad(() => onboardingFor(supabase, activeClubs, 'this_month')),
+    tryLoad(() => eventsFor(supabase, activeClubs, DEFAULT_EVENTS_FILTER)),
+  ])
+
+  return {
+    totalActiveChampions: champions,
+    onboardingProgress: onboarding?.items ?? null,
+    onboardingMomChangePct: onboarding?.momChangePct ?? null,
+    upcomingEvents,
+  }
+}
+
+/** null when it couldn't be read (the widget says so). */
+export async function getOnboardingProgress(filter: OnboardingFilter): Promise<OnboardingProgressResult | null> {
+  const supabase = await superAdminClient()
+  if (!supabase) return { items: [], momChangePct: null }
+  return tryLoad(async () => onboardingFor(supabase, await activeClubsOf(supabase), filter))
+}
+
+/** null when it couldn't be read (the widget says so). */
+export async function getUpcomingEvents(filter: EventsFilter): Promise<EventsData | null> {
+  const supabase = await superAdminClient()
+  if (!supabase) return { total: 0, events: [] }
+  return tryLoad(async () => eventsFor(supabase, await activeClubsOf(supabase), filter))
 }

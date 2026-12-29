@@ -3,12 +3,22 @@
 import { percentOf } from '@/lib/champion/dashboard'
 import { DASHBOARD_TEXT, fill } from '@/lib/champion/text'
 import { CARD, CardHead } from './dashboard-ui'
+import { LoadError } from '@/components/load-error'
 
 const T = DASHBOARD_TEXT.overview
 const R = 62
 const C = 2 * Math.PI * R
 
-export function GatekeepersOverview({ active, inactive }: { active: number; inactive: number }) {
+/** null: couldn't be read, so the card says so (HMM-631). */
+export function GatekeepersOverview({ active, inactive }: { active: number | null; inactive: number | null }) {
+  if (active === null || inactive === null) {
+    return (
+      <article className={CARD} style={{ '--d': '360ms' } as React.CSSProperties}>
+        <CardHead title={T.title} sub={T.sub} />
+        <LoadError className="py-6" />
+      </article>
+    )
+  }
   const total = active + inactive
   const arc = total ? (active / total) * C : 0
   const rows = [

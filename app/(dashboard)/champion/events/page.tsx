@@ -46,7 +46,7 @@ export default async function ChampionEventsRoute({
   // filter by club. Only id + name, read with the admin client (the same
   // names event_details_extra already shares with Gatekeepers). Unchanged by
   // the redesign.
-  const { data: clubs } = await createAdminClient().from('clubs').select('id, name').order('name')
+  const { data: clubs, error: clubsError } = await createAdminClient().from('clubs').select('id, name').order('name')
   const clubNameById = Object.fromEntries((clubs ?? []).map(c => [c.id, c.name]))
 
   const EVENT_COLUMNS = `id, title, type, type_description, starts_at, ends_at, venue, description, max_participants, created_by, facilitator, virtual_link, ${EVENT_CLUBS_EMBED}`
@@ -85,7 +85,7 @@ export default async function ChampionEventsRoute({
   }
 
   const window30 = nextDaysWindow(now)
-  const [{ data: events }, { data: allForCounts }, { data: next30, error: next30Error }, { data: upcoming, error: upcomingError }, canSchedule] = await Promise.all([
+  const [{ data: events, error: eventsError }, { data: allForCounts, error: countsError }, { data: next30, error: next30Error }, { data: upcoming, error: upcomingError }, canSchedule] = await Promise.all([
     eventsQuery,
     supabase.from('events').select('type').eq('is_cancelled', false),
     // Header: every club, whatever the filters.
@@ -135,6 +135,8 @@ export default async function ChampionEventsRoute({
       totalCount={(allForCounts ?? []).length}
       upcoming={soon ? { list: soon.list.map(withClub), total: soon.total } : null}
       selectedEvent={selectedEvent}
+      // HMM-631: a failed read shows the error, not an empty calendar.
+      loadFailed={!!(eventsError || countsError || clubsError)}
       canSchedule={canSchedule}
       nowIso={now.toISOString()}
     />

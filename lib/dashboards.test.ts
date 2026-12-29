@@ -27,6 +27,6 @@ describe('dashboards no longer show a QPR certification status', () => {
     expect(read('components/dashboard/cert-types-card.tsx')).toContain("loadCertificationFigures({ kind: 'all' })")
     // Champion: the redesigned card, for their own club.
     expect(read(files.championPage)).toContain("loadCertificationFigures({ kind: 'club', clubId: data.clubId })")
-    expect(read(files.championPage)).toContain("<CertificationsCard figures={figures} validity={validity} />")
+    expect(read(files.championPage)).toContain("<CertificationsCard figures={certs.figures} validity={certs.validity} />")
   })
 })

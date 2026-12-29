@@ -4,6 +4,7 @@ import { ScrollTable } from '@/components/scroll-table'
 import { Badge } from '@/components/certifications/cert-ui'
 import { CI } from '@/components/champion/shell-icons'
 import { programmePeriodLabel, typeStatusBadge, validityLabel, type CertificationTypeRow } from '@/lib/certification-types'
+import { LoadErrorState } from '@/components/load-error'
 import type { ClubTypeFigures } from './types-figures'
 
 // Champion Certifications, Types tab (Champion redesign 8; design: the
@@ -156,8 +157,10 @@ function Message({ children }: { children: ReactNode }) {
 }
 
 /** The certification types, view only. `holders` is null when the Champion
- *  can't see their Gatekeepers' certifications (the column is left out). */
-export function ChampionTypesList({ types, holders }: { types: CertificationTypeRow[] | null; holders: Record<string, number> | null }) {
+ *  can't see their Gatekeepers' certifications (the column is left out).
+ *  `failed`: a read failed, so the error is shown, not an empty list (HMM-631). */
+export function ChampionTypesList({ types, holders, failed = false }: { types: CertificationTypeRow[] | null; holders: Record<string, number> | null; failed?: boolean }) {
+  if (failed) return <LoadErrorState />
   if (types === null) return <Message>You don’t have permission to view certification types.</Message>
   if (types.length === 0) return <Message>No certification types yet.</Message>
   return (

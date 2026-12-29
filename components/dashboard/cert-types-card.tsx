@@ -8,18 +8,27 @@ import { loadCertificationFigures } from '@/components/certifications/certificat
 import { validityLabel, type ValidityUnit } from '@/lib/certification-types'
 import { ScrollTable } from '@/components/scroll-table'
 import { certPeopleHref, type CertPeopleFilter } from '@/lib/cert-people'
+import { dataOf, tryLoad } from '@/lib/load-error'
+import { LoadErrorCard } from '@/components/load-error'
 
-export async function CertTypesCard() {
+async function loadCard() {
   const figures = await loadCertificationFigures({ kind: 'all' })
-  if (!figures) return null
-  const { people: everyone, perType, withoutCertifications, certified, newThisMonth, typeName } = figures
-
+  if (!figures) throw new Error('Certification figures not available')
   // How long each type's certificates last, for the line under its name.
   const supabase = await createClient()
-  const { data: validity } = perType.length
-    ? await supabase.from('certification_type_statuses').select('id, validity_value, validity_unit').in('id', perType.map(f => f.typeId))
-    : { data: [] }
+  const validity = figures.perType.length
+    ? dataOf(await supabase.from('certification_type_statuses').select('id, validity_value, validity_unit').in('id', figures.perType.map(f => f.typeId)), 'validity')
+    : []
   const validityById = new Map((validity ?? []).map(v => [v.id, validityLabel({ validity_value: v.validity_value, validity_unit: v.validity_unit as ValidityUnit | null })]))
+  return { figures, validityById }
+}
+
+export async function CertTypesCard() {
+  const loaded = await tryLoad(loadCard)
+  // HMM-631: a failed read is not shown as "No one holds a certification yet".
+  if (!loaded) return <LoadErrorCard title="Certifications by type" sub="Active Champions and Gatekeepers in active clubs" delay={420} />
+  const { figures, validityById } = loaded
+  const { people: everyone, perType, withoutCertifications, certified, newThisMonth, typeName } = figures
 
   const th = 'whitespace-nowrap border-b border-hmm-line px-3.5 pb-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-hmm-muted'
   const td = 'border-b border-hmm-line px-3.5 py-3 text-right tabular-nums'

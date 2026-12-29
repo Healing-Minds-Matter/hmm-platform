@@ -16,6 +16,7 @@ import { ListToolbar, FilterChips, SegmentedFilter, type FilterChip } from '@/co
 import { ListDropdown } from '@/components/hmm/list-dropdown'
 import { PageHeader } from '@/components/hmm/page-header'
 import { EmptyState } from '@/components/hmm/list-states'
+import { LoadErrorState } from '@/components/load-error'
 import { EYEBROW } from '@/components/hmm/ui'
 import { ScrollTable } from '@/components/scroll-table'
 import { formatOrgDate, toOrgWallClock } from '@/lib/org-date'
@@ -54,7 +55,7 @@ export type ChampionSelectedEvent = ChampionEvent & { can_manage: boolean; regis
 
 type Href = (o?: HrefOverrides) => string
 
-export function ChampionEventsPage({ state, headerLine, events, clubs, typeCounts, totalCount, upcoming, selectedEvent, canSchedule, nowIso }: {
+export function ChampionEventsPage({ state, headerLine, events, clubs, typeCounts, totalCount, upcoming, selectedEvent, loadFailed = false, canSchedule, nowIso }: {
   state: CalendarState
   /** "Next 30 days · 6 events · Updated 10:30 AM" */
   headerLine: string
@@ -65,6 +66,8 @@ export function ChampionEventsPage({ state, headerLine, events, clubs, typeCount
   /** null when it couldn't be loaded. */
   upcoming: { list: ChampionEvent[]; total: number } | null
   selectedEvent: ChampionSelectedEvent | null
+  /** The events couldn't be read: the calendar shows the error (HMM-631). */
+  loadFailed?: boolean
   /** May schedule, edit and cancel events; the server checks it again (HMM-551). */
   canSchedule: boolean
   nowIso: string
@@ -174,6 +177,9 @@ export function ChampionEventsPage({ state, headerLine, events, clubs, typeCount
 
           {pending && <p role="status" className="sr-only">Loading events…</p>}
           <div className={`@container px-5 pb-5 transition-opacity max-sm:px-3 ${pending ? 'opacity-60' : ''}`}>
+            {loadFailed ? (
+              <LoadErrorState onRetry={() => startTransition(() => router.refresh())} />
+            ) : <>
             {filtered && events.length === 0 && view !== 'agenda' && (
               <p className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-hmm-subtle px-3.5 py-2.5 text-[13px] text-hmm-ink-2">
                 No events match your filters.
@@ -186,6 +192,7 @@ export function ChampionEventsPage({ state, headerLine, events, clubs, typeCount
             {view === 'agenda' && (
               <ListView events={events} href={href} open={open} now={now} filtered={filtered} onClear={clearFilters} />
             )}
+            </>}
           </div>
         </section>
 

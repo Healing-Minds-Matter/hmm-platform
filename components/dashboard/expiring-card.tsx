@@ -6,29 +6,39 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { todayDateString } from '@/lib/org-date'
 import { daysLeftText, expiringList, type ExpiringRow, type Person } from '@/lib/dashboard-expiring'
+import { dataOf, tryLoad } from '@/lib/load-error'
+import { LoadErrorCard } from '@/components/load-error'
 
 const SHOWN = 5
 
 const initials = (name: string) => name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()
 
-export async function ExpiringCard() {
+async function loadExpiring() {
   const supabase = await createClient()
-  const { data: clubs } = await supabase.from('clubs').select('id, name').eq('is_active', true)
+  const clubs = dataOf(await supabase.from('clubs').select('id, name').eq('is_active', true), 'clubs')
   const clubIds = (clubs ?? []).map(c => c.id)
-  const [{ data: people }, { data: rows }, { data: types }] = await Promise.all([
+  const [people, rows, types] = await Promise.all([
     clubIds.length
       ? supabase.from('profiles').select('id, full_name, role, club_id').in('role', ['champion', 'gatekeeper']).eq('is_active', true).in('club_id', clubIds)
-      : Promise.resolve({ data: [] as Person[] }),
-    supabase.from('certificate_statuses').select('holder_id, type_id, expires_on').eq('is_current', true).is('removed_at', null).eq('status', 'expiring_soon'),
-    supabase.from('certification_type_statuses').select('id, name'),
+        .then(r => dataOf(r, 'people'))
+      : Promise.resolve([] as Person[]),
+    supabase.from('certificate_statuses').select('holder_id, type_id, expires_on').eq('is_current', true).is('removed_at', null).eq('status', 'expiring_soon')
+      .then(r => dataOf(r, 'certificates')),
+    supabase.from('certification_type_statuses').select('id, name').then(r => dataOf(r, 'certification types')),
   ])
-  const items = expiringList(
+  return expiringList(
     ((rows ?? []) as ExpiringRow[]).filter(r => r.expires_on),
     (people ?? []) as Person[],
     new Map((types ?? []).map(t => [t.id, t.name])),
     new Map((clubs ?? []).map(c => [c.id, c.name])),
     todayDateString(),
   )
+}
+
+export async function ExpiringCard() {
+  const items = await tryLoad(loadExpiring)
+  // HMM-631: a failed read is not shown as "Nothing expires".
+  if (!items) return <LoadErrorCard title="Certifications expiring" className="h-full" delay={480} />
   const linkClass = 'rounded font-semibold text-hmm-link hover:underline focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus'
 
   return (
