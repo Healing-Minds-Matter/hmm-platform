@@ -10,6 +10,7 @@ const s = vi.hoisted(() => ({
   status: null as Status | null,
   rpcError: false,
   fallbackProfile: null as Status | null,
+  fallbackError: false,
   signOuts: 0,
   aal: 'aal2' as 'aal1' | 'aal2',
 }))
@@ -26,7 +27,7 @@ vi.mock('@supabase/ssr', () => ({
       expect(name).toBe('my_account_status')
       return s.rpcError ? { data: null, error: { message: 'boom' } } : { data: s.status ? [s.status] : [], error: null }
     },
-    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: s.fallbackProfile }) }) }) }),
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => (s.fallbackError ? { data: null, error: { code: '08006', message: 'down' } } : { data: s.fallbackProfile, error: null }) }) }) }),
   }),
 }))
 
@@ -40,7 +41,7 @@ function req(path: string, init?: { method?: string; headers?: Record<string, st
 }
 const location = (res: Response) => res.headers.get('location')?.replace('http://localhost:3000', '') ?? null
 
-beforeEach(() => { s.signedIn = true; s.status = null; s.rpcError = false; s.fallbackProfile = null; s.signOuts = 0; s.aal = 'aal2' })
+beforeEach(() => { s.signedIn = true; s.status = null; s.rpcError = false; s.fallbackProfile = null; s.fallbackError = false; s.signOuts = 0; s.aal = 'aal2' })
 
 describe('middleware: account status on every request', () => {
   it('active Champion → page served', async () => {
@@ -208,5 +209,72 @@ describe('/which-portal (HMM-539)', () => {
   it.each([['champion', '/champion'], ['super_admin', '/super-admin']])('signed-in %s → own dashboard', async (role, home) => {
     s.status = active(role)
     expect(location(await middleware(req('/which-portal')))).toBe(home)
+  })
+})
+
+// HMM-637: a fault while reading the profile is not a deactivated account.
+describe('middleware: profile lookup fails (HMM-637)', () => {
+  it('status check and profile query both fail → not signed out, "Something went wrong" page with Try again', async () => {
+    s.rpcError = true
+    s.fallbackError = true
+    const res = await middleware(req('/champion/events?tab=past'))
+    expect(location(res)).toBeNull()
+    expect(res.status).toBe(503)
+    expect(res.headers.get('cache-control')).toBe('no-store')
+    const html = await res.text()
+    expect(html).toContain('Something went wrong. Please try again.')
+    expect(html).toContain('<a href="/champion/events?tab=past">Try again</a>')
+    expect(s.signOuts).toBe(0)
+  })
+
+  it('…the same on a Super Admin page — no redirect loop', async () => {
+    s.rpcError = true
+    s.fallbackError = true
+    const res = await middleware(req('/super-admin'))
+    expect(location(res)).toBeNull()
+    expect(res.status).toBe(503)
+    expect(s.signOuts).toBe(0)
+  })
+
+  it('status check fails and no profile comes back → the same page, not a loop between portals', async () => {
+    s.rpcError = true
+    s.fallbackProfile = null
+    for (const path of ['/champion', '/super-admin']) {
+      const res = await middleware(req(path))
+      expect(location(res)).toBeNull()
+      expect(res.status).toBe(503)
+    }
+    expect(s.signOuts).toBe(0)
+  })
+
+  it('a server action passes through (its own guard decides), not signed out', async () => {
+    s.rpcError = true
+    s.fallbackError = true
+    const res = await middleware(req('/champion/gatekeepers', { method: 'POST', headers: { 'next-action': 'abc' } }))
+    expect(location(res)).toBeNull()
+    expect(res.status).toBe(200)
+    expect(s.signOuts).toBe(0)
+  })
+
+  it('a sign-in page is still shown, not signed out', async () => {
+    s.rpcError = true
+    s.fallbackError = true
+    const res = await middleware(req('/champion/login'))
+    expect(location(res)).toBeNull()
+    expect(res.status).toBe(200)
+    expect(s.signOuts).toBe(0)
+  })
+
+  it('the Try again address is escaped', async () => {
+    s.rpcError = true
+    s.fallbackError = true
+    const html = await (await middleware(req('/champion?q=%22%3E%3Cscript%3E'))).text()
+    expect(html).not.toContain('"><script>')
+  })
+
+  it('a really inactive account keeps today\'s behaviour (signed out, sent to login)', async () => {
+    s.status = inactive('champion', 'manual')
+    expect(location(await middleware(req('/champion')))).toBe('/champion/login?error=account_inactive')
+    expect(s.signOuts).toBe(1)
   })
 })
