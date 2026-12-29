@@ -63,3 +63,16 @@ describe('signedInAtFromAccessToken', () => {
     expect(signedInAtFromAccessToken(token({ sub: 'u' }))).toBeNull()
   })
 })
+
+// HMM-638: Supabase refuses a password change after 24 hours of one sign-in.
+describe('signInTooOldForPasswordChange', () => {
+  it('24 hours or more after signing in → too old; less, or unknown → fine', async () => {
+    const { PASSWORD_CHANGE_RECENT_SIGN_IN_MS, signInTooOldForPasswordChange } = await import('@/lib/session-policy')
+    const now = 1_800_000_000_000
+    expect(PASSWORD_CHANGE_RECENT_SIGN_IN_MS).toBe(24 * 60 * 60 * 1000)
+    expect(signInTooOldForPasswordChange(now, now - PASSWORD_CHANGE_RECENT_SIGN_IN_MS)).toBe(true)
+    expect(signInTooOldForPasswordChange(now, now - 3 * 24 * 60 * 60 * 1000)).toBe(true)
+    expect(signInTooOldForPasswordChange(now, now - PASSWORD_CHANGE_RECENT_SIGN_IN_MS + 1)).toBe(false)
+    expect(signInTooOldForPasswordChange(now, null)).toBe(false)
+  })
+})

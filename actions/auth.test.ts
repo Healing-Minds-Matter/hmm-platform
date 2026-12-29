@@ -9,13 +9,19 @@ const db = vi.hoisted(() => ({
   sessionSignIns: 0,
   verifierSignIns: 0,
   updateError: null as { message: string; code?: string } | null,
+  signedInAt: Date.now() as number | null,
 }))
+
+// An access token whose amr claim says when this sign-in happened (HMM-638).
+const token = (ms: number | null) =>
+  ms === null ? undefined : `x.${btoa(JSON.stringify({ amr: [{ method: 'password', timestamp: Math.floor(ms / 1000) }] }))}.y`
 
 vi.mock('server-only', () => ({}))
 vi.mock('@/lib/supabase/server', () => ({
   createClient: async () => ({
     auth: {
       getUser: async () => ({ data: { user: { id: 'user-1', email: 'admin@example.com' } } }),
+      getSession: async () => ({ data: { session: db.signedInAt === null ? null : { access_token: token(db.signedInAt) } } }),
       signInWithPassword: async () => { db.sessionSignIns++; return { error: db.signInError } },
       updateUser: async () => ({ error: db.updateError }),
       signOut: async () => ({}),
@@ -58,6 +64,7 @@ beforeEach(() => {
   db.sessionSignIns = 0
   db.verifierSignIns = 0
   db.updateError = null
+  db.signedInAt = Date.now()
 })
 
 describe('Review Finding 8: two-step verification is kept / asked for', () => {
@@ -125,5 +132,33 @@ describe('Review Finding 13f: password history can’t be read', () => {
     vi.mocked(isPasswordReused).mockRejectedValueOnce(new Error('Password history unavailable'))
     expect(await resetPasswordAction(null, form({ password: STRONG, confirm: STRONG })))
       .toEqual({ error: 'We couldn’t check your password history right now. Please try again in a moment.' })
+  })
+})
+
+describe('HMM-638: changing the password needs a recent sign-in', () => {
+  const MESSAGE = 'For your security, please sign out and sign in again before changing your password.'
+  const change = () => changePasswordAction(null, form({ currentPassword: 'Old-Pass-Word1!', newPassword: STRONG, confirm: STRONG }))
+
+  it('signed in over 24 hours ago → the specific message, before checking the current password', async () => {
+    db.signedInAt = Date.now() - 25 * 60 * 60 * 1000
+    expect(await change()).toEqual({ error: MESSAGE, reauthRequired: true })
+    expect(db.verifierSignIns).toBe(0)
+  })
+
+  it('Supabase refuses the change for an old sign-in → the same message, not "try again"', async () => {
+    db.updateError = { message: 'Password update requires reauthentication', code: 'reauthentication_needed' }
+    expect(await change()).toEqual({ error: MESSAGE, reauthRequired: true })
+  })
+
+  it('any other update failure keeps the general message', async () => {
+    db.updateError = { message: 'boom', code: 'unexpected_failure' }
+    expect(await change()).toEqual({ error: 'Failed to update password. Please try again.' })
+  })
+
+  it('a recent or unknown sign-in time → the change goes ahead', async () => {
+    db.signedInAt = Date.now() - 23 * 60 * 60 * 1000
+    expect(await change()).toEqual({ success: true })
+    db.signedInAt = null
+    expect(await change()).toEqual({ success: true })
   })
 })

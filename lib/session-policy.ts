@@ -21,6 +21,18 @@ export const MAX_AGE_NOTICE_MS = 5 * 60 * 1000
  */
 export const KEEP_SIGNED_IN_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
 
+/**
+ * HMM-638: Supabase refuses a password change when this sign-in is older than
+ * this ("Secure password change"). Only a "Keep me signed in" Champion can get
+ * there; the fix is to sign out and sign in again.
+ */
+export const PASSWORD_CHANGE_RECENT_SIGN_IN_MS = 24 * 60 * 60 * 1000
+
+/** Whether this sign-in is too old to change the password. Unknown time: no. */
+export function signInTooOldForPasswordChange(now: number, signedInAt: number | null): boolean {
+  return signedInAt !== null && now - signedInAt >= PASSWORD_CHANGE_RECENT_SIGN_IN_MS
+}
+
 /** httpOnly cookie holding the time (ms since epoch) of the user's last request. */
 export const LAST_ACTIVE_COOKIE = 'hmm_last_active'
 /**

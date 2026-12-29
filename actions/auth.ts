@@ -24,6 +24,8 @@ import {
 import { validatePassword } from '@/lib/password-validation'
 import { isPasswordReused, recordPasswordHash } from '@/lib/password-history.server'
 import { writeAuditLog } from '@/lib/audit'
+import { PASSWORD_REAUTH_MESSAGE, isReauthenticationError } from '@/lib/password-reauth'
+import { passwordChangeNeedsFreshSignIn } from '@/lib/password-reauth.server'
 import { PWNED_PASSWORD_MESSAGE, isPwnedPassword } from '@/lib/pwned-password.server'
 import { invalid, type FieldErrors } from '@/lib/form-errors'
 import { siteUrl as configuredSiteUrl } from '@/lib/site-url.server'
@@ -339,10 +341,12 @@ export async function resetPasswordAction(
 // ---------------------------------------------------------------------------
 // Change Password (authenticated) — Story 1.3
 // ---------------------------------------------------------------------------
+type ChangePasswordResult = { error?: string; fieldErrors?: FieldErrors; success?: boolean; reauthRequired?: true }
+
 export async function changePasswordAction(
-  _prev: { error?: string; fieldErrors?: FieldErrors; success?: boolean } | null,
+  _prev: ChangePasswordResult | null,
   formData: FormData
-): Promise<{ error?: string; fieldErrors?: FieldErrors; success?: boolean }> {
+): Promise<ChangePasswordResult> {
   const currentPassword = formData.get('currentPassword') as string
   const newPassword     = formData.get('newPassword')     as string
   const confirm         = formData.get('confirm')         as string
@@ -358,6 +362,10 @@ export async function changePasswordAction(
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Session expired. Please log in again.' }
+
+  // HMM-638: Supabase refuses the change when this sign-in is too old (a
+  // "Keep me signed in" Champion after 24 hours). Say so up front.
+  if (await passwordChangeNeedsFreshSignIn(supabase)) return { error: PASSWORD_REAUTH_MESSAGE, reauthRequired: true }
 
   const { data: profile } = await supabase
     .from('profiles')
@@ -407,6 +415,7 @@ export async function changePasswordAction(
   if (await isPwnedPassword(newPassword)) return invalid('newPassword', PWNED_PASSWORD_MESSAGE)
 
   const { error: updateError } = await supabase.auth.updateUser({ password: newPassword })
+  if (isReauthenticationError(updateError)) return { error: PASSWORD_REAUTH_MESSAGE, reauthRequired: true }
   if (updateError) return { error: 'Failed to update password. Please try again.' }
 
   // Scenario 06: record hash + audit log

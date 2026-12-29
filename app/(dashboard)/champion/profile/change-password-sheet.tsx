@@ -24,6 +24,7 @@ import { PASSWORD_MIN_LENGTH, checkPasswordRules } from '@/lib/password-validati
 import { useSubmitWithoutReset } from '@/hooks/use-submit-without-reset'
 import { FormErrorsProvider, useFormErrors } from '@/hooks/use-form-errors'
 import { FieldError } from '@/components/field-error'
+import { PasswordReauthNotice, SignOutButton } from '@/components/password-reauth-notice'
 import { formLevelError } from '@/lib/form-errors'
 import { SHEET_FORM, SheetBody, SheetFooter, SideSheet } from '@/components/hmm/side-sheet'
 import { HI, Icon } from '@/components/hmm/ui'
@@ -82,9 +83,11 @@ function PasswordInput({ id, name, autoComplete, value, onChange, matched = fals
   )
 }
 
-export function ChangePasswordSheet({ standalone = false }: {
+export function ChangePasswordSheet({ standalone = false, needsFreshSignIn = false }: {
   /** Opened straight from its URL rather than from the Profile page. */
   standalone?: boolean
+  /** HMM-638: this sign-in is too old to change the password (known before submit). */
+  needsFreshSignIn?: boolean
 }) {
   const router = useRouter()
   const close = () => (standalone ? router.push(PROFILE_PATH, { scroll: false }) : router.back())
@@ -142,6 +145,22 @@ export function ChangePasswordSheet({ standalone = false }: {
         </SheetBody>
         <SheetFooter>
           <Link href={PROFILE_PATH} className={SECONDARY}>← Back to profile</Link>
+        </SheetFooter>
+      </SideSheet>
+    )
+  }
+
+  // HMM-638: a fresh sign-in is needed first ("Keep me signed in" for over
+  // 24 hours), known up front or from the save.
+  if (needsFreshSignIn || state?.reauthRequired) {
+    return (
+      <SideSheet title="Change Account Password" badge={LOCK} onClose={close}>
+        <SheetBody>
+          <PasswordReauthNotice />
+        </SheetBody>
+        <SheetFooter>
+          <button type="button" onClick={close} className={SECONDARY}>Cancel</button>
+          <SignOutButton className={PRIMARY} />
         </SheetFooter>
       </SideSheet>
     )
