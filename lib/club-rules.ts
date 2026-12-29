@@ -50,12 +50,8 @@ export function validateClubFields(input: ClubInput): { club: ClubFields } | { e
   if (!input.district?.trim()) return { error: 'District is required.', field: 'district' }
   const district = normaliseDistrict(input.district)
   if (!district) return { error: 'Choose one of the 25 Sri Lanka districts or Maldives.', field: 'district' }
-  if (contactEmail && !EMAIL_PATTERN.test(contactEmail)) {
-    return { error: 'Enter a valid contact email, e.g. club@example.com.', field: 'contact_email' }
-  }
-  // Same normalising as user phone numbers: local numbers are Sri Lankan.
-  const phone = parsePhone(input.contactPhone)
-  if (!phone.ok) return { error: phone.error, field: 'contact_phone' }
+  const contact = validateClubContact(contactEmail, input.contactPhone)
+  if ('error' in contact) return contact
 
   return {
     club: {
@@ -64,10 +60,28 @@ export function validateClubFields(input: ClubInput): { club: ClubFields } | { e
       location: address,
       district,
       description,
-      contact_email: contactEmail,
-      contact_phone: phone.value,
+      contact_email: contact.contact_email,
+      contact_phone: contact.contact_phone,
     },
   }
+}
+
+/**
+ * The contact email and phone checks, shared by creating, editing (HMM-147)
+ * and the CSV upload. Both are optional; the phone is normalised the same way
+ * as user phone numbers (local numbers are Sri Lankan).
+ */
+export function validateClubContact(
+  email: string | null | undefined,
+  phoneInput: string | null | undefined,
+): { contact_email: string | null; contact_phone: string | null } | { error: string; field: ClubField } {
+  const contactEmail = email?.trim() || null
+  if (contactEmail && !EMAIL_PATTERN.test(contactEmail)) {
+    return { error: 'Enter a valid contact email, e.g. club@example.com.', field: 'contact_email' }
+  }
+  const phone = parsePhone(phoneInput)
+  if (!phone.ok) return { error: phone.error, field: 'contact_phone' }
+  return { contact_email: contactEmail, contact_phone: phone.value }
 }
 
 const sameText = (a: string | null, b: string) => a !== null && a.trim().toLowerCase() === b.trim().toLowerCase()
