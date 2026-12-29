@@ -41,3 +41,15 @@ export function certificationHealth(f: { total: number; certified: number; expir
 export function dayTile(day: number): string {
   return String(day).padStart(2, '0')
 }
+
+/** One row of club_sign_in_status() (HMM-633): an active member's sign-in facts. */
+export type ClubSignInStatus = { member_id: string; member_role: string; last_sign_in_at: string | null; has_signed_in: boolean }
+
+/**
+ * "Added but not yet logged in": the Gatekeepers the club's sign-in status
+ * doesn't show as ever signed in, in their own order.
+ */
+export function notLoggedIn<T extends { id: string }>(gatekeepers: T[], signIns: ClubSignInStatus[]): T[] {
+  const signedIn = new Set(signIns.filter(s => s.has_signed_in).map(s => s.member_id))
+  return gatekeepers.filter(g => !signedIn.has(g.id))
+}

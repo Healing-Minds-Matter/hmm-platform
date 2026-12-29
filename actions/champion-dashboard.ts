@@ -1,10 +1,10 @@
 'use server'
 
-import { requireRole } from '@/lib/auth/guards.server'
-import { createAdminClient } from '@/lib/supabase/admin'
+import { requireRole, type Caller } from '@/lib/auth/guards.server'
 import { EVENT_CLUBS_EMBED, isEventForClub, type WithEventClubs } from '@/lib/event-clubs'
-import { countOf, fetchAllRows } from '@/lib/fetch-all-rows'
+import { ROW_BATCH, countOf, fetchAllRows } from '@/lib/fetch-all-rows'
 import { orgMonthRanges } from '@/lib/org-date'
+import { notLoggedIn, type ClubSignInStatus } from '@/lib/champion/dashboard'
 
 export type EventSummary = {
   id: string
@@ -34,7 +34,8 @@ export type ChampionDashboardData = {
   inactiveGatekeepers: number
   newGatekeepersThisMonth: number
   monthlyTrend: MonthlyCount[]
-  notYetLoggedIn: NotLoggedInGatekeeper[]
+  /** null when the sign-in status couldn't be read (the card says so). */
+  notYetLoggedIn: NotLoggedInGatekeeper[] | null
   upcomingEvents: EventSummary[]
   recentlyCompleted: EventSummary[]
 }
@@ -52,9 +53,8 @@ const EMPTY: ChampionDashboardData = {
 }
 
 export async function getChampionDashboardData(): Promise<ChampionDashboardData> {
-  // Release step 20: shared guard first (signed in, active, Champion). This
-  // action reads sign-in dates with the service-role key below, so it must
-  // not run for anyone else. The club comes from the database, never the request.
+  // Release step 20: shared guard first (signed in, active, Champion). The
+  // club comes from the database, never the request.
   const guard = await requireRole(['champion'])
   if (!guard.ok || !guard.caller.clubId) return EMPTY
   const { supabase, clubId } = guard.caller
@@ -126,16 +126,17 @@ export async function getChampionDashboardData(): Promise<ChampionDashboardData>
   // not fabricated: Supabase Auth natively tracks last_sign_in_at on every
   // invited user, so this reads true never-logged-in status even though no
   // Gatekeeper mobile app exists yet to log in from.
-  let notYetLoggedIn: NotLoggedInGatekeeper[] = []
+  // HMM-633: one read for the whole club (club_sign_in_status(), with the
+  // Champion's own session) instead of one service-role lookup per
+  // Gatekeeper. A failed read is null, never "not logged in".
+  let notYetLoggedIn: NotLoggedInGatekeeper[] | null = []
   if (gatekeeperRows.length > 0) {
-    const admin = createAdminClient()
-    const results = await Promise.all(
-      gatekeeperRows.map(async g => {
-        const { data } = await admin.auth.admin.getUserById(g.id)
-        return data.user?.last_sign_in_at ? null : g
-      })
-    )
-    notYetLoggedIn = results.filter((g): g is NotLoggedInGatekeeper => g !== null)
+    try {
+      notYetLoggedIn = notLoggedIn(gatekeeperRows, await readSignIns(supabase, club.id))
+    } catch (e) {
+      console.error('[champion-dashboard] sign-in status:', e instanceof Error ? e.message : e)
+      notYetLoggedIn = null
+    }
   }
 
   return {
@@ -148,5 +149,20 @@ export async function getChampionDashboardData(): Promise<ChampionDashboardData>
     notYetLoggedIn,
     upcomingEvents: forClub(upcomingRows),
     recentlyCompleted: forClub(completedRows),
+  }
+}
+
+// The club's sign-in status (club_sign_in_status(), HMM-633): one request,
+// unless the club has more members than the server sends at once (1,000,
+// HMM-442); then the rest in further pages. A failed read throws.
+async function readSignIns(supabase: Caller['supabase'], clubId: string): Promise<ClubSignInStatus[]> {
+  const all: ClubSignInStatus[] = []
+  for (;;) {
+    const { data, error } = await supabase.rpc('club_sign_in_status', { p_club_id: clubId })
+      .order('member_id').range(all.length, all.length + ROW_BATCH - 1)
+    if (error) throw new Error(`Could not read sign-in status: ${error.message}`)
+    const rows = (data ?? []) as ClubSignInStatus[]
+    all.push(...rows)
+    if (rows.length < ROW_BATCH) return all
   }
 }
