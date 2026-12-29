@@ -38,7 +38,65 @@ function fontKey(script: Script, it: Pick<TextItem, 'font' | 'weight' | 'italic'
 
 export type AssetLoader = (storagePath: string) => Promise<Buffer | null>
 
+// HMM-640: a design whose artwork file (background or image) can't be loaded
+// isn't drawn without it; the caller shows this message instead.
+export const ARTWORK_MISSING_MESSAGE = 'Certificate artwork is missing. Please contact your administrator.'
+export class CertificateArtworkMissingError extends Error {
+  constructor() {
+    super(ARTWORK_MISSING_MESSAGE)
+    this.name = 'CertificateArtworkMissingError'
+  }
+}
+
+// Every artwork file the design uses, loaded before anything is drawn.
+async function loadArtwork(design: Design, loadAsset: AssetLoader): Promise<Map<string, Buffer>> {
+  const paths = new Set<string>()
+  if (design.source === 'template' && design.bg) paths.add(design.bg)
+  for (const it of design.items) if (it.kind === 'image') paths.add(it.src)
+  const out = new Map<string, Buffer>()
+  await Promise.all([...paths].map(async p => {
+    const buf = await loadAsset(p).catch(() => null)
+    if (!buf) throw new CertificateArtworkMissingError()
+    out.set(p, buf)
+  }))
+  return out
+}
+
+// SVG length units in CSS pixels (the SVG user unit), for a viewBox made from width/height.
+const SVG_UNIT: Record<string, number> = { '': 1, px: 1, pt: 4 / 3, pc: 16, mm: 96 / 25.4, cm: 96 / 2.54, in: 96 }
+function svgLength(value: string | undefined): number | null {
+  const m = value?.trim().match(/^([0-9]*\.?[0-9]+(?:e[-+]?[0-9]+)?)\s*(px|pt|pc|mm|cm|in)?$/i)
+  if (!m) return null
+  const n = parseFloat(m[1]) * SVG_UNIT[(m[2] ?? '').toLowerCase()]
+  return n > 0 ? n : null
+}
+
+/**
+ * HMM-640: an SVG whose root sets its own width/height was drawn at that size
+ * instead of the box set in the designer. The root's width and height are
+ * replaced by a viewBox (made from them when there is none), so the artwork
+ * scales to the box. Anything else in the file is left as it is.
+ */
+export function svgScaledToBox(svg: string): string {
+  const root = svg.match(/<svg\b[^>]*>/i)
+  if (!root) return svg
+  const tag = root[0]
+  const attr = (name: string) => tag.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i'))
+  const value = (name: string) => { const m = attr(name); return m ? (m[1] ?? m[2]) : undefined }
+  let next = tag
+  if (!attr('viewBox')) {
+    const w = svgLength(value('width')), h = svgLength(value('height'))
+    // Without a viewBox and without a usable width and height (e.g. "100%"), there's nothing to scale from.
+    if (!w || !h) return svg
+    next = next.replace(/^<svg\b/i, `<svg viewBox="0 0 ${w} ${h}"`)
+  }
+  next = next.replace(/\s(?:width|height)\s*=\s*(?:"[^"]*"|'[^']*')/gi, '')
+  return svg.slice(0, root.index) + next + svg.slice(root.index! + tag.length)
+}
+
 export async function renderCertificatePdf(design: Design, values: PlaceholderValues, loadAsset: AssetLoader): Promise<Buffer> {
+  // Throws CertificateArtworkMissingError before any drawing starts.
+  const artwork = await loadArtwork(design, loadAsset)
   const orient = orientationOf(design)
   const { w: W, h: H } = pageSize(orient)
   const doc = new PDFDocument({ size: [W, H], margin: 0, autoFirstPage: true, info: { Title: values.certification_name || 'Certificate', Producer: 'Healing Minds Matter' } })
@@ -50,8 +108,7 @@ export async function renderCertificatePdf(design: Design, values: PlaceholderVa
   // Page and frame
   doc.rect(0, 0, W, H).fill(design.source === 'template' ? PAGE_BACKGROUND.template : PAGE_BACKGROUND.layout)
   if (design.source === 'template' && design.bg) {
-    const bg = await loadAsset(design.bg)
-    if (bg) doc.image(bg, 0, 0, { width: W, height: H })
+    doc.image(artwork.get(design.bg)!, 0, 0, { width: W, height: H })
   } else if (design.source === 'layout') {
     for (const s of FRAMES[design.layout]) {
       const color = s.color === 'c1' ? design.c1 : design.c2
@@ -70,10 +127,9 @@ export async function renderCertificatePdf(design: Design, values: PlaceholderVa
     const y = (it.y / 100) * H
     const width = (it.w / 100) * W
     if (it.kind === 'image') {
-      const buf = await loadAsset(it.src)
-      if (!buf) continue
+      const buf = artwork.get(it.src)!
       if (it.src.endsWith('.svg')) {
-        SVGtoPDF(doc, buf.toString('utf8'), x, y, { width, height: width * it.aspect, assumePt: true })
+        SVGtoPDF(doc, svgScaledToBox(buf.toString('utf8')), x, y, { width, height: width * it.aspect, assumePt: true })
       } else {
         doc.image(buf, x, y, { width, height: width * it.aspect })
       }
