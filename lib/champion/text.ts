@@ -244,7 +244,7 @@ export const GATEKEEPER_FORMS_TEXT = {
     addCert: '+ Add certification',
     certOptional: 'Optional. The format and attachments can be added later from their profile.',
     welcome: 'Email the welcome message now, with a link for them to set their own password.',
-    welcomeHelp: 'Untick to send it later from the Gatekeeper’s page (press “Send Welcome Email” when they’re ready).',
+    welcomeHelp: 'Untick to send it later from the Gatekeeper’s page (press “Resend welcome email” when they’re ready).',
     register: 'Register Gatekeeper',
     registering: 'Registering…',
     // Shown after the panel closes, only when the welcome email was sent (agreed for step 4b).

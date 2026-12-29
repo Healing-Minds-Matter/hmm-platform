@@ -27,7 +27,7 @@ vi.mock('@/lib/login-redirect.server', () => ({ loginPath: async () => '/champio
 vi.mock('@/lib/cert-summary.server', () => ({ loadCertSummary: async () => ({ types: [], byHolder: new Map() }) }))
 vi.mock('@/lib/account-setup.server', () => ({ hasSignedIn: async () => false }))
 vi.mock('@/components/certifications/certificates-section', () => ({ CertificatesSection: () => null }))
-vi.mock('@/app/(dashboard)/super-admin/gatekeepers/[id]/resend-invite-button', () => ({ ResendInviteButton: () => h('button', null, 'Send Welcome Email') }))
+vi.mock('@/app/(dashboard)/super-admin/gatekeepers/[id]/resend-invite-button', () => ({ ResendInviteButton: () => h('button', null, 'Resend welcome email') }))
 vi.mock('@/app/(dashboard)/super-admin/events/load-event-for-edit', () => ({
   loadEventForEdit: async () => ({
     ownClub: { id: 'c1', name: 'ZZ Club' },
@@ -163,7 +163,7 @@ describe('the Edit panel', () => {
 describe('the Gatekeeper’s page', () => {
   const shown = () => ({
     edit: !!document.querySelector('a[href$="/g1/edit"]'),
-    resend: !!screen.queryByRole('button', { name: 'Send Welcome Email' }),
+    resend: !!screen.queryByRole('button', { name: 'Resend welcome email' }),
     deactivate: !!screen.queryByRole('button', { name: 'Deactivate' }),
     reactivate: !!document.querySelector('a[href$="/g1/reactivate"]'),
   })
@@ -173,7 +173,7 @@ describe('the Gatekeeper’s page', () => {
       [[], all],
       [[EDIT], { ...all, edit: false }],
       [[DEACTIVATE], { ...all, deactivate: false }],
-      [[ADD], all],      // Send Welcome Email: Add or CSV import is enough
+      [[ADD], all],      // Resend welcome email: Add or CSV import is enough
       [[IMPORT], all],
       [[ADD, IMPORT], { ...all, resend: false }],
     ] as [string[], object][]) {
