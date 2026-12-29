@@ -212,7 +212,7 @@ describe('the page', () => {
   const show = async (over: Record<string, unknown> = {}) => {
     const { ChampionEventsPage } = await import('./events-page')
     return render(h(ChampionEventsPage, {
-      state: S, headerLine: 'Next 30 days · 2 events · Updated 02:00 pm', events, clubs: [{ id: 'mine', name: 'Mine' }, { id: 'other', name: 'Other' }],
+      state: S, headerLine: 'Next 30 days · 2 events · Updated 2:00 pm', events, clubs: [{ id: 'mine', name: 'Mine' }, { id: 'other', name: 'Other' }],
       typeCounts: { workshop: 1 }, totalCount: 2, upcoming: { list: events, total: 5 }, selectedEvent: null, canSchedule: true, nowIso: now, ...over,
     } as never))
   }
@@ -222,7 +222,7 @@ describe('the page', () => {
   it('header, note and Schedule New Event as before', async () => {
     await show()
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Events')
-    expect(screen.getByText('Next 30 days · 2 events · Updated 02:00 pm')).toBeTruthy()
+    expect(screen.getByText('Next 30 days · 2 events · Updated 2:00 pm')).toBeTruthy()
     expect(screen.getByText('You see events from every club. You can change only events you created for your own club.')).toBeTruthy()
     expect(screen.getAllByRole('link', { name: /Schedule New Event/ }).map(a => a.getAttribute('href'))).toEqual(['/champion/events/new'])
   })
