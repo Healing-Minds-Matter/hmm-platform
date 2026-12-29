@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { pendingEmailChange } from '@/lib/email-change.server'
 import { EditChampionModal } from './edit-champion-modal'
 
 // Tab title while this page or its sheet is open (HMM-508).
@@ -24,6 +25,8 @@ export default async function InterceptedEditChampionPage({ params }: { params: 
   ])
 
   if (!champion) notFound()
+  // HMM-571: a sign-in email change still waiting for confirmation.
+  const pendingEmail = await pendingEmailChange(champion.id)
 
-  return <EditChampionModal champion={champion} clubs={clubs ?? []} />
+  return <EditChampionModal champion={champion} clubs={clubs ?? []} pendingEmail={pendingEmail} />
 }

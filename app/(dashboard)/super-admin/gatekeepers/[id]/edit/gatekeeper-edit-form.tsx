@@ -13,7 +13,7 @@ import { useRouter } from 'next/navigation'
 import { updateGatekeeperAction } from '@/actions/gatekeepers'
 import { FormErrorsProvider, useFormErrors } from '@/hooks/use-form-errors'
 import { formLevelError } from '@/lib/form-errors'
-import { EMAIL_CHANGE_HINT, EmailPendingNotice } from '@/components/email-pending-notice'
+import { EMAIL_CHANGE_HINT, EmailPendingNotice, PendingEmailNote } from '@/components/email-pending-notice'
 import { StatusPill } from '../../../clubs/club-quick-view'
 import { BTN_PRIMARY, BTN_SECONDARY, Icon, SI, Sheet, SheetFooter, SheetHeader, SheetSection, TextField } from '../../../clubs/club-sheet'
 import { ClubSelect } from '../../../champions/club-select'
@@ -39,11 +39,13 @@ export function GatekeeperEditForm({
   gatekeeper,
   clubs,
   champions,
+  pendingEmail,
   onClose,
 }: {
   gatekeeper: Gatekeeper
   clubs: Club[]
   champions: Champion[]
+  pendingEmail?: { email: string; expires: string } | null
   onClose?: () => void
 }) {
   const router = useRouter()
@@ -103,6 +105,7 @@ export function GatekeeperEditForm({
             <SheetSection id="edit-gatekeeper-person" title="Personal details">
               <TextField name="full_name" label="Full Name" required placeholder="e.g. Kasuni Perera" defaultValue={gatekeeper.full_name} />
               <TextField name="email" label="Email Address" type="email" required icon={SI.mail} help={EMAIL_CHANGE_HINT} defaultValue={gatekeeper.email} />
+              {pendingEmail && !state?.emailPending && <PendingEmailNote email={pendingEmail.email} expires={pendingEmail.expires} />}
               <TextField name="phone" label="Phone Number" type="tel" required icon={SI.phone} placeholder="e.g. +94 77 123 4567" defaultValue={gatekeeper.phone} />
               <LanguageChoice defaultValue={gatekeeper.preferred_language} />
             </SheetSection>

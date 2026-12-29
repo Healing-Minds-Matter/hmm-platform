@@ -15,13 +15,13 @@ interface Champion {
 }
 interface Club { id: string; name: string }
 
-export function EditChampionModal({ champion, clubs }: { champion: Champion; clubs: Club[] }) {
+export function EditChampionModal({ champion, clubs, pendingEmail }: { champion: Champion; clubs: Club[]; pendingEmail?: { email: string; expires: string } | null }) {
   const router = useRouter()
   const close = () => router.back()
 
   return (
     <ModalOverlay onClose={close} variant="sheet" maxWidth={500}>
-      <ChampionEditForm champion={champion} clubs={clubs} onClose={close} />
+      <ChampionEditForm champion={champion} clubs={clubs} pendingEmail={pendingEmail} onClose={close} />
     </ModalOverlay>
   )
 }

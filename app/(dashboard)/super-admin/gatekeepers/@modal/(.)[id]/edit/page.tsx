@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { pendingEmailChange } from '@/lib/email-change.server'
 import { EditGatekeeperModal } from './edit-gatekeeper-modal'
 
 // Tab title while this page or its sheet is open (HMM-508).
@@ -21,6 +22,8 @@ export default async function InterceptedEditGatekeeperPage({ params }: { params
   ])
 
   if (!gatekeeper) notFound()
+  // HMM-571: a sign-in email change still waiting for confirmation.
+  const pendingEmail = await pendingEmailChange(gatekeeper.id)
 
-  return <EditGatekeeperModal gatekeeper={gatekeeper} clubs={clubs ?? []} champions={champions ?? []} />
+  return <EditGatekeeperModal gatekeeper={gatekeeper} clubs={clubs ?? []} champions={champions ?? []} pendingEmail={pendingEmail} />
 }
