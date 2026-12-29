@@ -1,5 +1,6 @@
 'use server'
 
+import { clubMoveError } from '@/lib/club-move.server'
 import { revalidatePath } from 'next/cache'
 import { loginPath } from '@/lib/login-redirect.server'
 import { redirect } from 'next/navigation'
@@ -23,6 +24,8 @@ import { GATEKEEPER_PERMISSIONS, requirePermission } from '@/lib/auth/permission
 import { isEmailAvailable, requestAccountEmailChange } from '@/lib/email-change.server'
 import { dbErrorState, logDbError } from '@/lib/db-errors'
 import { parseNewGatekeeper } from '@/lib/validation/gatekeeper'
+import { editedNameError } from '@/lib/validation/person-name'
+import { endDelegationsForDeactivatedUser, endDelegationsForMovedUser } from '@/lib/delegations.server'
 
 export type GatekeeperActionState = {
   error?: string
@@ -476,17 +479,22 @@ export async function updateGatekeeperAction(
 
   const { data: current } = await supabase
     .from('profiles')
-    .select('version, email, club_id, phone')
+    .select('version, email, club_id, phone, full_name')
     .eq('id', gatekeeperId)
     .single()
 
   if (!current) return { error: 'Gatekeeper not found.' }
   if (current.version !== knownVersion) return { conflict: true }
+  // HMM-565: a changed name follows the name rule, as when adding one.
+  const nameError = editedNameError(fullName, current.full_name)
+  if (nameError) return invalid('full_name', nameError)
 
   // Moving to another club: a Champion can't (own club only); a Super Admin
   // only into an active club.
   if (clubId !== current.club_id) {
     if (!requireClubScope(caller, clubId).ok) return invalid('club_id', 'You can only assign Gatekeepers to your own club.')
+    const moveError = await clubMoveError(supabase, current.club_id, clubId, formData.get('original_club_id'))
+    if (moveError) return invalid('club_id', moveError)
     const { data: club } = await supabase.from('clubs').select('name, is_active').eq('id', clubId).maybeSingle()
     if (!club) return invalid('club_id', 'Club not found.')
     if (!club.is_active) return invalid('club_id', `Club "${club.name}" is currently inactive. Reactivate the club first or assign an active club.`)
@@ -542,6 +550,9 @@ export async function updateGatekeeperAction(
     entityId: gatekeeperId,
     details: { full_name: fullName, club_id: clubId, club_changed: clubId !== current.club_id },
   })
+
+  // HMM-624: delegations stay within one club, so a move ends theirs.
+  if (clubId !== current.club_id) await endDelegationsForMovedUser(gatekeeperId, caller.id)
 
   let emailPending: string | undefined
   if (emailChanged) {
@@ -615,6 +626,11 @@ export async function deactivateGatekeeperAction(
     details: { deactivation_reason: 'manual' },
   })
 
+  // HMM-165 / Story 9.4: a handover this Gatekeeper gave ends now, as it does
+  // for a deactivated Champion. Access already stops at the next check; this
+  // records the end and writes the audit entry.
+  await endDelegationsForDeactivatedUser(gatekeeperId, caller.id)
+
   revalidateGatekeeper(gatekeeperId)
   return { success: true }
 }
@@ -665,6 +681,9 @@ export async function reactivateGatekeeperAction(
     entityId: gatekeeperId,
     details: { confirmed_club_id: confirmedClubId, club_name: club.name },
   })
+
+  // HMM-624: reactivated into another club → delegations they're part of end.
+  if (target.clubId !== confirmedClubId) await endDelegationsForMovedUser(gatekeeperId, caller.id)
 
   revalidateGatekeeper(gatekeeperId)
   return { success: true }

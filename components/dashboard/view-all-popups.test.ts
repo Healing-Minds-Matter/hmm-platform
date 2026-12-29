@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// HMM-456: the three dashboard "All Clubs" pop-ups use the shared pop-up, so
+// HMM-456: the dashboard "All Clubs" pop-up uses the shared pop-up, so
 // Tab stays inside, Esc closes, and focus goes back to the "View all" button.
 import { createElement as h } from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
@@ -7,8 +7,6 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/actions/dashboard', () => ({ getOnboardingProgress: vi.fn() }))
 
-import { BarChartWidget } from './bar-chart-widget'
-import { StackedBarWidget } from './stacked-bar-widget'
 import { OnboardingWidget } from './onboarding-widget'
 
 // jsdom has no layout, so every element reports zero boxes; treat them all as on screen.
@@ -20,13 +18,12 @@ beforeAll(() => {
 afterEach(() => cleanup())
 
 const clubs = Array.from({ length: 12 }, (_, i) => ({ club_id: `c${i}`, club_name: `ZZ Club ${i}`, count: i + 1 }))
-const stacked = clubs.map(c => ({ club_id: c.club_id, club_name: c.club_name, active: c.count, inactive: 1 }))
 
 const key = (k: string, shift = false) => fireEvent.keyDown(document.activeElement ?? document.body, { key: k, shiftKey: shift })
 
+// HMM-509: the two per-club gatekeeper charts were removed from the Dashboard
+// (8210bc5), so only the onboarding pop-up is left to check.
 const cases = [
-  { name: 'Active Gatekeepers by Club', el: () => h(BarChartWidget, { data: clubs }), button: /View all 12 clubs/, title: 'Active Gatekeepers by Club — All Clubs' },
-  { name: 'Gatekeeper Activity by Club', el: () => h(StackedBarWidget, { data: stacked }), button: /View All \(12 clubs\)/, title: 'Gatekeeper Activity by Club — All Clubs' },
   { name: 'Club Onboarding Progress', el: () => h(OnboardingWidget, { initialData: clubs, initialMomChangePct: null }), button: /View all 12 clubs/, title: 'Club Onboarding Progress — All Clubs' },
 ]
 

@@ -47,6 +47,13 @@ export async function typeImpact(supabase: ServerClient, typeId: string) {
     holders: rows.length,
     validNow: rows.filter(r => r.status === 'valid' || r.status === 'expiring_soon').length,
     stopped: rows.filter(r => r.stopped_on).length,
+    // The same current certificates split by status (the type page's bar).
+    byStatus: {
+      valid: rows.filter(r => r.status === 'valid').length,
+      expiringSoon: rows.filter(r => r.status === 'expiring_soon').length,
+      expired: rows.filter(r => r.status === 'expired').length,
+      stopped: rows.filter(r => r.status === 'stopped').length,
+    },
   }
 }
 

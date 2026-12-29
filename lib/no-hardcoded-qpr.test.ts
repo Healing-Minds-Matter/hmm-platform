@@ -8,7 +8,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-const ROOTS = ['app', 'components', 'lib', 'actions']
+const ROOTS = ['app', 'components', 'lib', 'actions', 'emails']
 const ALLOWED = [
   /qpr_session/,                                   // stored event type value
   /EVENTS_CATEGORY = 'Events & QPR Training Sessions'/, // stored permission category
@@ -19,7 +19,8 @@ function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap(name => {
     const path = join(dir, name)
     if (statSync(path).isDirectory()) return sourceFiles(path)
-    return /\.(ts|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name) ? [path] : []
+    // HMM-568: email templates too.
+    return /\.(ts|tsx|html)$/.test(name) && !/\.test\.tsx?$/.test(name) ? [path] : []
   })
 }
 

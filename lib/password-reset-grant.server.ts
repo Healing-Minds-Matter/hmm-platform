@@ -25,6 +25,13 @@ export const RESET_PORTAL_COOKIE = 'hmm_pw_reset_portal'
 // (the link itself expires after 15 minutes — Supabase otp_expiry 900).
 export const RESET_GRANT_MAX_AGE_SECONDS = 30 * 60
 
+// HMM-358: names the session that came from a reset link, for as long as a
+// session can last (12 hours), so /reset-password can tell "this reset link's
+// time ran out" (ask for a new link) from "signed in normally" (use Change
+// password). It only picks which message to show, so it isn't signed.
+export const RESET_SESSION_COOKIE = 'hmm_pw_reset_session'
+export const RESET_SESSION_MAX_AGE_SECONDS = 12 * 60 * 60
+
 /** The page to ask for a new reset link on, for this browser (HMM-539). */
 export async function requestNewLinkPath(problem?: LinkProblem): Promise<string> {
   const store = await cookies()
@@ -41,6 +48,14 @@ export function createResetGrant(sessionId: string): string {
   const issuedAt = Math.floor(Date.now() / 1000)
   const payload = `${sessionId}.${issuedAt}`
   return `${payload}.${sign(payload)}`
+}
+
+/** Did the current session come from a reset-email link (however long ago)? */
+export async function cameFromResetLink(): Promise<boolean> {
+  const supabase = await createClient()
+  const { data } = await supabase.auth.getClaims()
+  const sessionId = data?.claims?.session_id as string | undefined
+  return !!sessionId && (await cookies()).get(RESET_SESSION_COOKIE)?.value === sessionId
 }
 
 // True only if the current request's signed-in session is the one the grant

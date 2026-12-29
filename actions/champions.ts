@@ -1,18 +1,20 @@
 'use server'
 
+import { clubMoveError } from '@/lib/club-move.server'
 import { revalidatePath } from 'next/cache'
 import { loginPath } from '@/lib/login-redirect.server'
 import { redirect } from 'next/navigation'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { writeAuditLog } from '@/lib/audit'
 import { invalid, type FieldErrors } from '@/lib/form-errors'
-import { endDelegationsForDeactivatedUser } from '@/lib/delegations.server'
+import { endDelegationsForDeactivatedUser, endDelegationsForMovedUser } from '@/lib/delegations.server'
 import { createAuthAccount } from '@/lib/create-invited-user'
-import { issueAccountSetupInvite } from '@/lib/account-setup.server'
+import { hasSignedIn, issueAccountSetupInvite } from '@/lib/account-setup.server'
 import { parsePhone } from '@/lib/phone'
 import { checkPhoneAvailable, describePhoneDbError, phoneChanged } from '@/lib/phone-uniqueness.server'
 import { requireRole } from '@/lib/auth/guards.server'
 import { parseCreateChampion } from '@/lib/validation/champion'
+import { editedNameError } from '@/lib/validation/person-name'
 import { isEmailAvailable, requestAccountEmailChange } from '@/lib/email-change.server'
 import { dbErrorState, logDbError } from '@/lib/db-errors'
 
@@ -169,12 +171,17 @@ export async function updateChampionAction(
   // OCC: fetch current profile to check version and detect changes
   const { data: current } = await supabase
     .from('profiles')
-    .select('version, email, club_id, phone, role')
+    .select('version, email, club_id, phone, role, full_name')
     .eq('id', championId)
     .single()
 
   if (!current || current.role !== 'champion') return { error: 'Champion not found.' }
   if (current.version !== knownVersion) return { conflict: true }
+  // HMM-565: a changed name follows the name rule; an unchanged one is kept.
+  const nameError = editedNameError(fullName, current.full_name)
+  if (nameError) return invalid('full_name', nameError)
+  const moveError = await clubMoveError(supabase, current.club_id, clubId, formData.get('original_club_id'))
+  if (moveError) return invalid('club_id', moveError)
   const emailChanged = email !== current.email.toLowerCase()
   if (emailChanged && !(await isEmailAvailable(email, championId))) {
     return invalid('email', 'That email is already used by another account.')
@@ -215,6 +222,9 @@ export async function updateChampionAction(
       club_changed: clubId !== current.club_id,
     },
   })
+
+  // HMM-624: delegations stay within one club, so a move ends theirs.
+  if (clubId !== current.club_id) await endDelegationsForMovedUser(championId, caller.id)
 
   let emailPending: string | undefined
   if (emailChanged) {
@@ -310,7 +320,7 @@ export async function reactivateChampionAction(
   if (!confirmedClubId) return invalid('club_id', 'Club assignment is required.')
   if (!UUID_RE.test(confirmedClubId)) return invalid('club_id', 'Select a valid club.')
   if (!UUID_RE.test(championId ?? '')) return { error: 'Champion not found.' }
-  const { data: target } = await supabase.from('profiles').select('role').eq('id', championId).single()
+  const { data: target } = await supabase.from('profiles').select('role, club_id, deactivated_club_id').eq('id', championId).single()
   if (!target || target.role !== 'champion') return { error: 'Champion not found.' }
 
   // Verify the target club is active
@@ -345,7 +355,45 @@ export async function reactivateChampionAction(
     details: { confirmed_club_id: confirmedClubId, club_name: club.name },
   })
 
+  // HMM-624: reactivated into another club → delegations they're part of end.
+  if ((target.club_id ?? target.deactivated_club_id) !== confirmedClubId) await endDelegationsForMovedUser(championId, caller.id)
+
   revalidatePath(`/super-admin/champions/${championId}`)
   revalidatePath('/super-admin/champions')
+  return { success: true }
+}
+
+/**
+ * HMM-567 (HMM-126 AC-e): send a Champion who has never signed in a new
+ * set-password link. Super Admins only. Earlier links stop working, no
+ * password is shown, and issueAccountSetupInvite writes the audit entry.
+ */
+export async function resendChampionInviteAction(
+  _prev: ChampionActionState,
+  formData: FormData
+): Promise<ChampionActionState> {
+  const championId = formData.get('champion_id') as string
+
+  const guard = await requireRole(['super_admin'], 'Only Super Admins can resend a Champion invite.')
+  if (!guard.ok) {
+    if (guard.reason === 'unauthenticated') redirect(await loginPath())
+    return { error: guard.message }
+  }
+  const { caller } = guard
+
+  if (!UUID_RE.test(championId ?? '')) return { error: 'Champion not found.' }
+  const { data: target } = await caller.supabase.from('profiles').select('role, is_active').eq('id', championId).maybeSingle()
+  if (!target || target.role !== 'champion') return { error: 'Champion not found.' }
+  if (!target.is_active) return { error: 'This Champion is deactivated. Reactivate them first.' }
+
+  const signedIn = await hasSignedIn(championId).catch(() => true)
+  if (signedIn) {
+    return { error: 'This Champion has already signed in, so there’s no invite to resend. If they’ve forgotten their password, they can use “Forgot password?” on the Champion sign-in page.' }
+  }
+
+  const result = await issueAccountSetupInvite({ userId: championId, requestedBy: caller.id })
+  if ('error' in result) return { error: result.error }
+
+  revalidatePath(`/super-admin/champions/${championId}`)
   return { success: true }
 }

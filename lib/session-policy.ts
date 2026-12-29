@@ -12,6 +12,8 @@ export const SESSION_IDLE_TIMEOUT_MS = 30 * 60 * 1000
 export const SESSION_WARNING_MS = 2 * 60 * 1000
 /** Signed out this long after signing in, however active the user is. */
 export const SESSION_MAX_AGE_MS = 12 * 60 * 60 * 1000
+/** HMM-573: the "you'll be signed out at HH:MM" notice shows this long before the 12-hour limit. */
+export const MAX_AGE_NOTICE_MS = 5 * 60 * 1000
 /**
  * The limit for a Champion who ticked "Keep me signed in" (HMM-494): no idle
  * sign-out, and a new sign-in this long after signing in, however often they
@@ -52,6 +54,17 @@ export function idleState(now: number, lastActivityAt: number, signedInAt: numbe
   const idleFor = now - lastActivityAt
   if (idleFor >= SESSION_IDLE_TIMEOUT_MS - SESSION_WARNING_MS) return 'warning'
   return 'active'
+}
+
+/**
+ * HMM-573: when the 12-hour sign-out will happen (ms since epoch) if the
+ * notice is due now, else null. "Keep me signed in" sign-ins have no 12-hour
+ * limit, so never get it; an unknown sign-in time never shows it.
+ */
+export function maxAgeNoticeAt(now: number, signedInAt: number | null, keepSignedIn = false): number | null {
+  if (keepSignedIn || signedInAt === null) return null
+  const end = signedInAt + SESSION_MAX_AGE_MS
+  return now >= end - MAX_AGE_NOTICE_MS && now < end ? end : null
 }
 
 /** Seconds left before the idle sign-out (never negative). */

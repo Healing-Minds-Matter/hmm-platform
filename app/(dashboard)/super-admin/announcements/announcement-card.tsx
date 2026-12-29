@@ -2,6 +2,7 @@ import { formatOrgDate, formatOrgTime } from '@/lib/org-date'
 import Link from 'next/link'
 import { AnnouncementDeleteButton } from './announcement-delete-button'
 import { computeStatus, AUDIENCE_LABEL, PRIORITY_BADGE } from './announcement-status'
+import { announcementPlainText } from '@/lib/announcement-markdown'
 
 export type AnnouncementCardData = {
   id: string
@@ -72,7 +73,7 @@ export function AnnouncementCard({
 
       <div className="flex flex-col gap-1.5">
         <h3 className="text-[18px] font-bold leading-6 text-[#0F172A] font-[family-name:var(--font-jakarta)]">{a.title}</h3>
-        <p className="line-clamp-2 text-[14px] leading-5 text-[#475569]">{a.body}</p>
+        <p className="line-clamp-2 text-[14px] leading-5 text-[#475569]">{announcementPlainText(a.body)}</p>
       </div>
 
       {canManage && (

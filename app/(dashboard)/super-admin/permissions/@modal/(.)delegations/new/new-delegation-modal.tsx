@@ -1,13 +1,15 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { ModalOverlay } from '@/components/modal-overlay'
-import { NewDelegationForm } from '../../../delegations/new/new-delegation-form'
+import { SideSheet } from '@/components/hmm/side-sheet'
+import { DelegationSheetForm } from '../../../delegations/new/delegation-sheet-form'
+import { P } from '../../../perm-ui'
 
 interface UserOption {
   id: string
   full_name: string
   role: string
+  club_id: string | null
 }
 
 export function NewDelegationModal({ users }: { users: UserOption[] }) {
@@ -15,8 +17,8 @@ export function NewDelegationModal({ users }: { users: UserOption[] }) {
   const close = () => router.back()
 
   return (
-    <ModalOverlay onClose={close}>
-      <NewDelegationForm users={users} onClose={close} />
-    </ModalOverlay>
+    <SideSheet title="Create delegation" sub="Let one person borrow another person’s access for a set time." badge={P.swap} onClose={close}>
+      <DelegationSheetForm users={users} onClose={close} />
+    </SideSheet>
   )
 }

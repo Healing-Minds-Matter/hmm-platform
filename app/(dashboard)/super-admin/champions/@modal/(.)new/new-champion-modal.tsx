@@ -11,7 +11,7 @@ export function NewChampionModal({ clubs }: { clubs: Club[] }) {
   const close = () => router.back()
 
   return (
-    <ModalOverlay onClose={close}>
+    <ModalOverlay onClose={close} variant="sheet" maxWidth={500}>
       <CreateChampionForm clubs={clubs} onClose={close} />
     </ModalOverlay>
   )

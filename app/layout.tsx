@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, Inter } from "next/font/google";
 import { connection } from "next/server";
+import { cookies } from "next/headers";
+import { DARK_CLASS, THEME_COOKIE, themeFromCookie } from "@/lib/theme";
 import "./globals.css";
 
 const jakarta = Plus_Jakarta_Sans({
@@ -31,10 +33,12 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   await connection();
+  // Portal redesign: dark unless this browser chose light (lib/theme.ts).
+  const theme = themeFromCookie((await cookies()).get(THEME_COOKIE)?.value);
   return (
     <html
       lang="en"
-      className={`${jakarta.variable} ${inter.variable} h-full antialiased`}
+      className={`${jakarta.variable} ${inter.variable} h-full antialiased${theme === "dark" ? ` ${DARK_CLASS}` : ""}`}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>

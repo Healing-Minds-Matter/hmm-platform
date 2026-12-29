@@ -6,11 +6,13 @@
 import { parsePhone } from '@/lib/phone'
 import type { CsvUpload } from '@/lib/csv'
 import { PROBLEM_COLUMN, type BulkIntent, type BulkRowResult } from '@/lib/bulk-upload'
+import { normaliseDistrict } from '@/lib/districts'
 
 export type ClubInput = {
   name?: string | null
   code?: string | null
   address?: string | null
+  district?: string | null
   contactEmail?: string | null
   contactPhone?: string | null
   description?: string | null
@@ -21,6 +23,7 @@ export type ClubFields = {
   name: string
   club_code: string
   location: string
+  district: string
   description: string | null
   contact_email: string | null
   contact_phone: string | null
@@ -31,7 +34,7 @@ export type ExistingClub = { name: string; club_code: string | null }
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 // `field` names the form input the error belongs to (sheet row 32).
-export type ClubField = 'club_code' | 'name' | 'location' | 'contact_email' | 'contact_phone'
+export type ClubField = 'club_code' | 'name' | 'location' | 'district' | 'contact_email' | 'contact_phone'
 
 export function validateClubFields(input: ClubInput): { club: ClubFields } | { error: string; field: ClubField } {
   const code = input.code?.trim()
@@ -43,23 +46,42 @@ export function validateClubFields(input: ClubInput): { club: ClubFields } | { e
   if (!code) return { error: 'Club code is required.', field: 'club_code' }
   if (!name) return { error: 'Club name is required.', field: 'name' }
   if (!address) return { error: 'Address is required.', field: 'location' }
-  if (contactEmail && !EMAIL_PATTERN.test(contactEmail)) {
-    return { error: 'Enter a valid contact email, e.g. club@example.com.', field: 'contact_email' }
-  }
-  // Same normalising as user phone numbers: local numbers are Sri Lankan.
-  const phone = parsePhone(input.contactPhone)
-  if (!phone.ok) return { error: phone.error, field: 'contact_phone' }
+  // Required for new clubs: it places the club on the dashboard map.
+  if (!input.district?.trim()) return { error: 'District is required.', field: 'district' }
+  const district = normaliseDistrict(input.district)
+  if (!district) return { error: 'Choose one of the 25 Sri Lanka districts or Maldives.', field: 'district' }
+  const contact = validateClubContact(contactEmail, input.contactPhone)
+  if ('error' in contact) return contact
 
   return {
     club: {
       name,
       club_code: code,
       location: address,
+      district,
       description,
-      contact_email: contactEmail,
-      contact_phone: phone.value,
+      contact_email: contact.contact_email,
+      contact_phone: contact.contact_phone,
     },
   }
+}
+
+/**
+ * The contact email and phone checks, shared by creating, editing (HMM-147)
+ * and the CSV upload. Both are optional; the phone is normalised the same way
+ * as user phone numbers (local numbers are Sri Lankan).
+ */
+export function validateClubContact(
+  email: string | null | undefined,
+  phoneInput: string | null | undefined,
+): { contact_email: string | null; contact_phone: string | null } | { error: string; field: ClubField } {
+  const contactEmail = email?.trim() || null
+  if (contactEmail && !EMAIL_PATTERN.test(contactEmail)) {
+    return { error: 'Enter a valid contact email, e.g. club@example.com.', field: 'contact_email' }
+  }
+  const phone = parsePhone(phoneInput)
+  if (!phone.ok) return { error: phone.error, field: 'contact_phone' }
+  return { contact_email: contactEmail, contact_phone: phone.value }
 }
 
 const sameText = (a: string | null, b: string) => a !== null && a.trim().toLowerCase() === b.trim().toLowerCase()
@@ -91,7 +113,7 @@ export function describeClubInsertError(error: { code?: string; message: string 
 // Bulk CSV upload
 // ---------------------------------------------------------------------------
 
-export const CLUB_CSV_COLUMNS = ['name', 'code', 'address', 'contact_email', 'contact_phone', 'description'] as const
+export const CLUB_CSV_COLUMNS = ['name', 'code', 'address', 'district', 'contact_email', 'contact_phone', 'description'] as const
 
 // Shown as soon as a file is chosen, and checked again on the server. The
 // header must match exactly; a trailing "problem" column (from the "Download
@@ -129,7 +151,7 @@ export async function createClubsFromCsv(
   for (const { line, cells } of upload.rows) {
     const inBatch = !lines || lines.has(line)
     if (intent === 'save' && !inBatch) continue
-    const [name, code, address, contactEmail, contactPhone, description] = cells
+    const [name, code, address, district, contactEmail, contactPhone, description] = cells
     const fail = (error: string) => {
       if (inBatch) results.push({ row: line, label: name || '(no name)', status: 'failed', error })
     }
@@ -138,7 +160,7 @@ export async function createClubsFromCsv(
       fail('This row has more columns than the header. Put quotes around any value that contains a comma.')
       continue
     }
-    const checked = validateClubFields({ name, code, address, contactEmail, contactPhone, description })
+    const checked = validateClubFields({ name, code, address, district, contactEmail, contactPhone, description })
     if ('error' in checked) { fail(checked.error); continue }
     const club = checked.club
 

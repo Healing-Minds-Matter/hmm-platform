@@ -10,7 +10,7 @@ export type CsvRows = (string | number)[][]
 
 /** What each list may be filtered by: the same names as its page's address (?q=…&club=…). */
 export const EXPORT_FILTER_KEYS: Record<ExportList, readonly string[]> = {
-  clubs: ['q', 'status'],
+  clubs: ['q', 'status', 'district', 'sort'],
   champions: ['q', 'club', 'status', 'cert', 'cstatus'],
   gatekeepers: ['q', 'club', 'status', 'champion', 'cert', 'cstatus'],
 }
@@ -48,20 +48,23 @@ export type ClubExportRow = {
   name: string
   club_code: string | null
   location: string
+  district: string | null
   is_active: boolean
   gatekeepers: number
   champions: string
   certified_pct: number | null
 }
 
+// The redesigned Clubs list calls an inactive club "Paused".
 export function clubsCsvRows(rows: ClubExportRow[]): CsvRows {
   return [
-    ['Club Name', 'Club Code', 'Location', 'Status', 'Gatekeepers', 'Assigned Champions', 'Certification Readiness (%)'],
+    ['Club Name', 'Club Code', 'Location', 'District', 'Status', 'Gatekeepers', 'Assigned Champions', 'Certification Readiness (%)'],
     ...rows.map(r => [
       r.name,
       r.club_code ?? '',
       r.location,
-      r.is_active ? 'Active' : 'Inactive',
+      r.district ?? '',
+      r.is_active ? 'Active' : 'Paused',
       r.gatekeepers,
       r.champions,
       r.certified_pct === null ? '' : r.certified_pct,

@@ -2,30 +2,30 @@
 
 import { requireRole } from '@/lib/auth/guards.server'
 import { EVENT_CLUBS_EMBED, eventClubsLabel, isEventForClub } from '@/lib/event-clubs'
+import { DEFAULT_EVENTS_FILTER, EVENTS_SHOWN, EVENT_WINDOW_DAYS, type EventsFilter } from '@/lib/dashboard-events'
 import { countOf } from '@/lib/fetch-all-rows'
+import { orgMonthNumber, orgMonthStart } from '@/lib/org-date'
 
-export type BarItem = { club_id: string; club_name: string; count: number; club_location?: string | null }
+export type BarItem = { club_id: string; club_name: string; count: number }
+// Only the older per-club stacked chart (stacked-bar-widget.tsx) uses this; the
+// redesigned dashboard no longer shows that chart (kept for its HMM-456 test).
 export type StackedItem = { club_id: string; club_name: string; active: number; inactive: number }
 export type UpcomingEvent = { id: string; title: string; club_name: string; starts_at: string; type: string; type_description?: string | null }
 export type EventsData = { total: number; events: UpcomingEvent[] }
 export type OnboardingFilter = 'this_month' | 'last_month' | 'this_quarter'
-export type EventsFilter = 'next_7_days' | 'next_30_days' | 'all_upcoming'
+export type { EventsFilter } from '@/lib/dashboard-events'
 
 export type DashboardData = {
-  activeGatekeepersPerClub: BarItem[]
   totalActiveChampions: number
   onboardingProgress: BarItem[]
   onboardingMomChangePct: number | null
-  gatekeeperStatusPerClub: StackedItem[]
   upcomingEvents: EventsData
 }
 
 const EMPTY: DashboardData = {
-  activeGatekeepersPerClub: [],
   totalActiveChampions: 0,
   onboardingProgress: [],
   onboardingMomChangePct: null,
-  gatekeeperStatusPerClub: [],
   upcomingEvents: { total: 0, events: [] },
 }
 
@@ -40,23 +40,25 @@ async function superAdminClient() {
 // period of the same length — used to compute the real "+N% vs last month"
 // comparison. "Current" periods (this_month/this_quarter) run to now, not to
 // the calendar period's end, since they're still in progress.
+// HMM-173: months and quarters are Sri Lanka calendar months (the server runs
+// on UTC, which would start them at 05:30).
 function getPeriodBounds(filter: OnboardingFilter, now: Date) {
   if (filter === 'last_month') {
-    const currentStart = new Date(now.getFullYear(), now.getMonth() - 1, 1)
-    const currentEnd = new Date(now.getFullYear(), now.getMonth(), 1)
-    const prevStart = new Date(now.getFullYear(), now.getMonth() - 2, 1)
+    const currentStart = orgMonthStart(-1, now)
+    const currentEnd = orgMonthStart(0, now)
+    const prevStart = orgMonthStart(-2, now)
     const prevEnd = currentStart
     return { currentStart, currentEnd, prevStart, prevEnd }
   }
   if (filter === 'this_quarter') {
-    const q = Math.floor(now.getMonth() / 3)
-    const currentStart = new Date(now.getFullYear(), q * 3, 1)
-    const prevStart = new Date(now.getFullYear(), (q - 1) * 3, 1)
+    const intoQuarter = (orgMonthNumber(now) - 1) % 3
+    const currentStart = orgMonthStart(-intoQuarter, now)
+    const prevStart = orgMonthStart(-intoQuarter - 3, now)
     const prevEnd = currentStart
     return { currentStart, currentEnd: null, prevStart, prevEnd }
   }
-  const currentStart = new Date(now.getFullYear(), now.getMonth(), 1)
-  const prevStart = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+  const currentStart = orgMonthStart(0, now)
+  const prevStart = orgMonthStart(-1, now)
   const prevEnd = currentStart
   return { currentStart, currentEnd: null, prevStart, prevEnd }
 }
@@ -75,7 +77,7 @@ export async function getDashboardData(): Promise<DashboardData> {
 
   const { data: clubs } = await supabase
     .from('clubs')
-    .select('id, name, location')
+    .select('id, name')
     .eq('is_active', true)
 
   const activeClubs = clubs ?? []
@@ -85,9 +87,13 @@ export async function getDashboardData(): Promise<DashboardData> {
   const nameById = Object.fromEntries(activeClubs.map(c => [c.id, c.name]))
 
   const now = new Date()
-  const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString()
-  const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString()
-  const in30Days = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString()
+  const thisMonthStart = orgMonthStart(0, now).toISOString()
+  const lastMonthStart = orgMonthStart(-1, now).toISOString()
+  // First load of Upcoming events uses the widget's default range.
+  const defaultDays = EVENT_WINDOW_DAYS[DEFAULT_EVENTS_FILTER]
+  const eventsUntil = defaultDays === null ? null : new Date(now.getTime() + defaultDays * 24 * 60 * 60 * 1000).toISOString()
+  let eventsQuery = supabase.from('events').select(`id, title, starts_at, type, type_description, ${EVENT_CLUBS_EMBED}`).gt('starts_at', now.toISOString()).eq('is_cancelled', false).order('starts_at', { ascending: true })
+  if (eventsUntil) eventsQuery = eventsQuery.lte('starts_at', eventsUntil)
 
   // Gatekeepers per club, counted by the database: loading the rows would stop
   // at 1,000 (HMM-442).
@@ -99,26 +105,20 @@ export async function getDashboardData(): Promise<DashboardData> {
     { count: lastMonthGkCount },
     { data: events },
   ] = await Promise.all([
-    Promise.all(clubIds.map(async clubId => {
-      const [active, inactive, newThisMonth] = await Promise.all([
-        gatekeepers(clubId).eq('is_active', true),
-        gatekeepers(clubId).eq('is_active', false),
-        gatekeepers(clubId).gte('created_at', thisMonthStart),
-      ])
-      return { clubId, active: countOf(active), inactive: countOf(inactive), newThisMonth: countOf(newThisMonth) }
-    })),
+    // Only "new this month" is needed: the per-club active/inactive charts were
+    // removed in the redesign.
+    Promise.all(clubIds.map(async clubId => ({
+      clubId,
+      newThisMonth: countOf(await gatekeepers(clubId).gte('created_at', thisMonthStart)),
+    }))),
     supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'champion').eq('is_active', true).in('club_id', clubIds),
     supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'gatekeeper').in('club_id', clubIds).gte('created_at', lastMonthStart).lt('created_at', thisMonthStart),
-    supabase.from('events').select(`id, title, starts_at, type, type_description, ${EVENT_CLUBS_EMBED}`).gt('starts_at', now.toISOString()).eq('is_cancelled', false).order('starts_at', { ascending: true }).lte('starts_at', in30Days),
+    eventsQuery,
   ])
 
-  const activeGkByClub: Record<string, number> = {}
-  const inactiveGkByClub: Record<string, number> = {}
   const newGkByClub: Record<string, number> = {}
   let newGkTotal = 0
   for (const c of perClub) {
-    activeGkByClub[c.clubId] = c.active
-    inactiveGkByClub[c.clubId] = c.inactive
     newGkByClub[c.clubId] = c.newThisMonth
     newGkTotal += c.newThisMonth
   }
@@ -127,10 +127,6 @@ export async function getDashboardData(): Promise<DashboardData> {
   const eventList = (events ?? []).filter(e => isEventForClub(e, clubIds))
 
   return {
-    activeGatekeepersPerClub: activeClubs
-      .map(c => ({ club_id: c.id, club_name: c.name, club_location: c.location, count: activeGkByClub[c.id] ?? 0 }))
-      .sort((a, b) => b.count - a.count),
-
     totalActiveChampions: champCount ?? 0,
 
     onboardingProgress: activeClubs
@@ -139,18 +135,9 @@ export async function getDashboardData(): Promise<DashboardData> {
 
     onboardingMomChangePct: momChange(newGkTotal, lastMonthGkCount ?? 0),
 
-    gatekeeperStatusPerClub: activeClubs
-      .map(c => ({
-        club_id: c.id,
-        club_name: c.name,
-        active: activeGkByClub[c.id] ?? 0,
-        inactive: inactiveGkByClub[c.id] ?? 0,
-      }))
-      .sort((a, b) => (b.active + b.inactive) - (a.active + a.inactive)),
-
     upcomingEvents: {
       total: eventList.length,
-      events: eventList.slice(0, 3).map(e => ({
+      events: eventList.slice(0, EVENTS_SHOWN).map(e => ({
         id: e.id,
         title: e.title,
         club_name: eventClubsLabel(e, nameById),
@@ -229,11 +216,9 @@ export async function getUpcomingEvents(filter: EventsFilter): Promise<EventsDat
     .eq('is_cancelled', false)
     .order('starts_at', { ascending: true })
 
-  if (filter === 'next_7_days') {
-    const end = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000)
-    query = query.lte('starts_at', end.toISOString())
-  } else if (filter === 'next_30_days') {
-    const end = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)
+  const days = EVENT_WINDOW_DAYS[filter]
+  if (days !== null) {
+    const end = new Date(now.getTime() + days * 24 * 60 * 60 * 1000)
     query = query.lte('starts_at', end.toISOString())
   }
 
@@ -243,7 +228,7 @@ export async function getUpcomingEvents(filter: EventsFilter): Promise<EventsDat
 
   return {
     total: eventList.length,
-    events: eventList.slice(0, 3).map(e => ({
+    events: eventList.slice(0, EVENTS_SHOWN).map(e => ({
       id: e.id,
       title: e.title,
       club_name: eventClubsLabel(e, nameById),

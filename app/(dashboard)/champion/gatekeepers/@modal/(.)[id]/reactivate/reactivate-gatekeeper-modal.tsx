@@ -1,10 +1,10 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { ModalOverlay } from '@/components/modal-overlay'
-import { ReactivateGatekeeperForm } from '@/app/(dashboard)/super-admin/gatekeepers/[id]/reactivate/reactivate-gatekeeper-form'
+import { ChampionSheet } from '@/components/champion-gatekeepers/panel-ui'
+import { ReactivateGatekeeperForm } from '../../../[id]/reactivate/reactivate-gatekeeper-form'
 
-interface Gatekeeper { id: string; full_name: string; email: string; club_id: string | null }
+interface Gatekeeper { id: string; full_name: string; email: string; gatekeeper_code: string | null; club_id: string | null }
 interface Club { id: string; name: string; is_active?: boolean }
 
 export function ReactivateGatekeeperModal({
@@ -20,8 +20,8 @@ export function ReactivateGatekeeperModal({
   const close = () => router.back()
 
   return (
-    <ModalOverlay onClose={close}>
+    <ChampionSheet onClose={close}>
       <ReactivateGatekeeperForm gatekeeper={gatekeeper} currentClub={currentClub} activeClubs={activeClubs} onClose={close} />
-    </ModalOverlay>
+    </ChampionSheet>
   )
 }

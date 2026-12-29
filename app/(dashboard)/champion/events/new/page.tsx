@@ -1,7 +1,8 @@
 import { redirect } from 'next/navigation'
 import { loginPath } from '@/lib/login-redirect.server'
 import { createClient } from '@/lib/supabase/server'
-import { CreateEventForm } from '@/app/(dashboard)/super-admin/events/create-event-form'
+import { mayScheduleEvents } from '@/lib/champion/permissions.server'
+import { ChampionEventSheetStandalone, NoEventPermissionStandalone } from '../event-sheet'
 
 export const metadata = { title: 'Schedule Event — HMM Champion' }
 
@@ -16,13 +17,11 @@ export default async function NewChampionEventPage() {
     .eq('id', user.id)
     .single()
   if (!profile?.club_id) redirect('/champion')
+  if (!(await mayScheduleEvents(supabase))) return <NoEventPermissionStandalone />
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const club = profile.clubs as any
 
-  return (
-    <div className="flex justify-center p-8 max-sm:p-4">
-      <CreateEventForm clubs={[]} ownClub={{ id: club.id, name: club.name }} fallbackPath="/champion/events" />
-    </div>
-  )
+  // Opened directly (a link or a reload): the sheet, as a card on the page.
+  return <ChampionEventSheetStandalone ownClub={{ id: club.id, name: club.name }} />
 }

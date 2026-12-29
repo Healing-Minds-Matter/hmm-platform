@@ -18,6 +18,21 @@ export type CatalogRow = {
   restricted_to: string | null
 }
 
+/**
+ * W5 (Tech Lead review, 28 Dec 2026): switches nothing checks yet: no web,
+ * app or database rule reads them. They're hidden from every Permissions
+ * screen until the feature behind each one exists, so nobody turns one off
+ * and expects it to block something. Their stored settings are kept.
+ */
+export const NOT_IN_USE: readonly string[] = [
+  'mark_attendance_badges',
+  'register_for_training',
+  'download_facilitator_kits',
+  'view_club_announcements',
+  'view_event_calendar',
+]
+export const inUse = (key: string) => !NOT_IN_USE.includes(key)
+
 /** Stored category text for the certification keys (permission_catalog.category). */
 export const CERTIFICATIONS_CATEGORY = 'Certifications'
 

@@ -3,6 +3,9 @@ import { createClient } from '@/lib/supabase/server'
 import { loadResourceCategories } from '@/lib/resource-categories.server'
 import { EditResourceModal } from './edit-resource-modal'
 
+// Tab title while this page or its sheet is open (HMM-508).
+export const metadata = { title: 'Edit Resource — HMM Super Admin' }
+
 export default async function InterceptedEditResourcePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const supabase = await createClient()

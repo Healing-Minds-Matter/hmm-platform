@@ -8,6 +8,6 @@ export const CHAMPION_EMAIL_LOCKED =
 
 // Review Finding 3: Gatekeepers registered with "send later" (no welcome email yet).
 export const SEND_LATER_DONE =
-  'Gatekeeper registered. No email has been sent yet. When they’re ready, open their page and press “Send Welcome Email” — it emails them a link to set their own password.'
+  'Gatekeeper registered. No email has been sent yet. When they’re ready, open their page and press “Resend welcome email”: it emails them a link to set their own password.'
 export const BULK_SEND_LATER_NOTE =
   'No email sent yet. Send it from their page when they’re ready.'

@@ -40,13 +40,18 @@ function readFields(formData: FormData) {
   const audience    = (formData.get('audience') as string | null) || 'all'
   const clubChoice  = readClubChoice(formData) // "Specific Cohort" only
   const recipientIds = readRecipientIds(formData)
+  // HMM-W1: explicit choice from the form. Missing (older form) = decided by
+  // whether anyone was picked, as before.
+  const modeRaw     = formData.get('people_mode')
+  const peopleMode  = modeRaw === 'chosen' || modeRaw === 'everyone' ? modeRaw : null
   const intent      = (formData.get('intent') as string | null) || 'publish'
   const isPinned    = formData.get('is_pinned') ? true : false
 
-  return { title, body, scheduleMode, publishDate, publishTime, expiryDate, expiryTime, priority, audience, clubChoice, recipientIds, intent, isPinned }
+  return { title, body, scheduleMode, publishDate, publishTime, expiryDate, expiryTime, priority, audience, clubChoice, recipientIds: peopleMode === 'everyone' ? [] : recipientIds, peopleMode, intent, isPinned }
 }
 
 type Fields = ReturnType<typeof readFields>
+const MSG_PICK_SOMEONE = 'Pick at least one person, or choose Everyone.'
 type Failure = { error: string; fieldErrors?: FieldErrors }
 const fieldFail = (field: string, error: string): Failure => ({ error, fieldErrors: { [field]: error } })
 
@@ -55,6 +60,7 @@ function validate(fields: Fields): Failure | null {
   if (!fields.body) return fieldFail('body', 'Content is required.')
   if (!PRIORITIES.includes(fields.priority)) return fieldFail('priority', 'Choose a priority level.')
   if (!AUDIENCES.includes(fields.audience)) return fieldFail('audience', 'Choose who the announcement is for.')
+  if (fields.peopleMode === 'chosen' && fields.recipientIds.length === 0) return fieldFail('recipient_ids', MSG_PICK_SOMEONE)
   return null
 }
 
@@ -94,7 +100,8 @@ function describeSaveError(error: { code?: string; message?: string }): Failure 
   if (message.includes('row-level security')) return { error: "You don't have permission to do that for this announcement or club." }
   if (/expiry date and time/.test(message)) return fieldFail('expiry_date', message)
   if (/publication time/.test(message)) return fieldFail('publish_time', message)
-  if (/pick must be an active/.test(message)) return fieldFail('recipient_ids', message)
+  if (/pick must be an active|Pick at least one person/.test(message)) return fieldFail('recipient_ids', message)
+  if (/own club/.test(message)) return { error: message }
   if (/at least one club/.test(message)) return fieldFail('club_ids', message)
   // Our own rule messages pass through; Postgres's own wording never does (Review Finding 13a).
   return { error: describeDbError(error, { fallback: 'The announcement could not be saved. Please try again.' }).message }
@@ -122,6 +129,10 @@ async function save(
     p_is_all_clubs: scope.allClubs,
     p_club_ids: scope.clubIds,
     p_recipient_ids: scope.recipientIds,
+    // Chosen people only applies to "Specific Cohort" with clubs picked.
+    p_for_chosen_people: scope.audience === 'specific_clubs' && !scope.allClubs
+      ? (fields.peopleMode === null ? scope.recipientIds.length > 0 : fields.peopleMode === 'chosen')
+      : false,
   })
 }
 
@@ -246,13 +257,19 @@ export async function listCohortPeopleAction(clubIds: string[]): Promise<{ id: s
   const scopeIds = caller.role === 'champion' ? (caller.club_id ? [caller.club_id] : []) : clubIds.slice(0, 200)
   if (!scopeIds.length) return []
   const db = caller.role === 'champion' ? createAdminClient() : supabase
-  const { data } = await db
+  const { data, error } = await db
     .from('profiles')
     .select('id, full_name, role, club_id')
     .in('club_id', scopeIds)
     .in('role', ['champion', 'gatekeeper'])
     .eq('is_active', true)
     .order('full_name')
+  // HMM-W1: a failed load must not look like "nobody to pick": the picker
+  // shows its error instead.
+  if (error) {
+    logDbError('listCohortPeopleAction', error)
+    throw new Error("Couldn't load the people in these clubs.")
+  }
   return (data ?? []) as { id: string; full_name: string; role: string; club_id: string }[]
 }
 

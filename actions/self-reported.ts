@@ -13,6 +13,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { requireUser } from '@/lib/auth/guards.server'
 import { todayDateString } from '@/lib/org-date'
 import { ATTACHMENT_CONTENT_TYPES, attachmentContentError, checkAttachment, describeCertError } from '@/lib/certificates'
+import { signAttachmentUpload, verifyUploadedAttachment, type AttachmentMeta } from '@/lib/certificate-attachment.server'
 import { validateSelfRemoval, validateSelfReported } from '@/lib/self-reported'
 import type { CertActionState } from '@/actions/certificates'
 
@@ -50,6 +51,9 @@ async function signedInClient(): Promise<ServerClient | { error: string }> {
 }
 
 async function uploadOwn(supabase: ServerClient, userId: string, formData: FormData): Promise<{ path: string | null } | { error: string }> {
+  // HMM-559: the browser already uploaded it (any size up to 10 MB).
+  const uploadedPath = formData.get('attachment_path')
+  if (typeof uploadedPath === 'string' && uploadedPath) return verifyUploadedAttachment(uploadedPath, `self/${userId}`)
   const file = formData.get('attachment') as File | null
   const checked = checkAttachment(file && typeof file === 'object' ? file : null)
   if (!checked) return { path: null }
@@ -63,6 +67,16 @@ async function uploadOwn(supabase: ServerClient, userId: string, formData: FormD
     return { error: (error.message ?? '').includes('row-level security') ? 'You don’t have permission to add certifications.' : 'The attachment couldn’t be uploaded. Please try again.' }
   }
   return { path }
+}
+
+// HMM-559: a one-time upload address for the signed-in holder's own file.
+export async function startSelfReportedUploadAction(meta: AttachmentMeta): Promise<{ path: string; token: string } | { error: string }> {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Please sign in again.' }
+  const { data: allowed } = await supabase.rpc('cert_can', { p_permission: 'certifications.self.manage' })
+  if (allowed !== true) return { error: 'You don’t have permission to add certifications.' }
+  return signAttachmentUpload(`self/${user.id}`, meta)
 }
 
 async function deleteFile(path: string | null) {

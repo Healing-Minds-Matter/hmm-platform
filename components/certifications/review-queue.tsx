@@ -3,6 +3,9 @@
 // Everything. RLS decides the scope (Super Admins: everyone's; Champions: their
 // own club's Gatekeepers); the viewer's own are left out, since nobody reviews
 // their own. Used by both portals.
+//
+// theme: 'hmm' on redesigned pages (follows light/dark mode, pop-ups included);
+// the default 'classic' keeps the old look for every other caller.
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -10,6 +13,7 @@ import { todayDateString } from '@/lib/org-date'
 import { certCan } from '@/lib/certifications.server'
 import { FILTER_STATE, REVIEW_FILTERS, SELF_REPORTED_COLUMNS, type ReviewFilter, type SelfReportedRow } from '@/lib/self-reported'
 import { SelfReportedList } from '@/components/certifications/self-reported-list'
+import type { CertTheme } from '@/components/certifications/cert-ui'
 
 // The list only needs the certification itself, not the joined holder.
 function withoutHolder<T extends { holder: unknown }>(row: T): Omit<T, 'holder'> {
@@ -20,14 +24,15 @@ function withoutHolder<T extends { holder: unknown }>(row: T): Omit<T, 'holder'>
 
 type Holder = { id: string; full_name: string; role: string; clubs: { name: string } | { name: string }[] | null }
 
-export async function ReviewQueue({ portal, filter }: { portal: 'super_admin' | 'champion'; filter: ReviewFilter }) {
+export async function ReviewQueue({ portal, filter, theme = 'classic' }: { portal: 'super_admin' | 'champion'; filter: ReviewFilter; theme?: CertTheme }) {
+  const hmm = theme === 'hmm'
   const supabase = await createClient()
   const base = portal === 'super_admin' ? '/super-admin/certifications/reviews' : '/champion/certifications/reviews'
   const { data: { user } } = await supabase.auth.getUser()
   const [view, verify, reviewRemove] = await Promise.all(
     ['certifications.review.view', 'certifications.review.verify', 'certifications.review.remove'].map(p => certCan(supabase, p)))
   if (!view) {
-    return <div className="rounded-[12px] border border-[#E2E8F0] bg-white p-12 text-center text-sm text-[#64748B]">You don’t have permission to review certifications.</div>
+    return <div className={hmm ? 'rounded-[14px] border border-hmm-line bg-hmm-inset p-12 text-center text-sm text-hmm-muted' : 'rounded-[12px] border border-[#E2E8F0] bg-white p-12 text-center text-sm text-[#64748B]'}>You don’t have permission to review certifications.</div>
   }
 
   const [{ data }, { data: counts }] = await Promise.all([
@@ -76,15 +81,22 @@ export async function ReviewQueue({ portal, filter }: { portal: 'super_admin' | 
             key={f.key}
             href={f.key === 'waiting' ? base : `${base}?show=${f.key}`}
             aria-current={f.key === filter ? 'page' : undefined}
+            // Redesigned pages: a filter changes the address in place and keeps
+            // the page where it is (router.replace with scroll: false).
+            {...(hmm ? { replace: true, scroll: false } : {})}
             className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
-              f.key === filter ? 'border-[#022C51] bg-[#022C51] text-white' : 'border-[#E2E8F0] bg-white text-[#475569] hover:bg-[#F1F5F9]'
+              hmm
+                ? `focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus ${
+                    f.key === filter ? 'border-hmm-amber bg-hmm-amber-tint text-hmm-amber-ink' : 'border-hmm-line-strong text-hmm-ink-2 hover:bg-hmm-subtle hover:text-hmm-ink'
+                  }`
+                : f.key === filter ? 'border-[#022C51] bg-[#022C51] text-white' : 'border-[#E2E8F0] bg-white text-[#475569] hover:bg-[#F1F5F9]'
             }`}
           >
             {f.label} ({tally[f.key]})
           </Link>
         ))}
       </nav>
-      <div className="rounded-2xl bg-white p-6 max-sm:p-4">
+      <div className={hmm ? undefined : 'rounded-2xl bg-white p-6 max-sm:p-4'}>
         <SelfReportedList
           rows={rows.map(withoutHolder)}
           perms={{ self: false, verify, reviewRemove }}
@@ -92,6 +104,7 @@ export async function ReviewQueue({ portal, filter }: { portal: 'super_admin' | 
           today={todayDateString()}
           holders={holders}
           emptyText={filter === 'waiting' ? 'Nothing is waiting for review.' : 'Nothing to show.'}
+          theme={theme}
         />
       </div>
     </div>

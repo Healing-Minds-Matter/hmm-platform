@@ -1,6 +1,11 @@
-import { RoleDefaultToggle } from './role-default-toggle'
+import Link from 'next/link'
+import type { CSSProperties, ReactNode } from 'react'
+import { Icon } from '@/components/hmm/ui'
 import { CATEGORY_DISPLAY_TITLES, EVENTS_CATEGORY } from '@/lib/access-list'
 import { CERTIFICATIONS_CATEGORY, SUPER_ADMIN_ONLY_REASON } from '@/lib/permissions-catalog'
+import { RoleDefaultToggle } from './role-default-toggle'
+import { P } from './perm-ui'
+import { FOCUS_RING, plural, tabHref, type Badges, type Role } from './permissions-view'
 
 export type ModuleItem = {
   key: string
@@ -8,65 +13,67 @@ export type ModuleItem = {
   description: string
   restrictedTo: string | null
   isEnabled: boolean
-  deniedOverrideCount: number
-  grantedOverrideCount: number
+  badges: Badges
 }
 
 // Stored event-permission category; shown with its display title (lib/access-list.ts).
 export { EVENTS_CATEGORY }
 
-const CATEGORY_META: Record<string, { icon: string; blurb: string; title?: string }> = {
+const CATEGORY_META: Record<string, { icon: ReactNode; blurb: string; title?: string }> = {
   'Community & Gatekeeper Management': {
-    icon: '/icons/permissions/module-community.svg',
+    icon: P.community,
     blurb: 'Controls who can onboard and organize youth gatekeeper members.',
   },
   [EVENTS_CATEGORY]: {
     title: CATEGORY_DISPLAY_TITLES[EVENTS_CATEGORY],
-    icon: '/icons/permissions/module-events.svg',
+    icon: P.events,
     blurb: 'Scheduling resilience workshops and recording participant attendance.',
   },
   'Club Communications & Broadcasts': {
-    icon: '/icons/permissions/module-comms.svg',
+    icon: P.comms,
     blurb: 'Managing notifications and public updates sent to club members.',
   },
   'Learning Resources & Library': {
-    icon: '/icons/permissions/module-resources.svg',
+    icon: P.library,
     blurb: 'Access to clinical guides, slide presentations, and training handouts.',
   },
   // Story 10.15. Champions act only on Gatekeepers in their own club (enforced by the database).
   [CERTIFICATIONS_CATEGORY]: {
-    icon: '/icons/permissions/module-certifications.svg',
+    icon: P.cert,
     blurb: 'Certification types, official and self-reported certificates. Champions act only on their own club’s Gatekeepers.',
   },
 }
 
-function ItemBadge({ item }: { item: ModuleItem }) {
-  if (item.restrictedTo) {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-medium text-[#475569]">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/icons/permissions/lock.svg" alt="" width={8} height={10.5} />
-        {item.restrictedTo === 'super_admin' ? 'Super Admin Only' : `${item.restrictedTo} only`}
-      </span>
-    )
-  }
-  if (item.deniedOverrideCount > 0) {
-    return (
-      <span className="rounded-full border border-[#FECDD3] bg-[#FFF1F2] px-[9px] py-[3px] text-[11px] font-semibold text-[#9F1239]">
-        {item.deniedOverrideCount} User Restricted
-      </span>
-    )
-  }
-  if (item.grantedOverrideCount > 0) {
-    return (
-      <span className="rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-[9px] py-[3px] text-[11px] font-semibold text-[#92400E]">
-        {item.grantedOverrideCount} User Exception Active
-      </span>
-    )
-  }
+const BADGE = 'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-[3px] text-[11.5px] font-semibold'
+
+function RowBadges({ item, role }: { item: ModuleItem; role: Role }) {
+  const b = item.badges
+  if (!b.superAdminOnly && !b.exceptions && !b.groups) return null
   return (
-    <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-medium text-[#475569]">
-      Standard Default
+    <span className="flex flex-wrap gap-1.5">
+      {b.superAdminOnly && (
+        <span className={`${BADGE} text-hmm-ink-2 shadow-[inset_0_0_0_1px_var(--hmm-line-strong)]`}>
+          <Icon className="h-3 w-3">{P.lock}</Icon>Super Admin only
+        </span>
+      )}
+      {b.exceptions > 0 && (
+        <Link
+          href={tabHref('/super-admin/permissions/exceptions', { q: item.label })}
+          aria-label={`${plural(b.exceptions, 'exception')} for ${role === 'champion' ? 'Champions' : 'Gatekeepers'} on ${item.label}${b.denied ? `, ${b.denied} denying it` : ''}. Show them`}
+          className={`${BADGE} bg-hmm-amber-tint text-hmm-amber-ink hover:underline ${FOCUS_RING}`}
+        >
+          {plural(b.exceptions, 'exception')}
+        </Link>
+      )}
+      {b.groups > 0 && (
+        <Link
+          href={tabHref('/super-admin/permissions/groups', { q: item.label })}
+          aria-label={`${plural(b.groups, 'active group')} with ${role === 'champion' ? 'Champion' : 'Gatekeeper'} members set ${item.label}. Show them`}
+          className={`${BADGE} bg-hmm-navy-soft text-hmm-link hover:underline ${FOCUS_RING}`}
+        >
+          {plural(b.groups, 'group')}
+        </Link>
+      )}
     </span>
   )
 }
@@ -76,57 +83,45 @@ export function ModuleCard({
   items,
   role,
   loadError = false,
+  delay = 0,
 }: {
   category: string
   items: ModuleItem[]
-  role: 'champion' | 'gatekeeper'
+  role: Role
   /** The permission list couldn't be loaded: say so instead of showing an empty card. */
   loadError?: boolean
+  delay?: number
 }) {
-  const meta = CATEGORY_META[category] ?? { icon: '/icons/permissions/module-community.svg', blurb: '' }
+  const meta = CATEGORY_META[category] ?? { icon: P.shield, blurb: '' }
   const enabledCount = items.filter(i => i.isEnabled).length
   const headingId = `module-${category.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
 
   return (
-    <section aria-labelledby={headingId} className="w-full overflow-hidden rounded-[10px] border border-[#E2E8F0] bg-white">
-      <div className="flex items-center justify-between gap-3 border-b border-[#E2E8F0] bg-[rgba(248,250,252,0.7)] px-4 py-4">
-        <div className="flex items-center gap-2.5">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-[6px] bg-[rgba(204,251,241,0.7)]">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={meta.icon} alt="" className="max-h-[16px] max-w-[18px]" />
-          </div>
-          <div>
-            <h3 id={headingId} className="text-[14px] font-bold text-[#0F172A]">{meta.title ?? category}</h3>
-            <p className="text-[12px] text-[#64748B]">{meta.blurb}</p>
-          </div>
+    <section aria-labelledby={headingId} className="hmm-card hmm-rise min-w-0 overflow-hidden hover:transform-none!" style={{ '--d': `${delay}ms` } as CSSProperties}>
+      <div className="flex items-center gap-2.5 border-b border-hmm-line px-5 py-3.5 max-sm:px-4">
+        <span aria-hidden="true" className="grid h-7 w-7 flex-none place-items-center rounded-lg bg-hmm-amber-tint text-hmm-amber-ink"><Icon>{meta.icon}</Icon></span>
+        <div className="min-w-0 flex-1">
+          <h2 id={headingId} className="m-0 font-[family-name:var(--font-inter)]! text-[11.5px] font-bold! uppercase tracking-[0.08em]! text-hmm-muted">{meta.title ?? category}</h2>
+          {meta.blurb && <p className="m-0 text-[12.5px] text-hmm-ink-2">{meta.blurb}</p>}
         </div>
-        <span className="whitespace-nowrap text-[12px] font-medium text-[#64748B]">
-          {enabledCount} of {items.length} Enabled
-        </span>
+        {items.length > 0 && <span className="flex-none whitespace-nowrap text-[12px] font-medium text-hmm-muted">{enabledCount} of {items.length} on</span>}
       </div>
-      <div className="w-full">
-        {items.length === 0 && (
-          <p role={loadError ? 'alert' : undefined} className={`p-4 text-[13px] ${loadError ? 'text-[#B91C1C]' : 'text-[#64748B]'}`}>
-            {loadError
-              ? 'These permissions couldn’t be loaded. Please refresh the page and try again.'
-              : 'No permissions in this module yet.'}
-          </p>
-        )}
+      {items.length === 0 && (
+        <p role={loadError ? 'alert' : undefined} className={`m-0 px-5 py-4 text-[13px] ${loadError ? 'text-hmm-err' : 'text-hmm-muted'}`}>
+          {loadError ? 'These permissions couldn’t be loaded. Please refresh the page and try again.' : 'No permissions in this module yet.'}
+        </p>
+      )}
+      <ul className="m-0 list-none p-0">
         {items.map((item, i) => (
-          <div
-            key={item.key}
-            className={`flex w-full items-center justify-between gap-3 p-4 ${i > 0 ? 'border-t border-[#F1F5F9]' : ''}`}
-          >
-            <div className="flex min-w-0 flex-col">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="text-[14px] font-semibold text-[#1E293B]">{item.label}</span>
-                <ItemBadge item={item} />
-              </div>
-              <p className="mt-0.5 text-[12px] leading-4 text-[#64748B]">{item.description}</p>
+          <li key={item.key} className={`flex items-center gap-4 px-5 py-4 max-sm:flex-wrap max-sm:gap-x-3 max-sm:gap-y-2 max-sm:px-4 ${i > 0 ? 'border-t border-hmm-line' : ''}`}>
+            <div className="flex min-w-0 flex-1 flex-col gap-[3px] max-sm:basis-[calc(100%-60px)]">
+              <b className="text-[13.5px] font-semibold text-hmm-ink">{item.label}</b>
+              {item.description && <small className="text-[12.5px] leading-[1.45] text-hmm-muted">{item.description}</small>}
               {item.restrictedTo === 'super_admin' && (
-                <p id={`${item.key}-locked`} className="mt-1 text-[12px] leading-4 text-[#475569]">{SUPER_ADMIN_ONLY_REASON}</p>
+                <small id={`${item.key}-locked`} className="text-[12px] leading-4 text-hmm-ink-2">{SUPER_ADMIN_ONLY_REASON}</small>
               )}
             </div>
+            <span className="flex justify-end max-sm:order-3 max-sm:w-full max-sm:justify-start"><RowBadges item={item} role={role} /></span>
             {item.restrictedTo ? (
               // Locked off: a switch that can't be changed, read out with its reason (Story 10.15 Sc02).
               <span
@@ -136,16 +131,16 @@ export function ModuleCard({
                 aria-label={`${item.label} (locked)`}
                 aria-describedby={item.restrictedTo === 'super_admin' ? `${item.key}-locked` : undefined}
                 title={item.restrictedTo === 'super_admin' ? SUPER_ADMIN_ONLY_REASON : `Reserved for ${item.restrictedTo.replace('_', ' ')}`}
-                className="relative inline-flex h-6 w-11 shrink-0 cursor-not-allowed items-center rounded-full bg-[#E2E8F0] opacity-60"
+                className="relative inline-flex h-[26px] w-11 flex-none cursor-not-allowed items-center rounded-full bg-hmm-line-strong opacity-50"
               >
-                <span className="inline-block h-5 w-5 translate-x-0.5 rounded-full bg-white" />
+                <span aria-hidden="true" className="inline-block h-5 w-5 translate-x-[3px] rounded-full bg-white" />
               </span>
             ) : (
               <RoleDefaultToggle key={role} role={role} permission={item.key} label={item.label} initialEnabled={item.isEnabled} />
             )}
-          </div>
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   )
 }

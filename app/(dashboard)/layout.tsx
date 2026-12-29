@@ -1,4 +1,6 @@
 import { redirect } from 'next/navigation'
+import { cookies } from 'next/headers'
+import { SIDEBAR_COOKIE, THEME_COOKIE, sidebarCollapsedFromCookie, themeFromCookie } from '@/lib/theme'
 import { createClient } from '@/lib/supabase/server'
 import { DashboardClientLayout } from '@/components/dashboard-client-layout'
 import { loadBell } from '@/lib/notifications.server'
@@ -31,8 +33,20 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // For the session limits in the browser (lib/session-policy.ts).
   const { signedInAt, keepSignedIn } = await currentSignIn(supabase, profile.role)
 
+  // Portal redesign: remembered choices, read here so the first render matches.
+  const jar = await cookies()
+  const theme = themeFromCookie(jar.get(THEME_COOKIE)?.value)
+  const sidebarCollapsed = sidebarCollapsedFromCookie(jar.get(SIDEBAR_COOKIE)?.value)
+
   return (
-    <DashboardClientLayout profile={profile} bell={bell} signedInAt={signedInAt} keepSignedIn={keepSignedIn}>
+    <DashboardClientLayout
+      profile={profile}
+      bell={bell}
+      signedInAt={signedInAt}
+      keepSignedIn={keepSignedIn}
+      initialTheme={theme}
+      initialSidebarCollapsed={sidebarCollapsed}
+    >
       {children}
     </DashboardClientLayout>
   )

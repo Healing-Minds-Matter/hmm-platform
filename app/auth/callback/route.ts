@@ -6,6 +6,8 @@ import { safeNextPath } from '@/lib/auth/safe-next'
 import {
   RESET_GRANT_COOKIE,
   RESET_GRANT_MAX_AGE_SECONDS,
+  RESET_SESSION_COOKIE,
+  RESET_SESSION_MAX_AGE_SECONDS,
   createResetGrant,
   requestNewLinkPath,
 } from '@/lib/password-reset-grant.server'
@@ -14,11 +16,17 @@ import {
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url)
   const code = searchParams.get('code')
+  // HMM-354: a one-time token from the email template
+  // ({{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=recovery). It lasts
+  // the full Email OTP Expiration (15 minutes) and works in any browser,
+  // unlike the PKCE code, whose sign-in step Supabase ends after 5 minutes.
+  // Only password-reset tokens are accepted here.
+  const tokenHash = searchParams.get('type') === 'recovery' ? searchParams.get('token_hash') : null
   const cookieStore = await cookies()
   // Exact allowlist only (Security Finding 9): never redirect off-site.
   const next = safeNextPath(searchParams.get('next'), loginPathFor({ hint: cookieStore.get(PORTAL_HINT_COOKIE)?.value }))
 
-  if (!code) {
+  if (!code && !tokenHash) {
     // An expired or already-used link comes back from Supabase with
     // ?error=access_denied&error_code=otp_expired and no code. A link with
     // nothing in it is just as unusable: both ask for a new link.
@@ -39,14 +47,16 @@ export async function GET(request: NextRequest) {
     }
   )
 
-  const { data, error } = await supabase.auth.exchangeCodeForSession(code)
+  const { data, error } = tokenHash
+    ? await supabase.auth.verifyOtp({ type: 'recovery', token_hash: tokenHash })
+    : await supabase.auth.exchangeCodeForSession(code!)
 
-  if (error) {
+  if (error || !data.session) {
     // Scenario 03: expired link / Scenario 04: already-used link
     // No code verifier: this isn't the browser that asked for the link (or the
     // link was already finished here). The verifier is a cookie in the browser
     // that asked, so a copied link can't be used anywhere else (PKCE).
-    const problem = error.code === 'pkce_code_verifier_not_found' ? 'other_browser' : 'expired'
+    const problem = error?.code === 'pkce_code_verifier_not_found' ? 'other_browser' : 'expired'
     return NextResponse.redirect(new URL(await requestNewLinkPath(problem), request.url))
   }
 
@@ -61,6 +71,14 @@ export async function GET(request: NextRequest) {
       secure: process.env.NODE_ENV === 'production',
       path: '/',
       maxAge: RESET_GRANT_MAX_AGE_SECONDS,
+    })
+    // HMM-358: lets /reset-password tell a reset session apart later on.
+    cookieStore.set(RESET_SESSION_COOKIE, sessionId, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      path: '/',
+      maxAge: RESET_SESSION_MAX_AGE_SECONDS,
     })
   }
 
