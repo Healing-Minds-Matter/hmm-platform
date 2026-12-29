@@ -167,6 +167,11 @@ async function findLiveInvite(token: string): Promise<LiveInvite | null> {
   if (!invite || invite.used_at || invite.cancelled_at || new Date(invite.expires_at).getTime() <= Date.now()) return null
   const { data: profile } = await admin.from('profiles').select('full_name, email, role, is_active').eq('id', invite.user_id).maybeSingle()
   if (!profile?.is_active) return null
+  // HMM-570: once the account has been signed into (for example after a
+  // "Forgot password?" reset), an unused welcome link is dead. Show "Link
+  // invalid or expired" instead of a form the database would refuse anyway.
+  // If the check fails, treat the account as signed in (fail closed).
+  if (await hasSignedIn(invite.user_id).catch(() => true)) return null
   return { id: invite.id, user_id: invite.user_id, email: profile.email, full_name: profile.full_name, role: profile.role }
 }
 
