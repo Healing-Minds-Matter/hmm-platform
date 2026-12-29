@@ -126,7 +126,8 @@ export default async function GatekeeperDetailPage({ params, searchParams }: { p
         </div>
       )}
 
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(280px,320px)_minmax(0,1fr)]">
+      {/* HMM-540: one column below 1440px, so the certificates table shows its buttons without scrolling (as on the Champion page). */}
+      <div className="grid grid-cols-1 items-start gap-5 min-[1440px]:grid-cols-[minmax(280px,320px)_minmax(0,1fr)]">
 
         {/* ── Left panel ── */}
         <aside className="hmm-card hmm-rise flex min-w-0 flex-col divide-y divide-hmm-line hover:transform-none!" style={{ '--d': '60ms' } as CSSProperties} aria-label="Gatekeeper details">

@@ -10,7 +10,7 @@ function inline(xs: Inline[]): ReactNode {
     if (x.kind === 'italic') return <em key={i}>{inline(x.children)}</em>
     return (
       <a key={i} href={x.href} target="_blank" rel="noopener noreferrer"
-        className="font-medium text-hmm-amber-ink underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus">
+        className="font-medium text-hmm-amber-ink underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-hmm-focus">
         {inline(x.children)}
         <span className="sr-only"> (opens in a new tab)</span>
       </a>

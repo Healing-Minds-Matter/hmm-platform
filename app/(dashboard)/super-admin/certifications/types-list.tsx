@@ -65,11 +65,11 @@ export function TypesList({ types, holders }: { types: CertificationTypeRow[]; h
             return (
               <LinkRow key={t.id} href={href} className="cursor-pointer transition-colors hover:bg-hmm-subtle [&:last-child>*]:border-b-0">
                 <th scope="row" className={`${td} text-left font-normal`}>
-                  <span className="flex min-w-[220px] max-w-[320px] items-center gap-3">
+                  <span className="flex min-w-[180px] max-w-[320px] items-center gap-3">
                     <span aria-hidden="true" className="grid h-9 w-9 flex-none place-items-center rounded-[10px] bg-hmm-navy-soft text-hmm-navy">
                       <Icon>{CERT}</Icon>
                     </span>
-                    <span className="flex min-w-0 flex-col">
+                    <span className="grid min-w-0 grid-cols-[minmax(0,1fr)]">
                       <Link href={href} title={t.name} className={`truncate rounded font-semibold hover:underline focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus ${off ? 'text-hmm-muted' : 'text-hmm-ink'}`}>
                         {t.name}
                       </Link>
