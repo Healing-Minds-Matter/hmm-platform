@@ -28,6 +28,7 @@ import { invalid, type FieldErrors } from '@/lib/form-errors'
 import { siteUrl as configuredSiteUrl } from '@/lib/site-url.server'
 import { withMinimumDuration } from '@/lib/auth/even-timing.server'
 import { fetchAccountStatus, isAllowedIn } from '@/lib/auth/account-status'
+import { cancelAccountSetupInvites } from '@/lib/account-setup.server'
 import { z } from 'zod'
 import {
   LOGIN_FAILED_MESSAGE,
@@ -295,6 +296,12 @@ export async function resetPasswordAction(
 
   // Scenario 08: record new hash, log the event; Supabase invalidates the reset link automatically
   await recordPasswordHash(user.id, password)
+  // HMM-570: a reset sets the password, so any unused set-password (welcome)
+  // link for this account stops working. Best effort: the database rule
+  // guard_account_setup_invite already refuses them once signed into.
+  await cancelAccountSetupInvites(user.id).catch(() => {
+    console.error('[resetPasswordAction] could not cancel unused set-password links')
+  })
   // HMM-195: a reset ends any sign-in lockout on this account (only the
   // account counter; the network counter is kept).
   if (user.email) await clearLoginFailures(user.email)
