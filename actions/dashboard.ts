@@ -4,6 +4,7 @@ import { requireRole } from '@/lib/auth/guards.server'
 import { EVENT_CLUBS_EMBED, eventClubsLabel, isEventForClub } from '@/lib/event-clubs'
 import { DEFAULT_EVENTS_FILTER, EVENTS_SHOWN, EVENT_WINDOW_DAYS, type EventsFilter } from '@/lib/dashboard-events'
 import { countOf } from '@/lib/fetch-all-rows'
+import { orgMonthNumber, orgMonthStart } from '@/lib/org-date'
 
 export type BarItem = { club_id: string; club_name: string; count: number }
 // Only the older per-club stacked chart (stacked-bar-widget.tsx) uses this; the
@@ -39,23 +40,25 @@ async function superAdminClient() {
 // period of the same length — used to compute the real "+N% vs last month"
 // comparison. "Current" periods (this_month/this_quarter) run to now, not to
 // the calendar period's end, since they're still in progress.
+// HMM-173: months and quarters are Sri Lanka calendar months (the server runs
+// on UTC, which would start them at 05:30).
 function getPeriodBounds(filter: OnboardingFilter, now: Date) {
   if (filter === 'last_month') {
-    const currentStart = new Date(now.getFullYear(), now.getMonth() - 1, 1)
-    const currentEnd = new Date(now.getFullYear(), now.getMonth(), 1)
-    const prevStart = new Date(now.getFullYear(), now.getMonth() - 2, 1)
+    const currentStart = orgMonthStart(-1, now)
+    const currentEnd = orgMonthStart(0, now)
+    const prevStart = orgMonthStart(-2, now)
     const prevEnd = currentStart
     return { currentStart, currentEnd, prevStart, prevEnd }
   }
   if (filter === 'this_quarter') {
-    const q = Math.floor(now.getMonth() / 3)
-    const currentStart = new Date(now.getFullYear(), q * 3, 1)
-    const prevStart = new Date(now.getFullYear(), (q - 1) * 3, 1)
+    const intoQuarter = (orgMonthNumber(now) - 1) % 3
+    const currentStart = orgMonthStart(-intoQuarter, now)
+    const prevStart = orgMonthStart(-intoQuarter - 3, now)
     const prevEnd = currentStart
     return { currentStart, currentEnd: null, prevStart, prevEnd }
   }
-  const currentStart = new Date(now.getFullYear(), now.getMonth(), 1)
-  const prevStart = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+  const currentStart = orgMonthStart(0, now)
+  const prevStart = orgMonthStart(-1, now)
   const prevEnd = currentStart
   return { currentStart, currentEnd: null, prevStart, prevEnd }
 }
@@ -84,8 +87,8 @@ export async function getDashboardData(): Promise<DashboardData> {
   const nameById = Object.fromEntries(activeClubs.map(c => [c.id, c.name]))
 
   const now = new Date()
-  const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString()
-  const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString()
+  const thisMonthStart = orgMonthStart(0, now).toISOString()
+  const lastMonthStart = orgMonthStart(-1, now).toISOString()
   // First load of Upcoming events uses the widget's default range.
   const defaultDays = EVENT_WINDOW_DAYS[DEFAULT_EVENTS_FILTER]
   const eventsUntil = defaultDays === null ? null : new Date(now.getTime() + defaultDays * 24 * 60 * 60 * 1000).toISOString()

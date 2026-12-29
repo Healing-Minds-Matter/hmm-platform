@@ -10,14 +10,52 @@ const ORG_OFFSET_MS = (5 * 60 + 30) * 60 * 1000
 // Today's date in Sri Lanka, as YYYY-MM-DD (the form a date input uses).
 // Between midnight and 05:30 in Sri Lanka a server-UTC "today" would still
 // be yesterday. Used for certification and resource publication dates.
-export function todayDateString(): string {
+export function todayDateString(now: Date = new Date()): string {
   // en-CA formats as YYYY-MM-DD.
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: ORG_TIME_ZONE,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).format(new Date())
+  }).format(now)
+}
+
+/**
+ * HMM-173: 00:00 Sri Lanka time on the 1st of a month, `offset` months from
+ * this one (0 = this month, -1 = last month), as a Date.
+ */
+export function orgMonthStart(offset: number, now: Date = new Date()): Date {
+  const [y, m] = todayDateString(now).split('-').map(Number)
+  const d = new Date(Date.UTC(y, m - 1 + offset, 1))
+  return new Date(orgDayStartIso(d.toISOString().slice(0, 10))!)
+}
+
+/** HMM-173: this month in Sri Lanka, 1–12. */
+export function orgMonthNumber(now: Date = new Date()): number {
+  return Number(todayDateString(now).slice(5, 7))
+}
+
+/**
+ * HMM-173: the last `count` calendar months in Sri Lanka time, oldest first,
+ * ending with this month. Each runs from 00:00 Sri Lanka time on the 1st to
+ * 00:00 on the next month's 1st (as ISO moments for created_at >= start and
+ * < end). A server on UTC would otherwise start "this month" at 05:30.
+ */
+export function orgMonthRanges(count: number, now: Date = new Date()): { month: string; label: string; startIso: string; endIso: string }[] {
+  const [y, m] = todayDateString(now).split('-').map(Number)
+  const ym = (d: Date) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
+  const out = []
+  for (let i = count - 1; i >= 0; i--) {
+    const start = new Date(Date.UTC(y, m - 1 - i, 1))
+    const end = new Date(Date.UTC(y, m - i, 1))
+    out.push({
+      month: ym(start),
+      label: start.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }),
+      startIso: orgDayStartIso(`${ym(start)}-01`)!,
+      endIso: orgDayStartIso(`${ym(end)}-01`)!,
+    })
+  }
+  return out
 }
 
 // ── Event date/times ─────────────────────────────────────────────────────────

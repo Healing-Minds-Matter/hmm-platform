@@ -4,6 +4,7 @@ import { requireRole } from '@/lib/auth/guards.server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { EVENT_CLUBS_EMBED, isEventForClub, type WithEventClubs } from '@/lib/event-clubs'
 import { countOf, fetchAllRows } from '@/lib/fetch-all-rows'
+import { orgMonthRanges } from '@/lib/org-date'
 
 export type EventSummary = {
   id: string
@@ -67,14 +68,12 @@ export async function getChampionDashboardData(): Promise<ChampionDashboardData>
   if (!club) return EMPTY
 
   const now = new Date()
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString()
   const twoWeeksOut = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000).toISOString()
   const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString()
-  // The last 6 calendar months, oldest first.
-  const trendMonths = Array.from({ length: 6 }, (_, k) => {
-    const i = 5 - k
-    return { start: new Date(now.getFullYear(), now.getMonth() - i, 1), end: new Date(now.getFullYear(), now.getMonth() - i + 1, 1) }
-  })
+  // HMM-173: the last 6 calendar months in Sri Lanka time, oldest first;
+  // the last one is "this month".
+  const trendMonths = orgMonthRanges(6, now)
+  const monthStart = trendMonths[trendMonths.length - 1].startIso
 
   const [
     { count: activeGatekeepers },
@@ -96,7 +95,7 @@ export async function getChampionDashboardData(): Promise<ChampionDashboardData>
     Promise.all(trendMonths.map(m =>
       supabase.from('profiles').select('id', { count: 'exact', head: true })
         .eq('club_id', club.id).eq('role', 'gatekeeper')
-        .gte('created_at', m.start.toISOString()).lt('created_at', m.end.toISOString())
+        .gte('created_at', m.startIso).lt('created_at', m.endIso)
         .then(countOf))),
     // Every active Gatekeeper, read in batches so nobody past 1,000 is left out.
     fetchAllRows<NotLoggedInGatekeeper>((from, to) =>
@@ -119,7 +118,7 @@ export async function getChampionDashboardData(): Promise<ChampionDashboardData>
     (rows ?? []).filter(e => isEventForClub(e, club.id)).map(({ event_clubs: _clubs, is_all_clubs: _all, ...e }) => e)
 
   const monthBuckets: MonthlyCount[] = trendMonths.map((m, i) => ({
-    month: m.start.toLocaleDateString('en-US', { month: 'short' }),
+    month: m.label,
     count: trendCounts[i],
   }))
 
