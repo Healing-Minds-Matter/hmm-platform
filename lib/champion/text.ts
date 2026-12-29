@@ -115,6 +115,7 @@ export const DASHBOARD_TEXT = {
   onboarding: {
     title: 'Onboarding Status',
     sub: 'Added to the system but not yet logged in',
+    loadFailed: 'Couldn’t load this. Please refresh.',
     notLoggedIn: 'Not logged in',
     more: '+{n} more',
     allIn: 'Every active Gatekeeper in your club has logged in at least once.',

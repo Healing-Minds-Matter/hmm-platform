@@ -15,11 +15,15 @@ function initials(name: string): string {
 // in from. Figma's Mobile-App-Status-column equivalent on the Super Admin
 // Gatekeepers screen was excluded for lacking exactly this kind of backing;
 // this one has it. Each row opens the Gatekeeper's page.
-export function OnboardingStatusWidget({ data }: { data: NotLoggedInGatekeeper[] }) {
+// `data` is null when the sign-in status couldn't be read (HMM-633): the card
+// says so rather than listing everyone, or no one, as not logged in.
+export function OnboardingStatusWidget({ data }: { data: NotLoggedInGatekeeper[] | null }) {
   return (
     <article className={CARD} style={{ '--d': '480ms' } as React.CSSProperties}>
       <CardHead title={T.title} sub={T.sub} />
-      {data.length === 0 ? (
+      {data === null ? (
+        <p className="m-0 text-[14px] text-hmm-err">{T.loadFailed}</p>
+      ) : data.length === 0 ? (
         <p className="m-0 text-[14px] text-hmm-muted">{T.allIn}</p>
       ) : (
         <>
