@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { inUse } from '@/lib/permissions-catalog'
 import { NewExceptionPageForm } from './new-exception-page-form'
 
 export const metadata = { title: 'Add Individual Exception — HMM Super Admin' }
@@ -25,5 +26,5 @@ export default async function NewExceptionPage() {
     supabase.from('permissions').select('role, permission, is_enabled').in('role', ['champion', 'gatekeeper']),
   ])
 
-  return <NewExceptionPageForm users={users ?? []} permissions={permissions ?? []} roleDefaults={roleDefaults} />
+  return <NewExceptionPageForm users={users ?? []} permissions={(permissions ?? []).filter(p => inUse(p.key))} roleDefaults={roleDefaults} />
 }

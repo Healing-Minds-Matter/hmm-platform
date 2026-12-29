@@ -7,7 +7,7 @@
 
 import { permissionCategoryTitle } from '@/lib/access-list'
 import { describeDelegationEntry } from '@/lib/delegations-audit'
-import { CERTIFICATIONS_CATEGORY } from '@/lib/permissions-catalog'
+import { CERTIFICATIONS_CATEGORY, inUse } from '@/lib/permissions-catalog'
 
 // HMM-557: switches that have no effect for a role, so they aren't shown or
 // counted for it. Gatekeepers can't post announcements whatever the switch
@@ -16,7 +16,7 @@ import { CERTIFICATIONS_CATEGORY } from '@/lib/permissions-catalog'
 export const NOT_FOR_ROLE: Record<string, readonly string[]> = {
   gatekeeper: ['publish_club_announcements'],
 }
-export const appliesToRole = (key: string, role: string) => !NOT_FOR_ROLE[role]?.includes(key)
+export const appliesToRole = (key: string, role: string) => inUse(key) && !NOT_FOR_ROLE[role]?.includes(key)
 
 // HMM-557: the permissions on the Role defaults screen (the first ten, plus
 // Certifications). "Check a person's access" counts the same ones, so the two

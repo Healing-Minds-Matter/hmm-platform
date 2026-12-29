@@ -5,7 +5,7 @@ import { GroupPermissionControl } from './group-permission-control'
 import { GroupMemberAddForm } from './group-member-add-form'
 import { GroupMemberRemoveButton } from './group-member-remove-button'
 import { GroupArchiveButton } from './group-archive-button'
-import { groupPermissionKeys, SUPER_ADMIN_ONLY_REASON, type CatalogRow } from '@/lib/permissions-catalog'
+import { groupPermissionKeys, inUse, SUPER_ADMIN_ONLY_REASON, type CatalogRow } from '@/lib/permissions-catalog'
 import { BackLink, Person, Pill, PINNED, TD, TH } from '../../perm-ui'
 import { one, plural, roleName } from '../../permissions-view'
 
@@ -65,7 +65,7 @@ export default async function GroupDetailPage({
   for (const gp of groupPerms ?? []) {
     settingByPermission[gp.permission] = gp.is_enabled ? 'allow' : 'deny'
   }
-  const permissionKeys = Array.from(new Set((permissionRows ?? []).map(p => p.permission))).sort()
+  const permissionKeys = Array.from(new Set((permissionRows ?? []).map(p => p.permission))).filter(inUse).sort()
   const permissionGroups = groupPermissionKeys(permissionKeys, (catalog ?? []) as CatalogRow[])
   const loadError = !!permissionsError || !!catalogError
   const card = 'hmm-card min-w-0 overflow-hidden hover:transform-none!'

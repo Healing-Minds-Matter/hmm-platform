@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { ErrorState } from '@/components/hmm/list-states'
 import { EffectivePermissionsTable, roleLabel, type EffectiveRow } from '../effective-permissions-table'
-import { withPlainNames, type CatalogRow } from '@/lib/permissions-catalog'
+import { inUse, withPlainNames, type CatalogRow } from '@/lib/permissions-catalog'
 import { BackLink, Pill } from '../../perm-ui'
 
 // A person's full breakdown (portal redesign, HMM-346): every permission, the
@@ -30,7 +30,7 @@ export default async function EffectivePermissionsPage({
   ])
   // Story 10.15: plain-English "Module: Permission" names. Done here, not in the
   // shared table, which the redesigned Champion panel on preview also uses.
-  const effectiveRows = withPlainNames((rows ?? []) as EffectiveRow[], (catalog ?? []) as CatalogRow[])
+  const effectiveRows = withPlainNames(((rows ?? []) as EffectiveRow[]).filter(r => inUse(r.permission)), (catalog ?? []) as CatalogRow[])
 
   const backHref = user.role === 'champion' ? `/super-admin/champions/${userId}` : `/super-admin/gatekeepers/${userId}`
   const backLabel = `Back to ${user.full_name}`

@@ -5,7 +5,7 @@
 // table, so the table keeps showing whatever rows it is given.
 
 import { type EffectiveRow } from '@/app/(dashboard)/super-admin/permissions/effective/effective-permissions-table'
-import { withPlainNames, type CatalogRow } from '@/lib/permissions-catalog'
+import { inUse, withPlainNames, type CatalogRow } from '@/lib/permissions-catalog'
 
 export const PERMISSIONS_LOAD_ERROR = 'This person’s permissions couldn’t be loaded. Please refresh the page and try again.'
 
@@ -26,6 +26,6 @@ export async function loadChampionPermissions(
     supabase.from('permission_catalog').select('key, label, category, display_order, restricted_to'),
   ])
   // If the catalog can't be read, rows keep their codes rather than vanish.
-  const named = withPlainNames((rows ?? []) as EffectiveRow[], (catalog ?? []) as CatalogRow[])
+  const named = withPlainNames(((rows ?? []) as EffectiveRow[]).filter(r => inUse(r.permission)), (catalog ?? []) as CatalogRow[])
   return error ? { rows: named, error: PERMISSIONS_LOAD_ERROR } : { rows: named }
 }
