@@ -15,6 +15,7 @@ import {
   createClubsFromCsv,
   describeClubInsertError,
   findClubConflict,
+  validateClubContact,
   validateClubFields,
   clubConflictField,
   type ClubField,
@@ -175,6 +176,9 @@ export async function updateClubAction(
   // one yet), but it must be one of the list when given.
   const district = districtInput === null ? null : normaliseDistrict(districtInput)
   if (districtInput !== null && !district) return invalid('district', 'Choose one of the 25 Sri Lanka districts or Maldives.')
+  // HMM-147: the same email and phone checks as creating a club.
+  const contact = validateClubContact(contactEmail, contactPhone)
+  if ('error' in contact) return invalid(contact.field, contact.error)
 
   // Release step 20: the shared guard first (signed in, active, Super Admin).
   const caller = await superAdminOrError('Only Super Admins can edit clubs.')
@@ -182,7 +186,7 @@ export async function updateClubAction(
 
   const { data: updated, error } = await caller.supabase
     .from('clubs')
-    .update({ name, location, district, description, contact_email: contactEmail, contact_phone: contactPhone })
+    .update({ name, location, district, description, contact_email: contact.contact_email, contact_phone: contact.contact_phone })
     .eq('id', clubId)
     .select('id')
 

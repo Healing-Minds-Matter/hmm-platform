@@ -10,6 +10,7 @@ const db = vi.hoisted(() => ({
   clubs: [] as { id: string; name: string; club_code: string | null; savedMeanwhile?: boolean }[],
   inserts: [] as Record<string, unknown>[],
   audit: [] as Record<string, unknown>[],
+  updates: [] as Record<string, unknown>[],
 }))
 
 vi.mock('server-only', () => ({}))
@@ -25,6 +26,9 @@ vi.mock('@/lib/supabase/server', () => ({
           select: async () => ({
             data: db.clubs.filter(c => !c.savedMeanwhile).map(({ name, club_code }) => ({ name, club_code })),
             error: null,
+          }),
+          update: (row: Record<string, unknown>) => ({
+            eq: () => ({ select: async () => { db.updates.push(row); return { data: [{ id: 'club-0' }], error: null } } }),
           }),
           insert: (row: { name: string; club_code: string }) => ({
             select: () => ({
@@ -62,7 +66,7 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('next/navigation', () => ({ redirect: vi.fn(() => { throw new Error('redirect') }) }))
 
 import { revalidatePath } from 'next/cache'
-import { createClubAction, createClubsBulkAction } from '@/actions/clubs'
+import { createClubAction, createClubsBulkAction, updateClubAction } from '@/actions/clubs'
 
 const HEADER = CLUB_CSV_COLUMNS.join(',')
 
@@ -95,6 +99,7 @@ beforeEach(() => {
   db.clubs = [{ id: 'club-0', name: 'Rotaract Club of Galle', club_code: 'RAC-009' }]
   db.inserts = []
   db.audit = []
+  db.updates = []
   vi.mocked(revalidatePath).mockClear()
 })
 
@@ -241,5 +246,36 @@ describe('createClubAction (single form) uses the same rules', () => {
       .toEqual({ district: 'District is required.' })
     expect((await createClubAction(null, form({ club_code: 'RAC-033', name: 'Z2', location: 'Kandy', district: 'Negombo' })))?.fieldErrors)
       .toEqual({ district: 'Choose one of the 25 Sri Lanka districts or Maldives.' })
+  })
+})
+
+describe('updateClubAction (HMM-147: the same email and phone checks as creating a club)', () => {
+  const edit = (over: Record<string, string> = {}) => {
+    const form = new FormData()
+    const fields = { club_id: 'club-0', name: 'Rotaract Club of Galle', location: 'Galle', district: 'Galle', contact_email: '', contact_phone: '', ...over }
+    for (const [k, v] of Object.entries(fields)) form.set(k, v)
+    return updateClubAction(null, form)
+  }
+
+  it('refuses a badly formed contact email and saves nothing', async () => {
+    const msg = 'Enter a valid contact email, e.g. club@example.com.'
+    expect(await edit({ contact_email: 'galle@' })).toEqual({ error: msg, fieldErrors: { contact_email: msg } })
+    expect(db.updates).toEqual([])
+  })
+
+  it('refuses a phone number that isn’t one and saves nothing', async () => {
+    const state = await edit({ contact_phone: '12ab' })
+    expect(state?.fieldErrors?.contact_phone).toBeTruthy()
+    expect(db.updates).toEqual([])
+  })
+
+  it('saves good details, with the phone stored in the same form as when creating', async () => {
+    expect(await edit({ contact_email: 'galle@example.com', contact_phone: '077 123 4567' })).toEqual({ success: true })
+    expect(db.updates).toEqual([expect.objectContaining({ contact_email: 'galle@example.com', contact_phone: '+94771234567' })])
+  })
+
+  it('still lets both be left empty', async () => {
+    expect(await edit()).toEqual({ success: true })
+    expect(db.updates).toEqual([expect.objectContaining({ contact_email: null, contact_phone: null })])
   })
 })
