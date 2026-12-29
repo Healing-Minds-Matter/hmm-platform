@@ -14,7 +14,10 @@ const CATALOG = [
   { key: 'view_event_calendar', label: 'View Event Calendar', category: 'Event Management', display_order: 12, restricted_to: null },
   { key: 'certifications.award', label: 'Award certifications', category: 'Certifications', display_order: 30, restricted_to: null },
 ]
-const ROWS = CATALOG.map(c => ({ permission: c.key, is_enabled: c.key !== 'manage_gatekeepers_add', source: 'role', source_detail: null }))
+// The database has no setting for certifications.award, as for several real
+// permissions: Role defaults still lists it (off), so the check must too.
+const ROWS = CATALOG.filter(c => c.key !== 'certifications.award')
+  .map(c => ({ permission: c.key, is_enabled: c.key !== 'manage_gatekeepers_add', source: 'role', source_detail: null }))
 
 const supabase = (role: string) => fakeClient(createFakeDb({
   profiles: [{ id: GK, full_name: 'ZZ Person', role, is_active: true, club: { name: 'ZZ Club' } }],
@@ -27,7 +30,7 @@ describe('Check a person’s access totals (HMM-557)', () => {
     if (r.kind !== 'person') throw new Error(r.kind)
     const keys = r.modules.flatMap(m => m.items.map(i => i.key))
     expect(keys.sort()).toEqual(['certifications.award', 'manage_gatekeepers_add', 'view_resources'])
-    expect({ allowed: r.allowed, total: r.total }).toEqual({ allowed: 2, total: 3 })
+    expect({ allowed: r.allowed, total: r.total }).toEqual({ allowed: 1, total: 3 })
     // The same count the Role defaults screen makes from the catalog.
     const shown = CATALOG.filter(c => onRoleDefaults(c) && appliesToRole(c.key, 'gatekeeper'))
     expect(shown.length).toBe(r.total)

@@ -38,14 +38,16 @@ export async function loadAccess(supabase: Supabase, rawUserId: string | string[
     supabase.rpc('list_effective_permissions', { p_user_id: userId }),
     supabase.from('permission_catalog').select('key, label, category, display_order, restricted_to'),
   ])
-  // HMM-557: the same permissions as the Role defaults screen, without the
-  // switches that have no effect for this person's role, so the totals agree.
+  // HMM-557: exactly the permissions the Role defaults screen lists for this
+  // person's role (without switches that have no effect for it), so the totals
+  // agree. A permission with no setting at all is "not allowed", as Role
+  // defaults shows it.
   const entries = (catalog ?? []) as CatalogEntry[]
   const byKey = new Map(entries.map(c => [c.key, c]))
-  const list = ((rows ?? []) as EffectiveInput[]).filter(r => {
-    const c = byKey.get(r.permission)
-    return !!c && onRoleDefaults(c) && appliesToRole(r.permission, user.role)
-  })
+  const rowByKey = new Map(((rows ?? []) as EffectiveInput[]).map(r => [r.permission, r]))
+  const list: EffectiveInput[] = entries
+    .filter(c => onRoleDefaults(c) && appliesToRole(c.key, user.role))
+    .map(c => rowByKey.get(c.key) ?? { permission: c.key, is_enabled: false, source: 'role', source_detail: { note: 'no role default configured' } })
   return {
     kind: 'person',
     person: {
