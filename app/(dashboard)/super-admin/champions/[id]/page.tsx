@@ -61,7 +61,7 @@ export default async function ChampionDetailPage({
   const club = champion.clubs as unknown as { id: string; name: string; club_code: string | null; district: string | null; is_active: boolean } | null
   const clubId: string | null = champion.club_id
 
-  const [{ data: clubChampions }, gatekeepers, { data: events }, summary, canResendInvite] = await Promise.all([
+  const [{ data: clubChampions }, gatekeepers, events, summary, canResendInvite] = await Promise.all([
     clubId
       ? supabase.from('profiles').select('id, full_name, email, is_active').eq('club_id', clubId).eq('role', 'champion')
       : Promise.resolve({ data: [] as Person[] }),
@@ -71,20 +71,21 @@ export default async function ChampionDetailPage({
           .from('profiles').select('id, full_name, email, phone, is_active').eq('club_id', clubId).eq('role', 'gatekeeper')
           .order('full_name').order('id').range(from, to))
       : Promise.resolve([] as GkRow[]),
+    // HMM-632: every event, read in batches (a single read stops at 1,000).
     clubId
-      ? supabase
+      ? fetchAllRows((from, to) => supabase
           .from('events')
           .select(`id, title, type, type_description, starts_at, ends_at, venue, max_participants, is_cancelled, ${EVENT_CLUBS_EMBED}`)
           .eq('is_cancelled', false)
-          .order('starts_at', { ascending: true })
-      : Promise.resolve({ data: [] }),
+          .order('starts_at', { ascending: true }).order('id').range(from, to))
+      : Promise.resolve([]),
     loadCertSummary(supabase),
     // HMM-567: an invite can only be resent before first sign-in (HMM-126 AC-e).
     champion.is_active ? hasSignedIn(id).then(s => !s, () => false) : Promise.resolve(false),
   ])
 
   // Events linked to the club, plus events open to all clubs.
-  const eventList = clubId ? (events ?? []).filter(e => isEventForClub(e, clubId)) : []
+  const eventList = clubId ? events.filter(e => isEventForClub(e, clubId)) : []
   // "Gatekeepers in this club" and "Club certification rate": a champion isn't
   // given gatekeepers of their own, and a club can have several champions.
   const f = clubFigures({ champions: clubChampions ?? [], gatekeepers, byHolder: summary.byHolder, events: eventList })

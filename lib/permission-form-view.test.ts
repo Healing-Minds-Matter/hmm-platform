@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { coverDays, delegationSummary, groupPeople, roleDefaultHint, searchPeople, searchStatus, type PersonOption } from './permission-form-view'
+import { coverDays, delegationSummary, groupPeople, pickerStatus, roleDefaultHint, searchPeople, searchStatus, type PersonOption } from './permission-form-view'
 
 const ana: PersonOption = { id: '1', full_name: 'ZZ Ana Perera', role: 'champion' }
 const ben: PersonOption = { id: '2', full_name: 'ZZ Ben Silva', role: 'gatekeeper' }
@@ -107,5 +107,16 @@ describe('permission actions are unchanged', () => {
       expect(read(file)).not.toMatch(/\.(insert|update|upsert|delete|rpc)\(/)
     }
     expect(read('person-picker.tsx')).not.toMatch(/@\/actions|supabase|fetch\(/)
+  })
+})
+
+// HMM-632: pickers search on the server and show at most 25 at a time.
+describe('pickerStatus', () => {
+  it('nudges to type more when the search stopped at its limit', () => {
+    expect(pickerStatus('', 3)).toBe('')
+    expect(pickerStatus('', 25)).toBe('Showing the first 25. Type a name or email to find others.')
+    expect(pickerStatus('an', 2)).toBe('2 people match.')
+    expect(pickerStatus('an', 25)).toBe('25 people match (the first 25; type more to narrow it down).')
+    expect(pickerStatus('zz', 0)).toBe('No active Champion or Gatekeeper matches “zz”.')
   })
 })

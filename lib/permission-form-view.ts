@@ -4,6 +4,11 @@
 // (permission-form-view.test.ts). Nothing here decides who can do what.
 
 export type PersonOption = { id: string; full_name: string; role: string }
+/** A person found by a picker's server search (HMM-632). */
+export type PickerPerson = PersonOption & { club_id: string | null }
+
+/** The most people a picker's server search sends back at once (HMM-632). */
+export const PEOPLE_SEARCH_LIMIT = 25
 export type RoleDefault = { role: string; permission: string; is_enabled: boolean }
 
 const ROLE_LABEL: Record<string, string> = { champion: 'Champion', gatekeeper: 'Gatekeeper' }
@@ -36,6 +41,17 @@ export function searchStatus(query: string, count: number): string {
   if (!q) return ''
   if (count === 0) return `No active Champion or Gatekeeper matches “${q}”.`
   return count === 1 ? '1 person matches.' : `${count} people match.`
+}
+
+/**
+ * A picker's status line for a server search (HMM-632): the match count, and
+ * a nudge to type more when the search stopped at its limit.
+ */
+export function pickerStatus(query: string, count: number, limit = PEOPLE_SEARCH_LIMIT): string {
+  const more = count >= limit
+  if (!query.trim()) return more ? `Showing the first ${limit}. Type a name or email to find others.` : ''
+  const base = searchStatus(query, count)
+  return more ? `${base.replace(/\.$/, '')} (the first ${limit}; type more to narrow it down).` : base
 }
 
 /**

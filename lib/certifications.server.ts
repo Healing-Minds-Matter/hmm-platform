@@ -4,6 +4,7 @@ import 'server-only'
 import { createClient } from '@/lib/supabase/server'
 import { TYPE_COLUMNS, programmeEnded, type CertificationTypeRow, type IssuedFacts, type RetirementOption } from '@/lib/certification-types'
 import { todayDateString } from '@/lib/org-date'
+import { fetchAllRows } from '@/lib/fetch-all-rows'
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>
 
@@ -19,18 +20,24 @@ export async function loadType(supabase: ServerClient, id: string): Promise<Cert
 }
 
 // People holding a current (not removed, not renewed) certificate, per type.
+// HMM-632: counted by the database, one count per type, so the figures stay
+// right past 1,000 certificates.
 export async function holderCounts(supabase: ServerClient): Promise<Record<string, number>> {
-  const { data } = await supabase.from('certificate_statuses').select('type_id').eq('is_current', true)
+  const { data: types } = await supabase.from('certification_type_statuses').select('id')
+  const ids = (types ?? []).map(t => t.id as string)
+  const results = await Promise.all(ids.map(id =>
+    supabase.from('certificate_statuses').select('id', { count: 'exact', head: true }).eq('is_current', true).eq('type_id', id)))
   const counts: Record<string, number> = {}
-  for (const row of data ?? []) counts[row.type_id] = (counts[row.type_id] ?? 0) + 1
+  ids.forEach((id, i) => { if (results[i].count) counts[id] = results[i].count! })
   return counts
 }
 
 // For editing a type: every certificate ever issued for it (removed included), how
 // many people they went to, and the latest date achieved (the earliest Offered until).
 export async function typeIssuedFacts(supabase: ServerClient, typeId: string): Promise<IssuedFacts> {
-  const { data } = await supabase.from('certificates').select('holder_id, achieved_on').eq('type_id', typeId)
-  const rows = data ?? []
+  // HMM-632: every row, read in batches (a single read stops at 1,000).
+  const rows = await fetchAllRows<{ holder_id: string; achieved_on: string }>((from, to) =>
+    supabase.from('certificates').select('holder_id, achieved_on').eq('type_id', typeId).order('id').range(from, to))
   return {
     certificates: rows.length,
     people: new Set(rows.map(r => r.holder_id)).size,
@@ -41,8 +48,9 @@ export async function typeIssuedFacts(supabase: ServerClient, typeId: string): P
 // For the retire / reactivate pop-ups: how many people hold the type, how many
 // of those certificates are valid now, and how many were stopped by a retirement.
 export async function typeImpact(supabase: ServerClient, typeId: string) {
-  const { data } = await supabase.from('certificate_statuses').select('status, stopped_on').eq('type_id', typeId).eq('is_current', true)
-  const rows = data ?? []
+  // HMM-632: every row, read in batches (a single read stops at 1,000).
+  const rows = await fetchAllRows<{ status: string; stopped_on: string | null }>((from, to) =>
+    supabase.from('certificate_statuses').select('status, stopped_on').eq('type_id', typeId).eq('is_current', true).order('id').range(from, to))
   return {
     holders: rows.length,
     validNow: rows.filter(r => r.status === 'valid' || r.status === 'expiring_soon').length,

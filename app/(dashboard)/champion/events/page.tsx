@@ -7,6 +7,8 @@ import { parseCalendarView, viewRange } from '@/app/(dashboard)/super-admin/even
 import { formatOrgTime, fromOrgWallClock, toOrgWallClock } from '@/lib/org-date'
 import { EVENT_CLUBS_EMBED, canManageEvent, eventClubsLabel } from '@/lib/event-clubs'
 import { orIlikeContains } from '@/lib/search-filter'
+import { fetchAllRows } from '@/lib/fetch-all-rows'
+import { loadEventCounts } from '@/lib/event-counts.server'
 import { comingUp, filterByClub, headerLine, intParam, nextDaysWindow, notFinishedFilter } from './events-view'
 import { ChampionEventsPage, type ChampionEvent, type ChampionSelectedEvent } from './events-page'
 
@@ -54,53 +56,49 @@ export default async function ChampionEventsRoute({
   // Champions can see every club's events, read-only (sheet row 57, migration
   // 20261110000002); edit/cancel only on events they created for their own
   // club alone.
-  let eventsQuery = supabase
-    .from('events')
-    .select(EVENT_COLUMNS)
-    .eq('is_cancelled', false)
-    .order('starts_at', { ascending: true })
-
   // The days the chosen view covers (Year, Quarter, Month, Week); List has no limit.
   // Grid days are Sri Lanka days: convert their wall-clock midnights to real moments.
   const range = viewRange(view, year, month, day)
-  if (range) {
-    eventsQuery = eventsQuery.gte('starts_at', fromOrgWallClock(range.start).toISOString()).lt('starts_at', fromOrgWallClock(range.endExclusive).toISOString())
-  }
-  // "Coming up": the same type and search, from now on, whatever the view.
-  let upcomingQuery = supabase
-    .from('events')
-    .select(EVENT_COLUMNS)
-    .eq('is_cancelled', false)
-    .or(notFinishedFilter(now.toISOString()))
-    .order('starts_at', { ascending: true })
-  if (typeFilter) {
-    eventsQuery = eventsQuery.eq('type', typeFilter)
-    upcomingQuery = upcomingQuery.eq('type', typeFilter)
-  }
   // HMM-463: the typed text is plain text, never part of the filter itself.
   const search = orIlikeContains(['title', 'venue'], q)
-  if (search) {
-    eventsQuery = eventsQuery.or(search)
-    upcomingQuery = upcomingQuery.or(search)
-  }
+  // HMM-632: both lists are read in batches, so no event past the first 1,000 is left out.
+  const loadEvents = () => fetchAllRows((from, to) => {
+    let eventsQuery = supabase
+      .from('events')
+      .select(EVENT_COLUMNS)
+      .eq('is_cancelled', false)
+    if (range) {
+      eventsQuery = eventsQuery.gte('starts_at', fromOrgWallClock(range.start).toISOString()).lt('starts_at', fromOrgWallClock(range.endExclusive).toISOString())
+    }
+    if (typeFilter) eventsQuery = eventsQuery.eq('type', typeFilter)
+    if (search) eventsQuery = eventsQuery.or(search)
+    return eventsQuery.order('starts_at', { ascending: true }).order('id').range(from, to)
+  })
+  // "Coming up": the same type and search, from now on, whatever the view.
+  const loadUpcoming = () => fetchAllRows((from, to) => {
+    let upcomingQuery = supabase
+      .from('events')
+      .select(EVENT_COLUMNS)
+      .eq('is_cancelled', false)
+      .or(notFinishedFilter(now.toISOString()))
+    if (typeFilter) upcomingQuery = upcomingQuery.eq('type', typeFilter)
+    if (search) upcomingQuery = upcomingQuery.or(search)
+    return upcomingQuery.order('starts_at', { ascending: true }).order('id').range(from, to)
+  })
 
   const window30 = nextDaysWindow(now)
-  const [{ data: events }, { data: allForCounts }, { data: next30, error: next30Error }, { data: upcoming, error: upcomingError }, canSchedule] = await Promise.all([
-    eventsQuery,
-    supabase.from('events').select('type').eq('is_cancelled', false),
-    // Header: every club, whatever the filters.
-    supabase.from('events').select('id').eq('is_cancelled', false).gte('starts_at', window30.from).lt('starts_at', window30.to),
-    upcomingQuery,
+  const [events, { data: upcoming, error: upcomingError }, counts, canSchedule] = await Promise.all([
+    loadEvents().catch(() => []),
+    loadUpcoming().then(data => ({ data, error: null }), (error: unknown) => ({ data: null, error })),
+    // Header and type filter: every club, whatever the filters. Counted by the database.
+    loadEventCounts(supabase, window30),
     mayScheduleEvents(supabase),
   ])
 
   const withClub = <T extends Parameters<typeof eventClubsLabel>[0]>(e: T) => ({ ...e, club_name: eventClubsLabel(e, clubNameById) })
 
   // Club filter: events linked to that club, plus events open to all clubs.
-  const shown: ChampionEvent[] = filterByClub(events ?? [], clubFilter).map(withClub)
-
-  const typeCounts: Record<string, number> = {}
-  for (const e of allForCounts ?? []) typeCounts[e.type] = (typeCounts[e.type] ?? 0) + 1
+  const shown: ChampionEvent[] = filterByClub(events, clubFilter).map(withClub)
 
   const soon = upcomingError ? null : comingUp(upcoming ?? [], clubFilter, now)
 
@@ -128,11 +126,11 @@ export default async function ChampionEventsRoute({
   return (
     <ChampionEventsPage
       state={{ view, year, month, day, club: clubFilter, type: typeFilter, q }}
-      headerLine={headerLine(next30Error ? null : (next30 ?? []).length, formatOrgTime(now.toISOString(), { hour: 'numeric', minute: '2-digit' }))}
+      headerLine={headerLine(counts.inWindow, formatOrgTime(now.toISOString(), { hour: 'numeric', minute: '2-digit' }))}
       events={shown}
       clubs={clubs ?? []}
-      typeCounts={typeCounts}
-      totalCount={(allForCounts ?? []).length}
+      typeCounts={counts.typeCounts}
+      totalCount={counts.total}
       upcoming={soon ? { list: soon.list.map(withClub), total: soon.total } : null}
       selectedEvent={selectedEvent}
       canSchedule={canSchedule}

@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useState } from 'react'
 import { useSubmitWithoutReset } from '@/hooks/use-submit-without-reset'
-import { grantIndividualExceptionAction } from '@/actions/permissions'
+import { grantIndividualExceptionAction, searchPermissionPeopleAction } from '@/actions/permissions'
 import { FormErrorsProvider, useFormErrors } from '@/hooks/use-form-errors'
 import { FieldError } from '@/components/field-error'
 import { formLevelError } from '@/lib/form-errors'
@@ -10,7 +10,7 @@ import { permissionCategoryTitle } from '@/lib/access-list'
 import { SHEET_FORM, SheetBody, SheetFooter, SheetSection } from '@/components/hmm/side-sheet'
 import { useSavedMessage } from '@/components/hmm/saved-message'
 import { HI, Icon, LABEL } from '@/components/hmm/ui'
-import { roleDefaultHint, type PersonOption, type RoleDefault } from '@/lib/permission-form-view'
+import { roleDefaultHint, type PickerPerson, type RoleDefault } from '@/lib/permission-form-view'
 import { BTN_P, BTN_S } from '../../perm-ui'
 import { SAVED } from '../../permissions-view'
 import { PersonPicker } from '../../person-picker'
@@ -28,8 +28,9 @@ const ERR_FIELD = 'mt-0! text-hmm-err!'
 // 60: one person, several permissions at once, ticked by module. Super-Admin-
 // only permissions are left out: they can't be given to anyone else, and no
 // Champion or Gatekeeper has them to deny.
-export function NewExceptionForm({ users, permissions, roleDefaults, onClose }: {
-  users: PersonOption[]
+export function NewExceptionForm({ hasPeople, permissions, roleDefaults, onClose }: {
+  /** Whether any active Champion or Gatekeeper exists (HMM-632: people are searched as you type). */
+  hasPeople: boolean
   permissions: PermissionOption[]
   /** For the "Role default" hints only (HMM-479). Null when they couldn't be loaded: no hints. */
   roleDefaults: RoleDefault[] | null
@@ -41,7 +42,7 @@ export function NewExceptionForm({ users, permissions, roleDefaults, onClose }: 
   const { bindForm, onSubmit: checkThen } = fe
   const [allow, setAllow] = useState(true)
   const [chosen, setChosen] = useState<string[]>([])
-  const [userId, setUserId] = useState('')
+  const [person, setPerson] = useState<PickerPerson | null>(null)
 
   // Everything saved: close. Otherwise stay and show what was skipped or refused.
   const [seen, setSeen] = useState(state)
@@ -58,7 +59,7 @@ export function NewExceptionForm({ users, permissions, roleDefaults, onClose }: 
   const grantable = permissions.filter(p => p.restricted_to !== 'super_admin')
   const categories = [...new Set(grantable.map(p => p.category))]
   const toggle = (key: string) => setChosen(c => (c.includes(key) ? c.filter(k => k !== key) : [...c, key]))
-  const role = users.find(u => u.id === userId)?.role
+  const role = person?.role
 
   return (
     <form ref={bindForm} noValidate onSubmit={checkThen(submit)} className={SHEET_FORM}>
@@ -77,9 +78,9 @@ export function NewExceptionForm({ users, permissions, roleDefaults, onClose }: 
 
           <SheetSection title="Who and what">
             <div className="flex flex-col gap-1.5">
-              <PersonPicker name="user_id" label="Person" placeholder="Select a Champion or Gatekeeper…" people={users} value={userId} onChange={setUserId} />
+              <PersonPicker name="user_id" label="Person" placeholder="Select a Champion or Gatekeeper…" search={searchPermissionPeopleAction} value={person} onChange={setPerson} />
               <FieldError name="user_id" className={ERR_FIELD} />
-              {users.length === 0 && <p className="m-0 text-[12px] text-hmm-muted">No active Champions or Gatekeepers exist yet.</p>}
+              {!hasPeople && <p className="m-0 text-[12px] text-hmm-muted">No active Champions or Gatekeepers exist yet.</p>}
             </div>
 
             <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">

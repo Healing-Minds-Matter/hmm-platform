@@ -2,7 +2,7 @@
 // HMM-496: every change on the Permissions page shows its "saved" message
 // after a confirmed save, and never after a failed one.
 import { Component, createElement as h, useState, type ReactNode } from 'react'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, configure, fireEvent, render, screen } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
@@ -15,7 +15,17 @@ const actions = vi.hoisted(() => {
     updateRoleDefaultAction: action(),
   }
 })
-vi.mock('@/actions/permissions', () => actions)
+// HMM-632: the pickers search on the server. Plain functions, so resetAllMocks keeps them.
+const searches = vi.hoisted(() => {
+  const people = [{ id: 'u1', full_name: 'ZZ Ana Perera', role: 'champion', club_id: 'c1' }, { id: 'u2', full_name: 'ZZ Ben Silva', role: 'gatekeeper', club_id: 'c1' }]
+  const match = (q: string) => people.filter(p => p.full_name.toLowerCase().includes(q.trim().toLowerCase()))
+  return {
+    searchPermissionPeopleAction: async (q: string) => match(q),
+    searchDelegatesAction: async (_delegatorId: string | null, q: string) => match(q).map(u => ({ ...u, role: 'champion' })),
+    searchGroupCandidatesAction: async (_groupId: string, q: string) => match(q),
+  }
+})
+vi.mock('@/actions/permissions', () => ({ ...actions, ...searches }))
 
 import { SavedMessageProvider } from '@/components/hmm/saved-message'
 import { SideSheet } from '@/components/hmm/side-sheet'
@@ -34,8 +44,10 @@ import { RoleDefaultToggle } from './role-default-toggle'
 const ERROR = 'Couldn’t save the change. Please try again.'
 const SIGN_IN = '/login?next=%2Fsuper-admin%2Fpermissions'
 const redirectTo = (path: string) => Object.assign(new Error('NEXT_REDIRECT'), { digest: `NEXT_REDIRECT;push;${path};307;` })
-const users = [{ id: 'u1', full_name: 'ZZ Ana Perera', role: 'champion' }, { id: 'u2', full_name: 'ZZ Ben Silva', role: 'gatekeeper' }]
 const permissions = [{ key: 'bulk', label: 'Bulk import', category: 'Community', restricted_to: null }]
+
+// The pickers wait briefly for typing to pause before searching.
+configure({ asyncUtilTimeout: 4000 })
 
 beforeAll(() => {
   Element.prototype.scrollIntoView = () => {}
@@ -74,8 +86,8 @@ const CASES: Case[] = [
   },
   {
     name: 'add a member', action: 'addGroupMemberAction', text: 'Member added',
-    ui: () => h(GroupMemberAddForm, { groupId: 'g1', availableUsers: users }),
-    run: async () => { fireEvent.change(screen.getByRole('combobox'), { target: { value: 'u1' } }); await click(/^Add$/) },
+    ui: () => h(GroupMemberAddForm, { groupId: 'g1', anyoneToAdd: true }),
+    run: async () => { await pick(/^Add a member/, 'ana'); await click(/^Add$/) },
   },
   {
     name: 'change a group permission', action: 'setGroupPermissionAction', text: 'Group permission changed',
@@ -150,15 +162,19 @@ describe('group Allow / Deny switch', () => {
 describe('add a member', () => {
   it('keeps the person chosen after a failure, clears after a save, and sends the same fields', async () => {
     actions.addGroupMemberAction.mockResolvedValueOnce({ error: ERROR }).mockResolvedValueOnce({ success: true })
-    mount(h(GroupMemberAddForm, { groupId: 'g1', availableUsers: users }))
-    const select = screen.getByRole('combobox') as HTMLSelectElement
-    fireEvent.change(select, { target: { value: 'u2' } })
+    mount(h(GroupMemberAddForm, { groupId: 'g1', anyoneToAdd: true }))
+    const chosenName = () => screen.getByRole('button', { name: /^Add a member/ }).textContent
+    await pick(/^Add a member/, 'ben')
     await click(/^Add$/)
-    expect(select.value).toBe('u2')
+    expect(chosenName()).toContain('ZZ Ben Silva')
     await click(/^Add$/)
-    expect(select.value).toBe('')
+    expect(chosenName()).not.toContain('ZZ Ben Silva')
     const fd = actions.addGroupMemberAction.mock.calls[0][0] as FormData
     expect(Object.fromEntries(fd.entries())).toEqual({ group_id: 'g1', user_id: 'u2' })
+  })
+  it('says so when everyone is already a member', () => {
+    mount(h(GroupMemberAddForm, { groupId: 'g1', anyoneToAdd: false }))
+    expect(screen.getByText('All active Champions and Gatekeepers are already members.')).toBeTruthy()
   })
 })
 
@@ -168,15 +184,17 @@ function InSheet({ form }: { form: (close: () => void) => ReactNode }) {
   const close = () => setOpen(false)
   return open ? h(SideSheet, { title: 'Sheet', onClose: close, children: form(close) }) : null
 }
-function pick(name: RegExp, text: string) {
+/** Opens a picker, types, waits for the server's answer (HMM-632), and picks the first match. */
+async function pick(name: RegExp, text: string) {
   fireEvent.click(screen.getByRole('button', { name }))
   fireEvent.change(screen.getByRole('combobox'), { target: { value: text } })
+  await screen.findByRole('option', { name: new RegExp(text, 'i') })
   fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Enter' })
 }
 
 describe('grant an exception', () => {
-  const open = () => mount(h(InSheet, { form: close => h(NewExceptionForm, { users, permissions, roleDefaults: null, onClose: close }) }))
-  const grant = async () => { pick(/^Person/, 'ana'); fireEvent.click(screen.getByRole('checkbox')); await click(/Grant exception/) }
+  const open = () => mount(h(InSheet, { form: close => h(NewExceptionForm, { hasPeople: true, permissions, roleDefaults: null, onClose: close }) }))
+  const grant = async () => { await pick(/^Person/, 'ana'); fireEvent.click(screen.getByRole('checkbox')); await click(/Grant exception/) }
 
   it('all saved → the sheet closes and the message stays', async () => {
     actions.grantIndividualExceptionAction.mockResolvedValue({ success: true, allSaved: true, summary: ['Allowed: Bulk import.'] })
@@ -200,11 +218,10 @@ describe('grant an exception', () => {
 })
 
 describe('create a delegation', () => {
-  // HMM-624: the delegate shares the delegator's role and club.
-  const delegationUsers = users.map(u => ({ ...u, role: 'champion', club_id: 'c1' }))
-  const open = () => mount(h(InSheet, { form: close => h(DelegationSheetForm, { users: delegationUsers, onClose: close }) }))
+  // HMM-624: the delegate shares the delegator's role and club (searchDelegatesAction above).
+  const open = () => mount(h(InSheet, { form: close => h(DelegationSheetForm, { hasPeople: true, onClose: close }) }))
   const create = async () => {
-    pick(/^Delegator/, 'ana'); pick(/^Delegate /, 'ben')
+    await pick(/^Delegator/, 'ana'); await pick(/^Delegate /, 'ben')
     fireEvent.change(screen.getByLabelText(/^Starts/), { target: { value: '2026-12-01' } })
     fireEvent.change(screen.getByLabelText(/^Ends/), { target: { value: '2026-12-05' } })
     await click(/Create delegation/)

@@ -1,42 +1,83 @@
 'use client'
 
 // Choose one Champion or Gatekeeper by typing part of their name (HMM-479).
-// A button opens a search box over the people already loaded; nothing is
-// fetched. Keyboard: Arrow keys/Home/End move, Enter picks, Esc closes the
-// list (not the sheet), Tab leaves. The chosen id is sent under `name` by a
-// hidden <select>, so required checks and field errors work as before.
+// A button opens a search box. HMM-632: the people are searched on the
+// server as you type (name or email, the first 25), not loaded all at once.
+// Keyboard: Arrow keys/Home/End move, Enter picks, Esc closes the list (not
+// the sheet), Tab leaves. The chosen id is sent under `name` by a hidden
+// <select>, so required checks and field errors work as before.
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useRef, useState, useTransition, type KeyboardEvent } from 'react'
 import { useFormErrorsContext } from '@/hooks/use-form-errors'
 import { CONTROL, HI, Icon, LABEL } from '@/components/hmm/ui'
-import { groupPeople, searchPeople, searchStatus, type PersonOption } from '@/lib/permission-form-view'
+import { groupPeople, pickerStatus, type PersonOption } from '@/lib/permission-form-view'
 import { Avatar, P } from './perm-ui'
-import { FOCUS_RING } from './permissions-view'
+import { FOCUS_RING, isNextRedirect } from './permissions-view'
 
 const chevron = <path d="m6 9 6 6 6-6" />
 
-export function PersonPicker({ name, label, placeholder, people, value, onChange }: {
+/** How long typing pauses before the server is asked (ms). */
+export const SEARCH_DELAY_MS = 200
+
+export function PersonPicker<T extends PersonOption>({ name, label, placeholder, search, value, onChange, hideLabel = false }: {
   /** The form field the person's id is sent as. */
   name: string
   label: string
   placeholder: string
-  people: PersonOption[]
-  value: string
-  onChange: (id: string) => void
+  /** Asks the server for the people matching what was typed ('' = the first ones). */
+  search: (query: string) => Promise<T[]>
+  /** The person chosen, or null. */
+  value: T | null
+  onChange: (person: T) => void
+  /** Keep the label for screen readers only. */
+  hideLabel?: boolean
 }) {
   const id = useId()
   const fe = useFormErrorsContext()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
+  // null while a search is running.
+  const [results, setResults] = useState<T[] | null>(null)
+  const [failed, setFailed] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const pop = useRef<HTMLDivElement>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  // Goes up on every search: an answer to an older one is ignored.
+  const latest = useRef(0)
 
-  const chosen = people.find(p => p.id === value) ?? null
-  const groups = groupPeople(searchPeople(people, query))
+  const chosen = value
+  const groups = groupPeople(results ?? [])
   const shown = groups.flatMap(g => g.people)
   const error = fe?.errors[name]
+  const [, startTransition] = useTransition()
+  const status = results === null ? 'Searching…'
+    : failed ? 'Couldn’t search right now. Check your connection and try again.'
+    : !query.trim() && shown.length === 0 ? 'No active Champion or Gatekeeper to choose.'
+    : pickerStatus(query, shown.length)
+
+  function runSearch(text: string, delay: number) {
+    const n = ++latest.current
+    clearTimeout(timer.current)
+    setResults(null)
+    setFailed(false)
+    // In a transition, so a redirect (e.g. to sign in) is followed by Next.
+    timer.current = setTimeout(() => startTransition(async () => {
+      try {
+        const found = await search(text)
+        if (n !== latest.current) return
+        setResults(found)
+        // On opening, start on the person already chosen.
+        if (!text.trim() && chosen) setActive(Math.max(0, groupPeople(found).flatMap(g => g.people).findIndex(p => p.id === chosen.id)))
+      } catch (e) {
+        if (isNextRedirect(e)) throw e
+        if (n !== latest.current) return
+        setResults([])
+        setFailed(true)
+      }
+    }), delay)
+  }
 
   useEffect(() => {
     if (!open) return
@@ -53,16 +94,19 @@ export function PersonPicker({ name, label, placeholder, people, value, onChange
 
   function show() {
     setQuery('')
-    setActive(Math.max(0, groupPeople(people).flatMap(g => g.people).findIndex(p => p.id === value)))
+    setActive(0)
     setOpen(true)
+    runSearch('', 0)
   }
   function close() {
+    latest.current++
+    clearTimeout(timer.current)
     setOpen(false)
     button.current?.focus()
   }
-  function pick(person: PersonOption | undefined) {
+  function pick(person: T | undefined) {
     if (!person) return
-    onChange(person.id)
+    onChange(person)
     fe?.clear(name)
     close()
   }
@@ -86,13 +130,13 @@ export function PersonPicker({ name, label, placeholder, people, value, onChange
 
   return (
     <div className="flex flex-col gap-1.5">
-      <span id={`${id}-label`} className={LABEL}>{label} <span className="text-hmm-err">*</span></span>
+      <span id={`${id}-label`} className={hideLabel ? 'sr-only' : LABEL}>{label} <span className="text-hmm-err">*</span></span>
       <div ref={root} className="relative">
         <select
           name={name}
           required
-          value={value}
-          onChange={e => onChange(e.target.value)}
+          value={chosen?.id ?? ''}
+          onChange={() => {}}
           onFocus={() => button.current?.focus()}
           aria-label={label}
           aria-hidden="true"
@@ -100,7 +144,7 @@ export function PersonPicker({ name, label, placeholder, people, value, onChange
           className="pointer-events-none absolute bottom-0 left-0 h-px w-px opacity-0"
         >
           <option value="" />
-          {people.map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}
+          {chosen && <option value={chosen.id}>{chosen.full_name}</option>}
         </select>
         <button
           ref={button}
@@ -133,7 +177,7 @@ export function PersonPicker({ name, label, placeholder, people, value, onChange
                 aria-controls={`${id}-list`}
                 aria-activedescendant={shown[active] ? `${id}-o${active}` : undefined}
                 value={query}
-                onChange={e => { setQuery(e.target.value); setActive(0) }}
+                onChange={e => { setQuery(e.target.value); setActive(0); runSearch(e.target.value, SEARCH_DELAY_MS) }}
                 onKeyDown={onSearchKey}
                 placeholder="Search by name…"
                 autoComplete="off"
@@ -141,7 +185,7 @@ export function PersonPicker({ name, label, placeholder, people, value, onChange
                 className={`${CONTROL} h-9 pl-9 pr-3 focus:outline-solid`}
               />
             </div>
-            <p role="status" className={`m-0 px-1 text-[12px] text-hmm-muted ${query.trim() ? '' : 'sr-only'}`}>{searchStatus(query, shown.length)}</p>
+            <p role="status" className={`m-0 px-1 text-[12px] ${failed ? 'text-hmm-err' : 'text-hmm-muted'} ${status ? '' : 'sr-only'}`}>{status}</p>
             <div id={`${id}-list`} role="listbox" aria-label={label} className="max-h-56 overflow-y-auto">
               {groups.map(g => (
                 <div key={g.role} role="group" aria-label={g.title}>
@@ -154,15 +198,15 @@ export function PersonPicker({ name, label, placeholder, people, value, onChange
                         id={`${id}-o${i}`}
                         data-i={i}
                         role="option"
-                        aria-selected={p.id === value}
+                        aria-selected={p.id === chosen?.id}
                         onMouseDown={e => e.preventDefault()}
                         onClick={() => pick(p)}
                         onMouseEnter={() => setActive(i)}
-                        className={`flex cursor-pointer items-center gap-2.5 rounded-[9px] px-2.5 py-1.5 text-[13.5px] text-hmm-ink ${i === active ? 'bg-hmm-subtle' : ''} ${p.id === value ? 'font-semibold' : ''}`}
+                        className={`flex cursor-pointer items-center gap-2.5 rounded-[9px] px-2.5 py-1.5 text-[13.5px] text-hmm-ink ${i === active ? 'bg-hmm-subtle' : ''} ${p.id === chosen?.id ? 'font-semibold' : ''}`}
                       >
                         <Avatar name={p.full_name} small />
                         <span className="min-w-0 flex-1 truncate">{p.full_name}</span>
-                        <Icon className={`h-4 w-4 flex-none text-hmm-amber-ink ${p.id === value ? '' : 'invisible'}`}>{P.check}</Icon>
+                        <Icon className={`h-4 w-4 flex-none text-hmm-amber-ink ${p.id === chosen?.id ? '' : 'invisible'}`}>{P.check}</Icon>
                       </div>
                     )
                   })}

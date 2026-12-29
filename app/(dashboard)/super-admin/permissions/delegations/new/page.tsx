@@ -6,12 +6,12 @@ export const metadata = { title: 'Create Delegation — HMM Super Admin' }
 export default async function NewDelegationPage() {
   const supabase = await createClient()
 
-  const { data: users } = await supabase
+  // HMM-632: the pickers search people as you type; only whether anyone exists is needed here.
+  const { count: peopleCount } = await supabase
     .from('profiles')
-    .select('id, full_name, role, club_id')
+    .select('id', { count: 'exact', head: true })
     .in('role', ['champion', 'gatekeeper'])
     .eq('is_active', true)
-    .order('full_name')
 
-  return <NewDelegationPageForm users={users ?? []} />
+  return <NewDelegationPageForm hasPeople={(peopleCount ?? 0) > 0} />
 }

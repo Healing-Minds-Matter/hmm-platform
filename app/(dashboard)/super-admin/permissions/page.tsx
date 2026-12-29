@@ -37,7 +37,7 @@ export default async function PermissionsDashboardPage({
 
   const supabase = await createClient()
 
-  const [{ data: catalog, error: catalogError }, { data: allCatalog }, { data: permRows }, { data: overrideRows, error: overridesError }, { data: delegationRows }, { data: activeCounts }, { data: groupRows, error: groupsError }] =
+  const [{ data: catalog, error: catalogError }, { data: allCatalog }, { data: permRows }, { data: overrideRows, error: overridesError }, { data: delegationRows }, { count: activeCounts }, { data: groupRows, error: groupsError }] =
     await Promise.all([
       supabase
         .from('permission_catalog')
@@ -54,7 +54,8 @@ export default async function PermissionsDashboardPage({
       supabase
         .from('role_delegations')
         .select('id, starts_at, ends_at, ended_early_at, ended_reason, delegator:profiles!role_delegations_delegator_id_fkey(is_active)'),
-      supabase.from('profiles').select('role').in('role', ['champion', 'gatekeeper']).eq('is_active', true),
+      // HMM-632: counted by the database (a plain select stops at 1,000 rows).
+      supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', selectedRole).eq('is_active', true),
       supabase
         .from('permission_groups')
         .select('id, name, description, is_active, created_at, group_permissions(permission), group_members(user_id, member:profiles!group_members_user_id_fkey(role))')
@@ -97,7 +98,7 @@ export default async function PermissionsDashboardPage({
   const allowedCount = shown.filter(c => !c.restricted_to && enabledLookup[c.key]?.[selectedRole]).length
   const activeDelegations = (delegationRows ?? []).filter(d =>
     delegationStatus({ ...d, delegatorActive: one(d.delegator)?.is_active ?? true }) === 'active').length
-  const activeRoleUserCount = (activeCounts ?? []).filter(p => p.role === selectedRole).length
+  const activeRoleUserCount = activeCounts ?? 0
   const recentOverrides = overrides.slice(0, 5)
   const activeGroups = (groupRows ?? []).filter(g => g.is_active)
   const labelOf = (key: string) => permissionLabel(key, allCatalog ?? [])

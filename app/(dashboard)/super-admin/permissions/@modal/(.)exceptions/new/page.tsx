@@ -8,12 +8,12 @@ export const metadata = { title: 'Add Individual Exception — HMM Super Admin' 
 export default async function InterceptedNewExceptionPage() {
   const supabase = await createClient()
 
-  const { data: users } = await supabase
+  // HMM-632: the picker searches people as you type; only whether anyone exists is needed here.
+  const { count: peopleCount } = await supabase
     .from('profiles')
-    .select('id, full_name, role')
+    .select('id', { count: 'exact', head: true })
     .in('role', ['champion', 'gatekeeper'])
     .eq('is_active', true)
-    .order('full_name')
 
   const { data: permissions } = await supabase
     .from('permission_catalog')
@@ -27,5 +27,5 @@ export default async function InterceptedNewExceptionPage() {
     .select('role, permission, is_enabled')
     .in('role', ['champion', 'gatekeeper'])
 
-  return <NewExceptionModal users={users ?? []} permissions={(permissions ?? []).filter(p => inUse(p.key))} roleDefaults={roleDefaults} />
+  return <NewExceptionModal hasPeople={(peopleCount ?? 0) > 0} permissions={(permissions ?? []).filter(p => inUse(p.key))} roleDefaults={roleDefaults} />
 }

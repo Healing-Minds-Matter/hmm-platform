@@ -22,6 +22,14 @@ export function createFakeDb(tables: Record<string, Row[]> = {}, rpcs: Record<st
   return { tables, writes: [], rpcs, writeErrors: {} }
 }
 
+// Any of the `col.ilike."%text%"` terms matches (case-insensitive contains).
+function orIlikeMatches(r: Row, expr: string): boolean {
+  return [...expr.matchAll(/(\w+)\.ilike\."%((?:[^"\\]|\\.)*)%"/g)].some(([, col, text]) => {
+    const plain = text.replace(/\\(.)/g, '$1').toLowerCase()
+    return String(r[col] ?? '').toLowerCase().includes(plain)
+  })
+}
+
 export function fakeClient(db: FakeDb, client: string, userId: string | null = null) {
   function from(table: string) {
     const filters: [string, string, unknown][] = []
@@ -38,7 +46,9 @@ export function fakeClient(db: FakeDb, client: string, userId: string | null = n
           : kind === 'is' ? (r[c] ?? null) === v
             : kind === 'in' ? (v as unknown[]).includes(r[c])
               : kind === 'lt' ? r[c] != null && String(r[c]) < String(v)
-                : kind === 'gt' ? r[c] != null && String(r[c]) > String(v) : true)
+                : kind === 'gt' ? r[c] != null && String(r[c]) > String(v)
+                  : kind === 'or' ? orIlikeMatches(r, String(v))
+                    : kind === 'not_in' ? !String(v).replace(/^\(|\)$/g, '').split(',').includes(String(r[c])) : true)
 
     const run = () => {
       const refused = op !== 'select' ? db.writeErrors[table] : db.readErrors?.[table]
@@ -81,6 +91,9 @@ export function fakeClient(db: FakeDb, client: string, userId: string | null = n
       in: (c: string, v: unknown[]) => { filters.push(['in', c, v]); return b },
       lt: (c: string, v: unknown) => { filters.push(['lt', c, v]); return b },
       gt: (c: string, v: unknown) => { filters.push(['gt', c, v]); return b },
+      // Only `col.ilike."%text%"` terms, as built by lib/search-filter.ts (orIlikeContains).
+      or: (expr: string) => { filters.push(['or', '', expr]); return b },
+      not: (c: string, op: string, v: unknown) => { filters.push([`not_${op}`, c, v]); return b },
       order: () => b,
       limit: (n: number) => { limit = n; return b },
       maybeSingle: async () => { const r = run(); return { data: (r.data as Row[] | null)?.[0] ?? null, error: r.error ?? null } },

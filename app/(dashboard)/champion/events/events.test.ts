@@ -50,9 +50,12 @@ function client(name: string) {
       db.queries.push(q)
       const b: Record<string, unknown> = {}
       for (const m of ['select', 'eq', 'gte', 'lt', 'or', 'order']) b[m] = (...a: unknown[]) => { q.calls.push([m, ...a]); return b }
+      // HMM-632: lists are read in batches; this fake has a single batch.
+      let from = 0
+      b.range = (f: number, t: number) => { q.calls.push(['range', f, t]); from = f; return b }
       b.single = async () => ({ data: { club_id: 'mine' }, error: null })
       b.maybeSingle = async () => ({ data: db.single, error: null })
-      b.then = (ok: (r: unknown) => unknown) => Promise.resolve({ data: table === 'clubs' ? [{ id: 'mine', name: 'Mine' }, { id: 'other', name: 'Other' }] : db.events, error: null }).then(ok)
+      b.then = (ok: (r: unknown) => unknown) => Promise.resolve({ data: table === 'clubs' ? [{ id: 'mine', name: 'Mine' }, { id: 'other', name: 'Other' }] : from ? [] : db.events, count: db.events.length, error: null }).then(ok)
       return b
     },
   }
@@ -141,7 +144,8 @@ describe('loading (the Champion’s own session, plus the one club-names read as
     await load({ year: '2027', month: '1' })
     const admin = db.queries.filter(q => q.client === 'admin')
     expect(admin).toEqual([{ client: 'admin', table: 'clubs', calls: [['select', 'id, name'], ['order', 'name']] }])
-    expect(db.queries.filter(q => q.client === 'user').map(q => q.table)).toEqual(['profiles', 'events', 'events', 'events', 'events'])
+    // Calendar, Coming up, then (HMM-632) the counts: all events, one per type (4) and the next 30 days.
+    expect(db.queries.filter(q => q.client === 'user').map(q => q.table)).toEqual(['profiles', ...Array(8).fill('events')])
   })
 
   it('month and week edges are Sri Lanka midnights', async () => {
@@ -155,7 +159,7 @@ describe('loading (the Champion’s own session, plus the one club-names read as
 
   it('Coming up uses the same type and search, from now on, whatever the view', async () => {
     await load({ year: '2026', month: '1', type: 'workshop', q: 'hall' })
-    const [calendar, upcoming] = eventQueries() // built in this order; the two count queries follow
+    const [calendar, upcoming] = eventQueries() // built in this order; the count queries follow
     for (const q of [calendar, upcoming]) expect(q.calls).toEqual(expect.arrayContaining([['eq', 'type', 'workshop'], ['or', 'title.ilike."%hall%",venue.ilike."%hall%"']]))
     expect(upcoming.calls.find(c => c[0] === 'or' && String(c[1]).startsWith('ends_at.gte.'))).toBeTruthy()
     expect(upcoming.calls.some(c => c[0] === 'gte' || c[0] === 'lt')).toBe(false)

@@ -33,7 +33,8 @@ vi.mock('next/link', () => ({
 vi.mock('server-only', () => ({}))
 vi.mock('@/actions/announcements', () => ({
   deleteAnnouncementAction: vi.fn(), createAnnouncementAction: vi.fn(), updateAnnouncementAction: vi.fn(),
-  listCohortPeopleAction: vi.fn(async () => [{ id: 'g1', full_name: 'ZZ Alex Perera', role: 'gatekeeper', club_id: 'mine' }]),
+  searchCohortPeopleAction: vi.fn(async () => [{ id: 'g1', full_name: 'ZZ Alex Perera', role: 'gatekeeper', club_id: 'mine' }]),
+  cohortPeopleByIdsAction: vi.fn(async () => []),
   countAnnouncementRecipientsAction: vi.fn(async () => ({ count: 6 })),
 }))
 vi.mock('@/lib/login-redirect.server', () => ({ loginPath: async () => '/champion/login' }))
