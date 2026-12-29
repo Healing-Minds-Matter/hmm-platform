@@ -412,6 +412,7 @@ export function DashboardClientLayout({
     <SessionTimeoutModal
       secondsLeft={secondsLeft}
       onStayActive={stayActive}
+      onSignOut={() => startTransition(() => logoutAction())}
     />
   )
 

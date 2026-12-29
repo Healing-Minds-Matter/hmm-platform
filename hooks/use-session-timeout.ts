@@ -16,7 +16,10 @@ import { LAST_ACTIVITY_STORAGE_KEY, idleState, secondsUntilIdleSignOut } from '@
 
 // Capture phase, so scrolling inside a panel (the portal scrolls its main area,
 // not the window) and the mouse wheel count as activity too.
-const ACTIVITY_EVENTS = ['mousemove', 'mousedown', 'pointerdown', 'keydown', 'touchstart', 'touchmove', 'wheel', 'scroll', 'click'] as const
+// HMM-360 AC-a: activity is a key press, click, tap, scroll or form submit.
+// Mouse movement alone doesn't count, so an unattended computer with a
+// drifting mouse still signs out.
+const ACTIVITY_EVENTS = ['mousedown', 'pointerdown', 'keydown', 'touchstart', 'touchmove', 'wheel', 'scroll', 'click', 'submit'] as const
 const LISTEN = { passive: true, capture: true } as const
 const WRITE_EVERY_MS = 5_000
 const HEARTBEAT_EVERY_MS = 5 * 60 * 1000
