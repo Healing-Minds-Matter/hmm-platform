@@ -42,7 +42,7 @@ export function dayTile(day: number): string {
   return String(day).padStart(2, '0')
 }
 
-/** One row of club_sign_in_status() (HMM-633): an active member's sign-in facts. */
+/** One row of club_sign_in_status() (HMM-633): an active Gatekeeper's sign-in facts. */
 export type ClubSignInStatus = { member_id: string; member_role: string; last_sign_in_at: string | null; has_signed_in: boolean }
 
 /**

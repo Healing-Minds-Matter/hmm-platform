@@ -17,13 +17,14 @@ describe('club_sign_in_status migration', () => {
     expect(code).toMatch(/STABLE/)
   })
 
-  it('returns each active Champion and Gatekeeper of the club with their last sign-in', () => {
+  it('returns each active Gatekeeper of the club (no Champions) with their last sign-in', () => {
     expect(code).toMatch(/RETURNS TABLE \(member_id uuid, member_role public\.user_role, last_sign_in_at timestamptz, has_signed_in boolean\)/)
     expect(code).toMatch(/LEFT JOIN auth\.users u ON u\.id = p\.id/)
     expect(code).toMatch(/u\.last_sign_in_at IS NOT NULL/)
     expect(code).toMatch(/p\.club_id = p_club_id/)
     expect(code).toMatch(/AND p\.is_active/)
-    expect(code).toMatch(/p\.role IN \('champion', 'gatekeeper'\)/)
+    expect(code).toMatch(/AND p\.role = 'gatekeeper';/)
+    expect(code).not.toMatch(/'champion', 'gatekeeper'|p\.role IN/)
   })
 
   it('only for a Super Admin or a Champion of that club; anyone else gets an error, not an empty list', () => {
@@ -92,7 +93,7 @@ beforeEach(() => {
   s.rpcFails = false
   s.admin = 0
   s.gatekeepers = [gk('g1'), gk('g2'), gk('g3')]
-  s.signIns = [status('g1', true), status('g2', false), status('champ', true)]
+  s.signIns = [status('g1', true), status('g2', false)]
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 

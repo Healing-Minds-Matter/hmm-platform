@@ -3,7 +3,8 @@
 -- failed lookup as "not logged in". This gives the same facts for a whole
 -- club in one read.
 --
--- For the club asked about: each active Champion and Gatekeeper, their role,
+-- For the club asked about: each active Gatekeeper (Gatekeepers only, so a
+-- Champion never sees a co-Champion's sign-in times), their role,
 -- when they last signed in (auth.users.last_sign_in_at, null = never) and
 -- whether they ever have. Only the id and sign-in facts: names and emails
 -- still come from profiles under the caller's own access rules.
@@ -36,7 +37,7 @@ BEGIN
     LEFT JOIN auth.users u ON u.id = p.id
     WHERE p.club_id = p_club_id
       AND p.is_active
-      AND p.role IN ('champion', 'gatekeeper');
+      AND p.role = 'gatekeeper';
 END;
 $$;
 
