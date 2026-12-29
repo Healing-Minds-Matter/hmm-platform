@@ -17,7 +17,9 @@ export function ReactivateChampionModal({
   activeClubs: Club[]
 }) {
   const router = useRouter()
-  const close = () => router.back()
+  // HMM-574: after a reactivation the page may already have moved on to the
+  // details page (GoToDetails); don't go back a second time.
+  const close = () => { if (window.location.pathname.endsWith('/reactivate')) router.back() }
 
   return (
     <ModalOverlay onClose={close} variant="sheet" maxWidth={500}>

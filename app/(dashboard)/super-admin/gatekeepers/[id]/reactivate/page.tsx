@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { GoToDetails } from '@/components/hmm/go-to-details'
 import { ReactivateGatekeeperSheet } from './reactivate-gatekeeper-sheet'
 
 export const metadata = { title: 'Reactivate Gatekeeper — HMM Super Admin' }
@@ -20,13 +21,7 @@ export default async function ReactivateGatekeeperPage({ params }: { params: Pro
   ])
 
   if (!gatekeeper) notFound()
-  if (gatekeeper.is_active) {
-    return (
-      <div data-hmm-page className="p-6 max-sm:p-4">
-        <p className="text-sm text-hmm-ink-2">This gatekeeper is already active.</p>
-      </div>
-    )
-  }
+  if (gatekeeper.is_active) return <GoToDetails href={`/super-admin/gatekeepers/${gatekeeper.id}`} message="This gatekeeper is already active." />
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const currentClub = gatekeeper.clubs as any

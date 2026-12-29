@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { GoToDetails } from '@/components/hmm/go-to-details'
 import { ReactivateChampionModal } from './reactivate-champion-modal'
 
 // Tab title while this page or its sheet is open (HMM-508).
@@ -24,7 +25,7 @@ export default async function InterceptedReactivateChampionPage({ params }: { pa
   ])
 
   if (!champion) notFound()
-  if (champion.is_active) return null
+  if (champion.is_active) return <GoToDetails href={`/super-admin/champions/${champion.id}`} />
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const currentClub = champion.clubs as any
