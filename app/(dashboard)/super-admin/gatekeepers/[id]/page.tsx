@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { DeactivationNote } from '@/components/people/deactivation-note'
 import type { CSSProperties, ReactNode } from 'react'
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
@@ -125,10 +126,7 @@ export default async function GatekeeperDetailPage({ params, searchParams }: { p
       </section>
 
       {!gatekeeper.is_active && (
-        <div role="note" className="hmm-rise flex items-start gap-2.5 rounded-xl border border-hmm-warn/40 bg-hmm-warn-soft px-4 py-3 text-[13px] text-hmm-ink">
-          <Icon className="mt-0.5 h-4 w-4 flex-none text-hmm-amber-ink">{I.warn}</Icon>
-          <span>{gatekeeper.deactivation_reason === 'club_deactivated' ? 'Deactivated when club was deactivated' : 'Manually deactivated'}</span>
-        </div>
+        <DeactivationNote personId={gatekeeper.id} reason={gatekeeper.deactivation_reason} icon={<Icon className="mt-0.5 h-4 w-4 flex-none text-hmm-amber-ink">{I.warn}</Icon>} />
       )}
 
       {/* HMM-540: one column below 1440px, so the certificates table shows its buttons without scrolling (as on the Champion page). */}

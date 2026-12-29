@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { DeactivationNote } from '@/components/people/deactivation-note'
 import type { CSSProperties } from 'react'
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
@@ -142,10 +143,7 @@ export default async function ChampionDetailPage({
       </section>
 
       {!champion.is_active && (
-        <div role="note" className="hmm-rise flex items-start gap-2.5 rounded-xl border border-hmm-warn/40 bg-hmm-warn-soft px-4 py-3 text-[13px] text-hmm-ink">
-          <Icon className="mt-0.5 h-4 w-4 flex-none text-hmm-amber-ink">{I.warn}</Icon>
-          <span>{champion.deactivation_reason === 'club_deactivated' ? 'Deactivated when club was deactivated' : 'Manually deactivated'}</span>
-        </div>
+        <DeactivationNote personId={champion.id} reason={champion.deactivation_reason} icon={<Icon className="mt-0.5 h-4 w-4 flex-none text-hmm-amber-ink">{I.warn}</Icon>} />
       )}
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(280px,320px)_minmax(0,1fr)]">
