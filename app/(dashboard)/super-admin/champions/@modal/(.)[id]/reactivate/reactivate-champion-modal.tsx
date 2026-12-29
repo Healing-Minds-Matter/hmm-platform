@@ -11,17 +11,19 @@ export function ReactivateChampionModal({
   champion,
   currentClub,
   activeClubs,
+  alreadyActive = false,
 }: {
   champion: Champion
   currentClub: Club | null
   activeClubs: Club[]
+  alreadyActive?: boolean
 }) {
   const router = useRouter()
   const close = () => router.back()
 
   return (
     <ModalOverlay onClose={close} variant="sheet" maxWidth={500}>
-      <ReactivateChampionForm champion={champion} currentClub={currentClub} activeClubs={activeClubs} onClose={close} />
+      <ReactivateChampionForm champion={champion} currentClub={currentClub} activeClubs={activeClubs} alreadyActive={alreadyActive} onClose={close} />
     </ModalOverlay>
   )
 }

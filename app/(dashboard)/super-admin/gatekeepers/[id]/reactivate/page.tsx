@@ -20,13 +20,6 @@ export default async function ReactivateGatekeeperPage({ params }: { params: Pro
   ])
 
   if (!gatekeeper) notFound()
-  if (gatekeeper.is_active) {
-    return (
-      <div data-hmm-page className="p-6 max-sm:p-4">
-        <p className="text-sm text-hmm-ink-2">This gatekeeper is already active.</p>
-      </div>
-    )
-  }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const currentClub = gatekeeper.clubs as any
@@ -36,6 +29,7 @@ export default async function ReactivateGatekeeperPage({ params }: { params: Pro
     <div data-hmm-page className="p-6 max-sm:p-4">
       <div className="mx-auto h-[min(900px,calc(100dvh-120px))] max-w-[560px] overflow-hidden rounded-2xl">
         <ReactivateGatekeeperSheet
+          alreadyActive={gatekeeper.is_active}
           gatekeeper={{ id: gatekeeper.id, full_name: gatekeeper.full_name, email: gatekeeper.email, club_id: gatekeeper.club_id }}
           currentClub={currentClub}
           activeClubs={clubs ?? []}

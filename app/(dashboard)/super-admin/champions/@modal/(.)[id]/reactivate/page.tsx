@@ -24,13 +24,13 @@ export default async function InterceptedReactivateChampionPage({ params }: { pa
   ])
 
   if (!champion) notFound()
-  if (champion.is_active) return null
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const currentClub = champion.clubs as any
 
   return (
     <ReactivateChampionModal
+      alreadyActive={champion.is_active}
       champion={{ id: champion.id, full_name: champion.full_name, email: champion.email, club_id: champion.club_id }}
       currentClub={currentClub}
       activeClubs={clubs ?? []}

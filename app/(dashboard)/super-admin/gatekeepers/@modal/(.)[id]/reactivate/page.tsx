@@ -21,13 +21,13 @@ export default async function InterceptedReactivateGatekeeperPage({ params }: { 
   ])
 
   if (!gatekeeper) notFound()
-  if (gatekeeper.is_active) return null
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const currentClub = gatekeeper.clubs as any
 
   return (
     <ReactivateGatekeeperModal
+      alreadyActive={gatekeeper.is_active}
       gatekeeper={{ id: gatekeeper.id, full_name: gatekeeper.full_name, email: gatekeeper.email, club_id: gatekeeper.club_id }}
       currentClub={currentClub}
       activeClubs={clubs ?? []}

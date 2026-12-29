@@ -23,13 +23,6 @@ export default async function ReactivateChampionPage({ params }: { params: Promi
   ])
 
   if (!champion) notFound()
-  if (champion.is_active) {
-    return (
-      <div data-hmm-page className="p-6 max-sm:p-4">
-        <p className="text-sm text-hmm-ink-2">This champion is already active.</p>
-      </div>
-    )
-  }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const currentClub = champion.clubs as any
@@ -39,6 +32,7 @@ export default async function ReactivateChampionPage({ params }: { params: Promi
     <div data-hmm-page className="p-6 max-sm:p-4">
       <div className="mx-auto h-[min(900px,calc(100dvh-120px))] max-w-[500px] overflow-hidden rounded-2xl">
         <ReactivateChampionForm
+          alreadyActive={champion.is_active}
           champion={{ id: champion.id, full_name: champion.full_name, email: champion.email, club_id: champion.club_id }}
           currentClub={currentClub}
           activeClubs={clubs ?? []}

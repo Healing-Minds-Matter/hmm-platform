@@ -24,11 +24,14 @@ export function ReactivateChampionForm({
   currentClub,
   activeClubs,
   onClose,
+  alreadyActive = false,
 }: {
   champion: Champion
   currentClub: Club | null
   activeClubs: Club[]
   onClose?: () => void
+  /** HMM-574: the person is active (already, or just now by this form). */
+  alreadyActive?: boolean
 }) {
   const router = useRouter()
   const close = onClose ?? (() => router.push(`/super-admin/champions/${champion.id}`))
@@ -42,6 +45,29 @@ export function ReactivateChampionForm({
     if (state?.success) close()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state])
+
+  // HMM-574: after a reactivation the page re-renders with the person active.
+  // The form must stay mounted so the effect above can close the sheet; only
+  // someone who was already active when it opened gets this note instead.
+  if (alreadyActive && !state?.success) {
+    return (
+      <Sheet>
+        <SheetHeader
+          badge={initials(champion.full_name)}
+          badgeMuted
+          title="Reactivate Champion"
+          sub={<>{champion.full_name} · {champion.email}</>}
+          onClose={close}
+        />
+        <div className="flex flex-1 flex-col gap-4 px-6 py-5 max-sm:px-4">
+          <p role="status" className="text-sm text-hmm-ink-2">This champion is already active.</p>
+          <div>
+            <button type="button" onClick={close} className="rounded-xl border border-hmm-line px-4 py-2 text-sm font-semibold text-hmm-ink">Close</button>
+          </div>
+        </div>
+      </Sheet>
+    )
+  }
 
   return (
     <Sheet>
