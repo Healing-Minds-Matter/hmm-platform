@@ -8,7 +8,7 @@ import { writeAuditLog } from '@/lib/audit'
 import { invalid, type FieldErrors } from '@/lib/form-errors'
 import { endDelegationsForDeactivatedUser } from '@/lib/delegations.server'
 import { createAuthAccount } from '@/lib/create-invited-user'
-import { issueAccountSetupInvite } from '@/lib/account-setup.server'
+import { hasSignedIn, issueAccountSetupInvite } from '@/lib/account-setup.server'
 import { parsePhone } from '@/lib/phone'
 import { checkPhoneAvailable, describePhoneDbError, phoneChanged } from '@/lib/phone-uniqueness.server'
 import { requireRole } from '@/lib/auth/guards.server'
@@ -347,5 +347,40 @@ export async function reactivateChampionAction(
 
   revalidatePath(`/super-admin/champions/${championId}`)
   revalidatePath('/super-admin/champions')
+  return { success: true }
+}
+
+/**
+ * HMM-567 (HMM-126 AC-e): send a Champion who has never signed in a new
+ * set-password link. Super Admins only. Earlier links stop working, no
+ * password is shown, and issueAccountSetupInvite writes the audit entry.
+ */
+export async function resendChampionInviteAction(
+  _prev: ChampionActionState,
+  formData: FormData
+): Promise<ChampionActionState> {
+  const championId = formData.get('champion_id') as string
+
+  const guard = await requireRole(['super_admin'], 'Only Super Admins can resend a Champion invite.')
+  if (!guard.ok) {
+    if (guard.reason === 'unauthenticated') redirect(await loginPath())
+    return { error: guard.message }
+  }
+  const { caller } = guard
+
+  if (!UUID_RE.test(championId ?? '')) return { error: 'Champion not found.' }
+  const { data: target } = await caller.supabase.from('profiles').select('role, is_active').eq('id', championId).maybeSingle()
+  if (!target || target.role !== 'champion') return { error: 'Champion not found.' }
+  if (!target.is_active) return { error: 'This Champion is deactivated. Reactivate them first.' }
+
+  const signedIn = await hasSignedIn(championId).catch(() => true)
+  if (signedIn) {
+    return { error: 'This Champion has already signed in, so there’s no invite to resend. If they’ve forgotten their password, they can use “Forgot password?” on the Champion sign-in page.' }
+  }
+
+  const result = await issueAccountSetupInvite({ userId: championId, requestedBy: caller.id })
+  if ('error' in result) return { error: result.error }
+
+  revalidatePath(`/super-admin/champions/${championId}`)
   return { success: true }
 }
