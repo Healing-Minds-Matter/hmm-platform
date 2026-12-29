@@ -7,8 +7,9 @@
 // checked without saying which part failed, at least 12 characters with
 // A–Z, a–z, 0–9 and a symbol (!@#$%^&*), not your name, email or a common
 // password, not one of your last 5, other devices signed out. Same labels,
-// messages and browser confirm for "Forgot current password?"; Update
-// Password stays clickable so the server decides, as before.
+// messages; "Forgot current password?" emails a reset link to your own
+// sign-in address after an in-sheet confirm, and you stay signed in
+// (HMM-359). Update Password stays clickable so the server decides, as before.
 //
 // After a successful change: opened from the page, the sheet closes and the
 // page refreshes so "Last changed" updates; opened straight from its URL, it
@@ -17,7 +18,8 @@
 import { startTransition, useActionState, useEffect, useRef, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { changePasswordAction, signOutToForgotPasswordAction } from '@/actions/auth'
+import { changePasswordAction, sendOwnPasswordResetAction } from '@/actions/auth'
+import { PasswordRulesLive } from '@/components/password-rules-live'
 import { PASSWORD_MIN_LENGTH, checkPasswordRules } from '@/lib/password-validation'
 import { useSubmitWithoutReset } from '@/hooks/use-submit-without-reset'
 import { FormErrorsProvider, useFormErrors } from '@/hooks/use-form-errors'
@@ -117,9 +119,15 @@ export function ChangePasswordSheet({ standalone = false }: {
     }
   }, [refreshing, router])
 
-  function goToForgotPassword() {
-    const ok = window.confirm("You'll be signed out so you can reset your password by email. Continue?")
-    if (ok) startTransition(() => signOutToForgotPasswordAction())
+  const [askForgot, setAskForgot] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [forgotResult, setForgotResult] = useState<{ sent?: true; error?: string } | null>(null)
+  function sendResetLink() {
+    setSending(true)
+    startTransition(async () => {
+      setForgotResult(await sendOwnPasswordResetAction())
+      setSending(false)
+    })
   }
 
   const formError = formLevelError(state)
@@ -159,11 +167,26 @@ export function ChangePasswordSheet({ standalone = false }: {
               <div className="flex flex-col gap-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label htmlFor="currentPassword" className={FIELD_LABEL}>Current Password <span className="text-hmm-err">*</span></label>
-                  {/* Signs out and opens the Champion forgot-password page, after the same confirm as before. */}
-                  <button type="button" onClick={goToForgotPassword} className={TEXT_LINK}>Forgot current password?</button>
+                  <button type="button" onClick={() => setAskForgot(true)} aria-expanded={askForgot} aria-controls="cp-forgot" className={TEXT_LINK}>Forgot current password?</button>
                 </div>
                 <PasswordInput id="currentPassword" name="currentPassword" autoComplete="current-password" value={currentPassword} onChange={setCurrentPassword} />
                 <FieldError name="currentPassword" className={FIELD_ERROR} />
+                {askForgot && (
+                  <div id="cp-forgot" role="group" aria-label="Reset your password by email" className="mt-1 flex flex-col gap-2.5 rounded-xl border border-hmm-line bg-hmm-surface p-3 text-[13px] text-hmm-ink">
+                    {forgotResult?.sent ? (
+                      <p role="status" className="m-0">We’ve sent a reset link to your email. You’re still signed in.</p>
+                    ) : (
+                      <>
+                        <p className="m-0">We’ll email a reset link to your sign-in address. You’ll stay signed in.</p>
+                        {forgotResult?.error && <p role="alert" className="m-0 text-hmm-err">{forgotResult.error}</p>}
+                        <div className="flex flex-wrap justify-end gap-2 max-sm:[&>button]:flex-1">
+                          <button type="button" onClick={() => setAskForgot(false)} disabled={sending} className={`${SECONDARY} h-9`}>Cancel</button>
+                          <button type="button" onClick={sendResetLink} disabled={sending} className={`${PRIMARY} h-9`}>{sending ? 'Sending…' : 'Send reset link'}</button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-col gap-1.5">
@@ -184,6 +207,7 @@ export function ChangePasswordSheet({ standalone = false }: {
 
               <div className="rounded-[14px] border border-hmm-glass-line bg-hmm-surface px-4 py-3.5">
                 <h3 className="m-0 mb-2 font-[family-name:var(--font-inter)]! text-[11px] font-semibold! uppercase tracking-[0.08em]! text-hmm-muted">Password Requirements</h3>
+                <PasswordRulesLive password={newPassword} rules={RULES.map(r => ({ label: r.label, ok: rules[r.key] }))} />
                 <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0">
                   {RULES.map(r => {
                     const ok = rules[r.key]
