@@ -10,6 +10,8 @@ import { loadCertSummary } from '@/lib/cert-summary.server'
 import { personCertStatus } from '@/lib/cert-summary'
 import { todayDateString } from '@/lib/org-date'
 import { EditGatekeeperLink, GatekeeperDetail } from '@/components/champion-gatekeepers/gatekeeper-detail'
+import { certCan } from '@/lib/certifications.server'
+import { CERT_VIEW_PERMISSION } from '@/lib/cert-view'
 
 export const metadata = { title: 'Gatekeeper Details — HMM Champion' }
 
@@ -35,12 +37,13 @@ export default async function ChampionGatekeeperDetailPage({ params, searchParam
   if (!gatekeeper) notFound()
 
   // Buttons for actions the Champion has no permission for are left out (HMM-551).
-  const may = await myGatekeeperPermissions(supabase)
+  const [may, mayViewCerts] = await Promise.all([myGatekeeperPermissions(supabase), certCan(supabase, CERT_VIEW_PERMISSION)])
   // Review Finding 2: an invite can only be resent before first sign-in.
   // Whoever may add or import Gatekeepers may resend it (HMM-544).
   const canResendInvite = (may.add || may.bulkImport) && gatekeeper.is_active && !(await hasSignedIn(id).catch(() => true))
 
-  const summary = await loadCertSummary(supabase)
+  // HMM-634: without permission to view certifications the page says so (the database would return none).
+  const summary = mayViewCerts ? await loadCertSummary(supabase) : { byHolder: new Map(), types: [] }
   const certs = summary.byHolder.get(gatekeeper.id) ?? []
   const status = personCertStatus(gatekeeper.is_active, summary.byHolder.get(gatekeeper.id))
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -50,6 +53,7 @@ export default async function ChampionGatekeeperDetailPage({ params, searchParam
     <GatekeeperDetail
       gatekeeper={gatekeeper}
       status={status}
+      mayViewCerts={mayViewCerts}
       certs={certs}
       types={new Map(summary.types.map(t => [t.id, t]))}
       today={todayDateString()}

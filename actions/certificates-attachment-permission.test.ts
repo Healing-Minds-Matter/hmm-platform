@@ -45,6 +45,7 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/certificate-issue.server', () => ({ currentDesignVersions: vi.fn(async () => ({})), issueCertificatePdf: vi.fn() }))
 vi.mock('@/lib/supabase/admin', () => ({
   createAdminClient: () => ({
+    from: query,
     storage: { from: () => ({
       upload: async (path: string) => { s.uploads.push(path); return { error: null } },
       remove: async () => ({ error: null }),

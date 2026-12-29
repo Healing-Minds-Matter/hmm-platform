@@ -11,6 +11,7 @@ import { fetchAllRows, listPageWindow } from '@/lib/fetch-all-rows'
 import { matchesCertFilter, personCertStatus } from '@/lib/cert-summary'
 import { certCan } from '@/lib/certifications.server'
 import { orIlikeContains } from '@/lib/search-filter'
+import { CERT_VIEW_PERMISSION } from '@/lib/cert-view'
 
 export const metadata = { title: 'Gatekeepers — HMM Champion' }
 
@@ -29,10 +30,14 @@ export default async function ChampionGatekeepersPage({
   searchParams: Promise<{ q?: string; status?: string; cert?: string; cstatus?: string; page?: string; gatekeeper?: string }>
 }) {
   const raw = await searchParams
-  const params = championGatekeeperParams(raw)
-  const { q, status, cert, cstatus } = raw
-  const requestedPage = params.page
   const supabase = await createClient()
+  // HMM-634: without "View certification journeys" the database returns no
+  // certificates, so the list says so and filtering by them is off.
+  const mayViewCerts = await certCan(supabase, CERT_VIEW_PERMISSION)
+  const certParams = mayViewCerts ? raw : { ...raw, status: undefined, cert: undefined, cstatus: undefined }
+  const params = championGatekeeperParams(certParams)
+  const { q, status, cert, cstatus } = certParams
+  const requestedPage = params.page
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect(await loginPath())
 
@@ -73,7 +78,7 @@ export default async function ChampionGatekeepersPage({
     : []
 
   // Their current certificates, shown beside each name there.
-  const bulkSummary = activeGatekeepers.length ? await loadCertSummary(supabase, activeGatekeepers.map(g => g.id)) : null
+  const bulkSummary = mayViewCerts && activeGatekeepers.length ? await loadCertSummary(supabase, activeGatekeepers.map(g => g.id)) : null
 
   // Status and certification filters are worked out here from the certificates,
   // so they need every matching row (read in batches). Otherwise the database
@@ -111,7 +116,7 @@ export default async function ChampionGatekeepersPage({
       gatekeepers = (data ?? []) as ListRow[]
     }
     pageRows = gatekeepers.map(g => ({ ...g, isSelf: false }))
-    summary = await loadCertSummary(supabase, pageRows.map(g => g.id))
+    summary = mayViewCerts ? await loadCertSummary(supabase, pageRows.map(g => g.id)) : { byHolder: new Map(), types: [] }
   }
   const { page, total, totalPages, showingFrom, showingTo } = pageWindow
 
@@ -122,7 +127,7 @@ export default async function ChampionGatekeepersPage({
   if (sharedId && !pageRows.some(g => g.id === sharedId)) {
     const { data } = await supabase.from('profiles').select(LIST_COLUMNS).eq('club_id', clubId).eq('role', 'gatekeeper').eq('id', sharedId).maybeSingle()
     shared = (data as ListRow | null) ?? null
-    if (shared && !summary.byHolder.has(shared.id)) {
+    if (shared && mayViewCerts && !summary.byHolder.has(shared.id)) {
       const extra = await loadCertSummary(supabase, [shared.id])
       summary.byHolder.set(shared.id, extra.byHolder.get(shared.id) ?? [])
       for (const t of extra.types) if (!summary.types.some(x => x.id === t.id)) summary.types.push(t)
@@ -145,7 +150,8 @@ export default async function ChampionGatekeepersPage({
       ownNote={ownNote}
       clubName={clubName}
       summaryTypes={summary.types}
-      mayRenew={mayRenew}
+      mayRenew={mayRenew && mayViewCerts}
+      mayViewCerts={mayViewCerts}
       may={may}
       bulk={certTypes && certTypes.length > 0
         ? { types: certTypes, people: activeGatekeepers.map(g => ({ id: g.id, name: g.full_name, code: g.gatekeeper_code, clubId: profile.club_id, clubName: null })), certs: bulkSummary?.byHolder ?? new Map(), certTypes: bulkSummary?.types ?? [] }

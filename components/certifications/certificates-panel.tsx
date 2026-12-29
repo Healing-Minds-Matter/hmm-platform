@@ -24,6 +24,7 @@ import {
   type CertActionState,
 } from '@/actions/certificates'
 import type { CertPermissions } from '@/lib/certificates.server'
+import { NO_CERT_VIEW_MESSAGE } from '@/lib/cert-view'
 import { SELF_STATE_BADGE, selfExpiryLabel, type SelfReportedRow } from '@/lib/self-reported'
 import { SelfReportedList } from '@/components/certifications/self-reported-list'
 
@@ -138,7 +139,10 @@ export function CertificatesPanel(props: Props) {
         </div>
       )}
 
-      {current.length === 0 ? (
+      {/* HMM-634: without permission to view, say so (the list would only look empty). Adding still works. */}
+      {!perms.view ? (
+        <p role="note" className={`rounded-xl border border-dashed px-4 py-6 text-center text-sm ${L.rule} ${L.muted}`}>{NO_CERT_VIEW_MESSAGE}</p>
+      ) : current.length === 0 ? (
         <p className={`rounded-xl border border-dashed px-4 py-6 text-center text-sm ${L.rule} ${L.muted}`}>No certifications</p>
       ) : (
         // Phones/tablets: first column (certification) stays visible (Fix Q3).
@@ -198,7 +202,7 @@ export function CertificatesPanel(props: Props) {
         />
       </div>
 
-      <div>
+      {perms.view && <div>
         <h3 className={`border-b pb-2 text-[11px] font-bold uppercase tracking-[0.05em] ${L.rule} ${L.muted}`}>Certification journey</h3>
         {journey.length === 0 ? (
           <p className={`mt-3 text-sm ${L.muted}`}>Nothing yet.</p>
@@ -209,7 +213,7 @@ export function CertificatesPanel(props: Props) {
             ))}
           </ol>
         )}
-      </div>
+      </div>}
 
       {popup && (
         <ModalOverlay onClose={close}>

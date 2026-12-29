@@ -15,6 +15,7 @@ import {
 import { fill, GATEKEEPERS_TEXT as T } from '@/lib/champion/text'
 import { PERSON_CERT_STATUS_LABEL } from '@/app/(dashboard)/super-admin/gatekeepers/gatekeeper-status'
 import { GatekeeperToolbar } from './gatekeeper-toolbar'
+import { NO_CERT_VIEW_MESSAGE } from '@/lib/cert-view'
 import { AddToSeveralButton } from './add-to-several'
 import {
   GatekeeperQuickViewLink, GatekeeperQuickViewProvider, GatekeeperQuickViewRow, Pill, type QuickViewGatekeeper,
@@ -60,7 +61,7 @@ const ROW = [
 ].join(' ')
 
 export function GatekeepersList({
-  rows, shared, params, page, selfListed, ownNote = false, clubName, summaryTypes, mayRenew, may, bulk, today,
+  rows, shared, params, page, selfListed, ownNote = false, clubName, summaryTypes, mayRenew, mayViewCerts = true, may, bulk, today,
 }: {
   rows: ChampionListRow[]
   /** `gatekeeper=<id>` from a shared link, when that Gatekeeper isn't on this page. */
@@ -74,6 +75,12 @@ export function GatekeepersList({
   clubName: string
   summaryTypes: CertSummary['types']
   mayRenew: boolean
+  /**
+   * HMM-634: off without "View certification journeys". The certificates and
+   * status columns and filters are left out and the list says why, instead of
+   * showing everyone as uncertified.
+   */
+  mayViewCerts?: boolean
   /** What this Champion may do; the server checks it again. */
   may: GatekeeperPermissions
   /** "Add certification to several", when there is a certification to add. */
@@ -118,9 +125,16 @@ export function GatekeepersList({
       </section>
 
       <PendingNavProvider>
-      <GatekeeperQuickViewProvider gatekeepers={shared ? [...gatekeepers, shared] : gatekeepers} types={summaryTypes} clubName={clubName} today={today}>
+      <GatekeeperQuickViewProvider gatekeepers={shared ? [...gatekeepers, shared] : gatekeepers} types={summaryTypes} clubName={clubName} today={today} mayViewCerts={mayViewCerts}>
       <section className="hmm-card min-w-0 hover:transform-none!" aria-label={T.list}>
-        <GatekeeperToolbar params={params} types={summaryTypes} />
+        <GatekeeperToolbar params={params} types={summaryTypes} certFilters={mayViewCerts} />
+
+        {!mayViewCerts && (
+          <p role="note" className="mx-5 mb-1 mt-3.5 flex items-start gap-2.5 rounded-xl bg-hmm-navy-soft px-3.5 py-[11px] text-[13px] max-[761px]:mx-4">
+            <Icon className="mt-px h-[17px] w-[17px] flex-none text-hmm-navy">{INFO}</Icon>
+            <span>{NO_CERT_VIEW_MESSAGE}</span>
+          </p>
+        )}
         <PendingArea label={T.updating}>
 
         {chips.length > 0 && (
@@ -167,13 +181,13 @@ export function GatekeepersList({
                   <tr>
                     <th scope="col" className={`${TH} relative pl-1 pr-[18px] max-[1181px]:pr-3 before:absolute before:-bottom-px before:-left-5 before:h-px before:w-5 before:bg-hmm-line`}>{T.col.gatekeeper}</th>
                     <th scope="col" className={`${TH} px-[18px] max-[1181px]:px-3`}>{T.col.contact}</th>
-                    <th scope="col" className={`${TH} px-[18px] max-[1181px]:px-3`}>{T.col.certifications}</th>
-                    <th scope="col" className={`${TH} px-[18px] max-[1181px]:px-3`}>{T.col.status}</th>
+                    {mayViewCerts && <th scope="col" className={`${TH} px-[18px] max-[1181px]:px-3`}>{T.col.certifications}</th>}
+                    {mayViewCerts && <th scope="col" className={`${TH} px-[18px] max-[1181px]:px-3`}>{T.col.status}</th>}
                     <th scope="col" className={`${TH} relative pl-[18px] max-[1181px]:pl-3 pr-1 text-right after:absolute after:-bottom-px after:-right-5 after:h-px after:w-5 after:bg-hmm-line`}><span className="sr-only">{T.col.actions}</span></th>
                   </tr>
                 </thead>
                 <tbody className="max-[761px]:block">
-                  {rows.map(g => <Row key={g.id} g={g} typeMap={typeMap} today={today} mayRenew={mayRenew} may={may} />)}
+                  {rows.map(g => <Row key={g.id} g={g} typeMap={typeMap} today={today} mayRenew={mayRenew} mayViewCerts={mayViewCerts} may={may} />)}
                 </tbody>
               </table>
             </div>
@@ -202,11 +216,12 @@ export function GatekeepersList({
   )
 }
 
-function Row({ g, typeMap, today, mayRenew, may }: {
+function Row({ g, typeMap, today, mayRenew, mayViewCerts, may }: {
   g: ChampionListRow
   typeMap: Map<string, { code: string; name: string; status: string }>
   today: string
   mayRenew: boolean
+  mayViewCerts: boolean
   may: GatekeeperPermissions
 }) {
   const href = `${CHAMPION_GATEKEEPERS_PATH}/${g.id}`
@@ -239,12 +254,16 @@ function Row({ g, typeMap, today, mayRenew, may }: {
         </span>
       </td>
       {/* Narrower screens: a chip's date may wrap inside the chip, so the actions stay in view. */}
-      <td className={`${TD} px-[18px] max-[1181px]:px-3 max-[1181px]:[&_span]:whitespace-normal`}>
-        <CertChips certs={g.certs} types={typeMap} today={today} renewBase={mayRenew && !g.isSelf ? href : null} theme="hmm" />
-      </td>
-      <td className={`${TD} px-[18px] max-[1181px]:px-3`}>
-        <Pill tone={CHAMPION_STATUS_TONE[g.status]}>{PERSON_CERT_STATUS_LABEL[g.status]}</Pill>
-      </td>
+      {mayViewCerts && (
+        <td className={`${TD} px-[18px] max-[1181px]:px-3 max-[1181px]:[&_span]:whitespace-normal`}>
+          <CertChips certs={g.certs} types={typeMap} today={today} renewBase={mayRenew && !g.isSelf ? href : null} theme="hmm" />
+        </td>
+      )}
+      {mayViewCerts && (
+        <td className={`${TD} px-[18px] max-[1181px]:px-3`}>
+          <Pill tone={CHAMPION_STATUS_TONE[g.status]}>{PERSON_CERT_STATUS_LABEL[g.status]}</Pill>
+        </td>
+      )}
       <td className={`${TD} pl-[18px] max-[1181px]:pl-3 pr-1 text-right max-[761px]:self-start`}>
         <span className="inline-flex items-center justify-end gap-1">
           {g.isSelf ? (

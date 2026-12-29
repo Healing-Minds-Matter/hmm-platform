@@ -11,10 +11,13 @@ import { TYPE_COLUMNS, type CertificationTypeRow, type RetirementOption } from '
 import { CERTIFICATE_COLUMNS, buildJourney, type CertificateEvent, type CertificateRow, type JourneyEntry } from '@/lib/certificates'
 import { currentDesignVersions } from '@/lib/certificate-issue.server'
 import { SELF_REPORTED_COLUMNS, type SelfReportedRow } from '@/lib/self-reported'
+import { CERT_VIEW_PERMISSION } from '@/lib/cert-view'
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>
 
 export type CertPermissions = {
+  /** May see this person's official certificates and journey (HMM-634). */
+  view: boolean
   award: boolean; edit: boolean; remove: boolean; restore: boolean
   verify: boolean; reviewRemove: boolean   // reviewing this person's self-reported certifications
   self: boolean                            // this is the viewer's own profile and they may add their own
@@ -39,7 +42,7 @@ export async function loadProfileCertificates(supabase: ServerClient, holderId: 
     supabase.rpc('cert_in_scope', { p_holder: holderId }),
     supabase.auth.getUser(),
     ...['certifications.award', 'certifications.official.edit', 'certifications.official.remove',
-        'certifications.review.verify', 'certifications.review.remove', 'certifications.self.manage'].map(p =>
+        'certifications.review.verify', 'certifications.review.remove', 'certifications.self.manage', CERT_VIEW_PERMISSION].map(p =>
       supabase.rpc('cert_can', { p_permission: p })),
   ])
   const certs = (certData as CertificateRow[] | null) ?? []
@@ -82,6 +85,7 @@ export async function loadProfileCertificates(supabase: ServerClient, holderId: 
     certs, selfReported, types, journey, names, today,
     designVersions: await currentDesignVersions(types.filter(t => t.status !== 'retired' || certs.some(c => c.type_id === t.id)).map(t => t.id)),
     perms: {
+      view: user?.id === holderId || me?.role === 'super_admin' || (scoped && can[6].data === true),
       award: scoped && can[0].data === true,
       edit: scoped && can[1].data === true,
       remove: scoped && can[2].data === true,

@@ -15,7 +15,9 @@ import { GATEKEEPERS_TEXT as T } from '@/lib/champion/text'
 const SHIELD = <><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" /><path d="m9 12 2 2 4-4" /></>
 const CLOCK = <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>
 
-export function GatekeeperToolbar({ params, types }: { params: ChampionGatekeeperParams; types: { id: string; name: string }[] }) {
+// certFilters: off without permission to view certifications (HMM-634); the
+// status tabs and both certification dropdowns all filter by certificates.
+export function GatekeeperToolbar({ params, types, certFilters = true }: { params: ChampionGatekeeperParams; types: { id: string; name: string }[]; certFilters?: boolean }) {
   const { navigate } = usePendingNav()
   const search = useRef<HTMLInputElement>(null)
 
@@ -44,6 +46,7 @@ export function GatekeeperToolbar({ params, types }: { params: ChampionGatekeepe
         />
       </label>
 
+      {certFilters && <>
       <div
         role="group"
         aria-label={T.status}
@@ -86,6 +89,7 @@ export function GatekeeperToolbar({ params, types }: { params: ChampionGatekeepe
         onChange={v => go({ cstatus: v })}
         className="max-[761px]:min-w-0 max-[761px]:flex-[1_1_calc(50%-5px)]"
       />
+      </>}
     </div>
   )
 }
