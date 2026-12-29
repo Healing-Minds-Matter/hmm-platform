@@ -10,6 +10,9 @@ import { readClubChoice } from '@/lib/event-clubs'
 import type { FieldErrors } from '@/lib/form-errors'
 import { resolveSchedule } from '@/lib/announcement-schedule'
 import { describeDbError, logDbError } from '@/lib/db-errors'
+import { inBatches } from '@/lib/fetch-all-rows'
+import { searchActivePeople } from '@/lib/people-search.server'
+import type { PickerPerson } from '@/lib/permission-form-view'
 import {
   ANNOUNCEMENT_CLUBS_EMBED,
   announcementClubIds,
@@ -245,32 +248,53 @@ export async function countAnnouncementRecipientsAction(input: {
 }
 
 // Active Champions and Gatekeepers in the chosen clubs, for the people picker
-// (sheet row 38). RLS limits a Champion to their own club.
-export async function listCohortPeopleAction(clubIds: string[]): Promise<{ id: string; full_name: string; role: string; club_id: string }[]> {
-  if (!clubIds.length) return []
+// (sheet row 38). HMM-632: searched as you type (the first 25), and the people
+// already picked are looked up by id, instead of loading everyone at once.
+// A Champion's access rules hide the club's other Champions, but they may
+// pick them (sheet row 38) — so for a Champion the people are read on the
+// server, always limited to their own club, names and roles only.
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+async function cohortScope(clubIds: string[]) {
+  const asked = (Array.isArray(clubIds) ? clubIds : []).filter(id => typeof id === 'string' && UUID_RE.test(id))
+  if (!asked.length) return null
   const supabase = await createClient()
   const caller = await getCaller(supabase)
-  if (caller.role !== 'super_admin' && caller.role !== 'champion') return []
-  // A Champion's access rules hide the club's other Champions, but they may
-  // pick them (sheet row 38) — so for a Champion the list is read on the
-  // server, always limited to their own club, names and roles only.
-  const scopeIds = caller.role === 'champion' ? (caller.club_id ? [caller.club_id] : []) : clubIds.slice(0, 200)
-  if (!scopeIds.length) return []
-  const db = caller.role === 'champion' ? createAdminClient() : supabase
-  const { data, error } = await db
-    .from('profiles')
-    .select('id, full_name, role, club_id')
-    .in('club_id', scopeIds)
-    .in('role', ['champion', 'gatekeeper'])
-    .eq('is_active', true)
-    .order('full_name')
-  // HMM-W1: a failed load must not look like "nobody to pick": the picker
-  // shows its error instead.
-  if (error) {
-    logDbError('listCohortPeopleAction', error)
-    throw new Error("Couldn't load the people in these clubs.")
-  }
-  return (data ?? []) as { id: string; full_name: string; role: string; club_id: string }[]
+  if (caller.role !== 'super_admin' && caller.role !== 'champion') return null
+  const scopeIds = caller.role === 'champion' ? (caller.club_id ? [caller.club_id] : []) : asked.slice(0, 200)
+  if (!scopeIds.length) return null
+  return { db: caller.role === 'champion' ? createAdminClient() : supabase, scopeIds }
+}
+
+/** People in the chosen clubs whose name or email contains `query` ('' = the first ones, by name). */
+export async function searchCohortPeopleAction(clubIds: string[], query: string): Promise<PickerPerson[]> {
+  const scope = await cohortScope(clubIds)
+  if (!scope) return []
+  // HMM-W1: a failed search must not look like "nobody to pick": it throws, and the picker says so.
+  return searchActivePeople(scope.db, String(query ?? ''), { clubIds: scope.scopeIds })
+}
+
+/** Which of these picked people are still active in the chosen clubs, with their names. */
+export async function cohortPeopleByIdsAction(clubIds: string[], ids: string[]): Promise<PickerPerson[]> {
+  const wanted = [...new Set((Array.isArray(ids) ? ids : []).filter(id => typeof id === 'string' && UUID_RE.test(id)))]
+  if (!wanted.length) return []
+  const scope = await cohortScope(clubIds)
+  if (!scope) return []
+  const found = await Promise.all(inBatches(wanted).map(async batch => {
+    const { data, error } = await scope.db
+      .from('profiles')
+      .select('id, full_name, role, club_id')
+      .in('id', batch)
+      .in('club_id', scope.scopeIds)
+      .in('role', ['champion', 'gatekeeper'])
+      .eq('is_active', true)
+    if (error) {
+      logDbError('cohortPeopleByIdsAction', error)
+      throw new Error("Couldn't load the people in these clubs.")
+    }
+    return (data ?? []) as PickerPerson[]
+  }))
+  return found.flat().sort((a, b) => a.full_name.localeCompare(b.full_name))
 }
 
 // HMM-464: returns a message when the delete doesn't go through, so the

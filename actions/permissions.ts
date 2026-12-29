@@ -8,6 +8,8 @@ import { invalid, type FieldErrors } from '@/lib/form-errors'
 import { describeGrantPlan, planExceptionGrant } from '@/lib/exception-grant'
 import { orgDayEndIso, orgDayStartIso } from '@/lib/org-date'
 import { coverRuleMessage, delegationRuleError, type DelegationParty } from '@/lib/delegation-rule'
+import { searchActivePeople } from '@/lib/people-search.server'
+import { PEOPLE_SEARCH_LIMIT, type PickerPerson } from '@/lib/permission-form-view'
 
 export type PermissionActionState = { error?: string } | null
 
@@ -339,6 +341,52 @@ export async function searchAssignableUsersAction(query: string): Promise<Assign
     })
   }
   return results
+}
+
+// ── People pickers: search on the server as you type (HMM-632) ──────────────
+// Super Admins only (the same guard as every change here), read with their
+// own client. Errors throw, so a picker can say it couldn't search instead
+// of showing "nobody matches".
+
+async function pickerCaller(): Promise<Caller> {
+  const caller = await permissionManagerOrError()
+  if ('error' in caller) throw new Error(caller.error)
+  return caller
+}
+
+/** Active Champions and Gatekeepers whose name or email contains `query` (Add exception, Delegator). */
+export async function searchPermissionPeopleAction(query: string): Promise<PickerPerson[]> {
+  const caller = await pickerCaller()
+  return searchActivePeople(caller.supabase, String(query ?? ''))
+}
+
+/** People who may cover this delegator (HMM-624 rule), matching `query`. Everyone until a delegator is picked. */
+export async function searchDelegatesAction(delegatorId: string | null, query: string): Promise<PickerPerson[]> {
+  const caller = await pickerCaller()
+  if (!delegatorId) return searchActivePeople(caller.supabase, String(query ?? ''))
+  if (!isUuid(delegatorId)) return []
+  const { data: delegator } = await caller.supabase.from('profiles').select('id, role, club_id').eq('id', delegatorId).maybeSingle()
+  if (!delegator) return []
+  // Same role; same club unless a Super Admin (canCover in lib/delegation-rule.ts).
+  if (delegator.role !== 'super_admin' && !delegator.club_id) return []
+  return searchActivePeople(caller.supabase, String(query ?? ''), {
+    roles: [delegator.role],
+    clubIds: delegator.role === 'super_admin' ? undefined : [delegator.club_id as string],
+    excludeIds: [delegator.id],
+  })
+}
+
+/** Active Champions and Gatekeepers matching `query` who aren't in this group yet (Manage group → Add a member). */
+export async function searchGroupCandidatesAction(groupId: string, query: string): Promise<PickerPerson[]> {
+  const caller = await pickerCaller()
+  if (!isUuid(groupId)) return []
+  // Twice the usual number, so enough are left once members are taken out.
+  const found = await searchActivePeople(caller.supabase, String(query ?? ''), { limit: PEOPLE_SEARCH_LIMIT * 2 })
+  if (!found.length) return []
+  const { data: members, error } = await caller.supabase.from('group_members').select('user_id').eq('group_id', groupId).in('user_id', found.map(p => p.id))
+  if (error) throw new Error('Couldn’t search people.')
+  const taken = new Set((members ?? []).map(m => m.user_id as string))
+  return found.filter(p => !taken.has(p.id)).slice(0, PEOPLE_SEARCH_LIMIT)
 }
 
 // ── Story 9.4: Temporary Role Delegation ────────────────────────────────────

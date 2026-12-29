@@ -3,7 +3,7 @@
 import { requireRole } from '@/lib/auth/guards.server'
 import { EVENT_CLUBS_EMBED, eventClubsLabel, isEventForClub } from '@/lib/event-clubs'
 import { DEFAULT_EVENTS_FILTER, EVENTS_SHOWN, EVENT_WINDOW_DAYS, type EventsFilter } from '@/lib/dashboard-events'
-import { countOf } from '@/lib/fetch-all-rows'
+import { countOf, fetchAllRows } from '@/lib/fetch-all-rows'
 import { orgMonthNumber, orgMonthStart } from '@/lib/org-date'
 
 export type BarItem = { club_id: string; club_name: string; count: number }
@@ -34,6 +34,18 @@ const EMPTY: DashboardData = {
 async function superAdminClient() {
   const guard = await requireRole(['super_admin'])
   return guard.ok ? guard.caller.supabase : null
+}
+
+type SuperAdminClient = NonNullable<Awaited<ReturnType<typeof superAdminClient>>>
+
+// Upcoming events from `now` (until `until`, if given), read in batches so
+// the total isn't cut off at 1,000 rows (HMM-632).
+function loadUpcomingEvents(supabase: SuperAdminClient, now: Date, until: string | null) {
+  return fetchAllRows((from, to) => {
+    let q = supabase.from('events').select(`id, title, starts_at, type, type_description, ${EVENT_CLUBS_EMBED}`).gt('starts_at', now.toISOString()).eq('is_cancelled', false)
+    if (until) q = q.lte('starts_at', until)
+    return q.order('starts_at', { ascending: true }).order('id').range(from, to)
+  })
 }
 
 // Period boundaries for an onboarding filter, plus the immediately-preceding
@@ -92,8 +104,6 @@ export async function getDashboardData(): Promise<DashboardData> {
   // First load of Upcoming events uses the widget's default range.
   const defaultDays = EVENT_WINDOW_DAYS[DEFAULT_EVENTS_FILTER]
   const eventsUntil = defaultDays === null ? null : new Date(now.getTime() + defaultDays * 24 * 60 * 60 * 1000).toISOString()
-  let eventsQuery = supabase.from('events').select(`id, title, starts_at, type, type_description, ${EVENT_CLUBS_EMBED}`).gt('starts_at', now.toISOString()).eq('is_cancelled', false).order('starts_at', { ascending: true })
-  if (eventsUntil) eventsQuery = eventsQuery.lte('starts_at', eventsUntil)
 
   // Gatekeepers per club, counted by the database: loading the rows would stop
   // at 1,000 (HMM-442).
@@ -103,7 +113,7 @@ export async function getDashboardData(): Promise<DashboardData> {
     perClub,
     { count: champCount },
     { count: lastMonthGkCount },
-    { data: events },
+    events,
   ] = await Promise.all([
     // Only "new this month" is needed: the per-club active/inactive charts were
     // removed in the redesign.
@@ -113,7 +123,7 @@ export async function getDashboardData(): Promise<DashboardData> {
     }))),
     supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'champion').eq('is_active', true).in('club_id', clubIds),
     supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'gatekeeper').in('club_id', clubIds).gte('created_at', lastMonthStart).lt('created_at', thisMonthStart),
-    eventsQuery,
+    loadUpcomingEvents(supabase, now, eventsUntil),
   ])
 
   const newGkByClub: Record<string, number> = {}
@@ -124,7 +134,7 @@ export async function getDashboardData(): Promise<DashboardData> {
   }
 
   // Events for an active club, or open to all clubs.
-  const eventList = (events ?? []).filter(e => isEventForClub(e, clubIds))
+  const eventList = events.filter(e => isEventForClub(e, clubIds))
 
   return {
     totalActiveChampions: champCount ?? 0,
@@ -209,22 +219,12 @@ export async function getUpcomingEvents(filter: EventsFilter): Promise<EventsDat
   const nameById = Object.fromEntries(activeClubs.map(c => [c.id, c.name]))
   const now = new Date()
 
-  let query = supabase
-    .from('events')
-    .select(`id, title, starts_at, type, type_description, ${EVENT_CLUBS_EMBED}`)
-    .gt('starts_at', now.toISOString())
-    .eq('is_cancelled', false)
-    .order('starts_at', { ascending: true })
-
   const days = EVENT_WINDOW_DAYS[filter]
-  if (days !== null) {
-    const end = new Date(now.getTime() + days * 24 * 60 * 60 * 1000)
-    query = query.lte('starts_at', end.toISOString())
-  }
+  const until = days === null ? null : new Date(now.getTime() + days * 24 * 60 * 60 * 1000).toISOString()
 
-  const { data: events } = await query
+  const events = await loadUpcomingEvents(supabase, now, until)
   // Events for an active club, or open to all clubs.
-  const eventList = (events ?? []).filter(e => isEventForClub(e, clubIds))
+  const eventList = events.filter(e => isEventForClub(e, clubIds))
 
   return {
     total: eventList.length,

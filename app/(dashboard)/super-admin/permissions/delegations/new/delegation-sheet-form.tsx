@@ -2,15 +2,15 @@
 
 import { useActionState, useEffect, useState } from 'react'
 import { useSubmitWithoutReset } from '@/hooks/use-submit-without-reset'
-import { createDelegationAction } from '@/actions/permissions'
+import { createDelegationAction, searchDelegatesAction, searchPermissionPeopleAction } from '@/actions/permissions'
 import { FormErrorsProvider, useFormErrors } from '@/hooks/use-form-errors'
 import { FieldError } from '@/components/field-error'
 import { formLevelError } from '@/lib/form-errors'
 import { SHEET_FORM, SheetBody, SheetFooter, SheetSection } from '@/components/hmm/side-sheet'
 import { useSavedMessage } from '@/components/hmm/saved-message'
 import { CONTROL, HI, Icon, LABEL } from '@/components/hmm/ui'
-import { delegationSummary, type PersonOption } from '@/lib/permission-form-view'
-import { coverHelp, qualifyingDelegates } from '@/lib/delegation-rule'
+import { delegationSummary, type PickerPerson } from '@/lib/permission-form-view'
+import { canCover, coverHelp } from '@/lib/delegation-rule'
 import { Avatar, BTN_P, BTN_S, P } from '../../perm-ui'
 import { SAVED } from '../../permissions-view'
 import { PersonPicker } from '../../person-picker'
@@ -19,28 +19,37 @@ const ERR_FIELD = 'mt-0! text-hmm-err!'
 
 // Create delegation (portal redesign, HMM-346), shown in a side sheet. The
 // Profile page's pop-up still uses the classic NewDelegationForm.
-export type DelegationPerson = PersonOption & { club_id?: string | null }
-
-export function DelegationSheetForm({ users, onClose }: { users: DelegationPerson[]; onClose: () => void }) {
+export function DelegationSheetForm({ hasPeople, onClose }: {
+  /** Whether any active Champion or Gatekeeper exists (HMM-632: people are searched as you type). */
+  hasPeople: boolean
+  onClose: () => void
+}) {
   const [state, formAction, isPending] = useActionState(createDelegationAction, null)
   const fe = useFormErrors(state)
   const { bindForm, onSubmit: checkThen } = fe
   const submit = useSubmitWithoutReset(formAction)
-  const [delegatorId, setDelegatorId] = useState('')
-  const [delegateId, setDelegateId] = useState('')
+  const [delegator, setDelegator] = useState<PickerPerson | null>(null)
+  const [delegate, setDelegate] = useState<PickerPerson | null>(null)
   const [startsAt, setStartsAt] = useState('')
   const [endsAt, setEndsAt] = useState('')
-  const delegator = users.find(u => u.id === delegatorId) ?? null
-  // HMM-624: only people who may cover the chosen delegator are offered.
-  const coverOptions = qualifyingDelegates(users, delegator)
-  const delegate = coverOptions.find(u => u.id === delegateId) ?? null
   const summary = delegationSummary(delegator, delegate, startsAt, endsAt)
+  // HMM-624: only people who may cover the chosen delegator are offered (the
+  // server applies the same rule to the search, HMM-632).
+  const searchDelegates = (query: string) => searchDelegatesAction(delegator?.id ?? null, query)
+  // Whether anyone at all may cover the chosen delegator, for the note below.
+  const [noCoverFor, setNoCoverFor] = useState<string | null>(null)
+  useEffect(() => {
+    if (!delegator) return
+    let live = true
+    searchDelegatesAction(delegator.id, '').then(found => { if (live) setNoCoverFor(found.length ? null : delegator.id) }, () => {})
+    return () => { live = false }
+  }, [delegator])
+  const noCover = !!delegator && noCoverFor === delegator.id
 
   // A covering person who doesn't qualify for the new delegator is cleared.
-  function pickDelegator(id: string) {
-    setDelegatorId(id)
-    const next = users.find(u => u.id === id) ?? null
-    if (next && !qualifyingDelegates(users, next).some(u => u.id === delegateId)) setDelegateId('')
+  function pickDelegator(next: PickerPerson) {
+    setDelegator(next)
+    if (delegate && !canCover(next, delegate)) setDelegate(null)
   }
 
   const showSaved = useSavedMessage()
@@ -63,18 +72,18 @@ export function DelegationSheetForm({ users, onClose }: { users: DelegationPerso
           )}
           <SheetSection title="Who">
             <div className="flex flex-col gap-1.5">
-              <PersonPicker name="delegator_id" label="Delegator" placeholder="Whose access is being shared…" people={users} value={delegatorId} onChange={pickDelegator} />
+              <PersonPicker name="delegator_id" label="Delegator" placeholder="Whose access is being shared…" search={searchPermissionPeopleAction} value={delegator} onChange={pickDelegator} />
               <FieldError name="delegator_id" className={ERR_FIELD} />
               <p className="m-0 text-[12px] text-hmm-muted">Usually a Champion going on leave.</p>
             </div>
             <div className="flex flex-col gap-1.5">
-              <PersonPicker name="delegate_id" label="Delegate" placeholder="Who borrows it…" people={coverOptions} value={delegate ? delegateId : ''} onChange={setDelegateId} />
+              <PersonPicker name="delegate_id" label="Delegate" placeholder="Who borrows it…" search={searchDelegates} value={delegate} onChange={setDelegate} />
               <FieldError name="delegate_id" className={ERR_FIELD} />
               <p className="m-0 text-[12px] text-hmm-muted">{coverHelp(delegator)}</p>
-              {delegator && coverOptions.length === 0 && <p className="m-0 text-[12px] text-hmm-muted">Nobody else qualifies to cover this person right now.</p>}
+              {noCover && <p className="m-0 text-[12px] text-hmm-muted">Nobody else qualifies to cover this person right now.</p>}
               <p className="m-0 text-[12px] text-hmm-muted">The delegate keeps their own access and also gains the delegator’s full access for the dates below.</p>
             </div>
-            {users.length === 0 && <p className="m-0 text-[12px] text-hmm-muted">No active Champions or Gatekeepers exist yet.</p>}
+            {!hasPeople && <p className="m-0 text-[12px] text-hmm-muted">No active Champions or Gatekeepers exist yet.</p>}
           </SheetSection>
           <SheetSection title="When">
             <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">

@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import { ScrollTable } from '@/components/scroll-table'
 import { createClient } from '@/lib/supabase/server'
+import { fetchAllRows } from '@/lib/fetch-all-rows'
 import { GroupPermissionControl } from './group-permission-control'
 import { GroupMemberAddForm } from './group-member-add-form'
 import { GroupMemberRemoveButton } from './group-member-remove-button'
@@ -27,21 +28,24 @@ export default async function GroupDetailPage({
 
   if (!group) notFound()
 
-  const [{ data: members, error: membersError }, { data: groupPerms }, { data: allActiveUsers }, { data: permissionRows, error: permissionsError }, { data: catalog, error: catalogError }] = await Promise.all([
-    supabase
+  const [{ data: members, error: membersError }, { data: groupPerms }, { count: activePeopleCount }, { data: permissionRows, error: permissionsError }, { data: catalog, error: catalogError }] = await Promise.all([
+    // HMM-632: every member, read in batches (a single read stops at 1,000).
+    fetchAllRows((from, to) => supabase
       .from('group_members')
-      .select('user_id, profiles!group_members_user_id_fkey(full_name, email, role, club:clubs!profiles_club_id_fkey(name))')
-      .eq('group_id', id),
+      .select('user_id, profiles!group_members_user_id_fkey(full_name, email, role, is_active, club:clubs!profiles_club_id_fkey(name))')
+      .eq('group_id', id)
+      .order('user_id').range(from, to))
+      .then(data => ({ data, error: null }), (error: unknown) => ({ data: null, error })),
     supabase
       .from('group_permissions')
       .select('permission, is_enabled')
       .eq('group_id', id),
+    // Only how many could be added: the picker searches people as you type (HMM-632).
     supabase
       .from('profiles')
-      .select('id, full_name, role')
+      .select('id', { count: 'exact', head: true })
       .in('role', ['champion', 'gatekeeper'])
-      .eq('is_active', true)
-      .order('full_name'),
+      .eq('is_active', true),
     supabase
       .from('permissions')
       .select('permission'),
@@ -51,15 +55,15 @@ export default async function GroupDetailPage({
       .select('key, label, category, display_order, restricted_to'),
   ])
 
-  type MemberProfile = { full_name: string; role: string; club: { name: string } | { name: string }[] | null }
+  type MemberProfile = { full_name: string; role: string; is_active: boolean; club: { name: string } | { name: string }[] | null }
   const memberRows = (members ?? [])
     .map(m => {
       const profile = one(m.profiles as MemberProfile | MemberProfile[] | null)
-      return { user_id: m.user_id, name: profile?.full_name ?? null, role: profile?.role ?? null, club: one(profile?.club)?.name ?? null }
+      return { user_id: m.user_id, name: profile?.full_name ?? null, role: profile?.role ?? null, active: !!profile?.is_active, club: one(profile?.club)?.name ?? null }
     })
     .sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''))
-  const memberIds = new Set(memberRows.map(m => m.user_id))
-  const availableUsers = (allActiveUsers ?? []).filter(u => !memberIds.has(u.id))
+  const activeMembers = memberRows.filter(m => m.active && (m.role === 'champion' || m.role === 'gatekeeper')).length
+  const anyoneToAdd = (activePeopleCount ?? 0) > activeMembers
 
   const settingByPermission: Record<string, 'allow' | 'deny'> = {}
   for (const gp of groupPerms ?? []) {
@@ -112,7 +116,7 @@ export default async function GroupDetailPage({
           )}
           {group.is_active && (
             <div className="border-t border-hmm-line px-[18px] py-4 max-sm:px-4">
-              <GroupMemberAddForm groupId={group.id} availableUsers={availableUsers} />
+              <GroupMemberAddForm groupId={group.id} anyoneToAdd={anyoneToAdd} />
             </div>
           )}
         </section>

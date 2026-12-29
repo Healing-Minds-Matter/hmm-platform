@@ -36,11 +36,19 @@ vi.mock('@/lib/supabase/server', () => ({
     },
   }),
 }))
+vi.mock('server-only', () => ({}))
 vi.mock('@/lib/audit', () => ({ writeAuditLog: vi.fn() }))
-const adminDb = vi.hoisted(() => ({ clubFilter: [] as string[] }))
+// Records every call on the admin client's query builder.
+const adminDb = vi.hoisted(() => ({ calls: [] as unknown[][] }))
 vi.mock('@/lib/supabase/admin', () => ({
   createAdminClient: () => ({
-    from: () => ({ select: () => ({ in: (_c: string, ids: string[]) => { adminDb.clubFilter = ids; return { in: () => ({ eq: () => ({ order: async () => ({ data: [] }) }) }) } } }) }),
+    from: (table: string) => {
+      adminDb.calls.push(['from', table])
+      const b: Record<string, unknown> = {}
+      for (const m of ['select', 'in', 'eq', 'or', 'not', 'order', 'limit']) b[m] = (...a: unknown[]) => { adminDb.calls.push([m, ...a]); return b }
+      b.then = (ok: (r: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(ok)
+      return b
+    },
   }),
 }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
@@ -189,18 +197,37 @@ describe('schedule', () => {
 
 // Sheet row 38: the people picker. A Champion sees every Champion and
 // Gatekeeper in their own club (read on the server), never another club's.
-describe('listCohortPeopleAction', () => {
-  it('limits a Champion to their own club, whatever clubs are asked for', async () => {
+// HMM-632: searched as you type (at most 25), and picked people looked up by id.
+describe('people picker (searchCohortPeopleAction, cohortPeopleByIdsAction)', () => {
+  const CLUB_A = '11111111-1111-4111-8111-111111111111'
+  const CLUB_B = '22222222-2222-4222-8222-222222222222'
+  const PERSON = '33333333-3333-4333-8333-333333333333'
+  beforeEach(() => { adminDb.calls = [] })
+
+  it('search: a Champion is limited to their own club, whatever clubs are asked for; name or email, at most 25', async () => {
     db.caller = { role: 'champion', club_id: 'own-club' }
-    adminDb.clubFilter = []
-    const { listCohortPeopleAction } = await import('@/actions/announcements')
-    await listCohortPeopleAction(['club-a', 'club-b'])
-    expect(adminDb.clubFilter).toEqual(['own-club'])
+    const { searchCohortPeopleAction } = await import('@/actions/announcements')
+    await searchCohortPeopleAction([CLUB_A, CLUB_B], 'ana')
+    expect(adminDb.calls).toEqual(expect.arrayContaining([
+      ['in', 'club_id', ['own-club']],
+      ['in', 'role', ['champion', 'gatekeeper']],
+      ['eq', 'is_active', true],
+      ['or', 'full_name.ilike."%ana%",email.ilike."%ana%"'],
+      ['limit', 25],
+    ]))
   })
-  it('gives a Gatekeeper nothing', async () => {
+  it('picked people: looked up by id, still limited to the Champion’s own club', async () => {
+    db.caller = { role: 'champion', club_id: 'own-club' }
+    const { cohortPeopleByIdsAction } = await import('@/actions/announcements')
+    await cohortPeopleByIdsAction([CLUB_A], [PERSON, 'not-an-id'])
+    expect(adminDb.calls).toEqual(expect.arrayContaining([['in', 'id', [PERSON]], ['in', 'club_id', ['own-club']], ['eq', 'is_active', true]]))
+  })
+  it('gives a Gatekeeper nothing, and reads nothing', async () => {
     db.caller = { role: 'gatekeeper', club_id: 'own-club' }
-    const { listCohortPeopleAction } = await import('@/actions/announcements')
-    expect(await listCohortPeopleAction(['own-club'])).toEqual([])
+    const { cohortPeopleByIdsAction, searchCohortPeopleAction } = await import('@/actions/announcements')
+    expect(await searchCohortPeopleAction([CLUB_A], '')).toEqual([])
+    expect(await cohortPeopleByIdsAction([CLUB_A], [PERSON])).toEqual([])
+    expect(adminDb.calls).toEqual([])
   })
 })
 

@@ -42,24 +42,25 @@ export default async function ClubDetailPage({
 
   if (!club) notFound()
 
-  const [{ data: champions }, gatekeepers, { data: events }, certs] = await Promise.all([
+  const [{ data: champions }, gatekeepers, events, certs] = await Promise.all([
     supabase.from('profiles').select('id, full_name, email, is_active').eq('club_id', id).eq('role', 'champion').order('full_name'),
     // Read in batches so nobody past 1,000 is left out (HMM-442).
     fetchAllRows<{ id: string; full_name: string; email: string; phone: string | null; is_active: boolean }>((from, to) => supabase
       .from('profiles').select('id, full_name, email, phone, is_active').eq('club_id', id).eq('role', 'gatekeeper')
       .order('full_name').order('id').range(from, to)),
-    supabase
+    // HMM-632: every event, read in batches (a single read stops at 1,000).
+    fetchAllRows((from, to) => supabase
       .from('events')
       .select(`id, title, type, type_description, starts_at, ends_at, venue, max_participants, is_cancelled, ${EVENT_CLUBS_EMBED}`)
       .eq('is_cancelled', false)
-      .order('starts_at', { ascending: true }),
+      .order('starts_at', { ascending: true }).order('id').range(from, to)),
     loadCertSummary(supabase),
   ])
 
   const championList = champions ?? []
   const gatekeeperList = gatekeepers
   // Events linked to this club, plus events open to all clubs.
-  const eventList = (events ?? []).filter(e => isEventForClub(e, id))
+  const eventList = events.filter(e => isEventForClub(e, id))
   const f = clubFigures({ champions: championList, gatekeepers: gatekeeperList, byHolder: certs.byHolder, events: eventList })
   const noActiveChampion = club.is_active && f.champions.active === 0
   const place = clubPlace(club.district)

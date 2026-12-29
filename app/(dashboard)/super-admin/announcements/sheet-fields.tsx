@@ -10,9 +10,10 @@
 // expiry_time (ScheduleField). Checked again by actions/announcements.ts and
 // the database (save_announcement).
 
-import { useEffect, useId, useState, useTransition, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import { FieldError } from '@/components/field-error'
-import { countAnnouncementRecipientsAction, listCohortPeopleAction } from '@/actions/announcements'
+import { countAnnouncementRecipientsAction } from '@/actions/announcements'
+import { useCohortPeople } from './use-cohort-people'
 import { isoToOrgDateTime } from '@/lib/org-date'
 import { orgDateOf } from '@/lib/announcement-schedule'
 import { CONTROL, LABEL } from '@/components/hmm/ui'
@@ -163,7 +164,6 @@ export function ClubsField({ clubs, defaultAllClubs = false, defaultClubIds = []
 }
 
 // ── Specific people inside the chosen clubs (optional) ─────────────────────
-type Person = { id: string; full_name: string; role: string; club_id: string }
 
 export type PeopleMode = 'everyone' | 'chosen'
 
@@ -179,40 +179,14 @@ export function PeopleField({ clubIds, selected, onChange, mode, onModeChange }:
   clubIds: string[]; selected: string[]; onChange: (ids: string[]) => void
   mode: PeopleMode; onModeChange: (m: PeopleMode) => void
 }) {
-  const [people, setPeople] = useState<Person[]>([])
-  const [loadedFor, setLoadedFor] = useState('')
-  const [failed, setFailed] = useState(false)
   const [query, setQuery] = useState('')
-  const [, startTransition] = useTransition()
-  const key = [...clubIds].sort().join(',')
-
-  useEffect(() => {
-    let live = true
-    startTransition(async () => {
-      try {
-        const list = await listCohortPeopleAction(key ? key.split(',') : [])
-        if (!live) return
-        setPeople(list)
-        setFailed(false)
-      } catch {
-        if (!live) return
-        setPeople([])
-        setFailed(true)
-      }
-      setLoadedFor(key)
-    })
-    return () => { live = false }
-  }, [key])
-
-  // People no longer in the chosen clubs are dropped from the choice.
-  const valid = new Set(people.map(p => p.id))
-  const chosen = loadedFor === key && !failed ? selected.filter(id => valid.has(id)) : selected
-  const q = query.trim().toLowerCase()
-  const shown = people.filter(p => !q || p.full_name.toLowerCase().includes(q))
+  // HMM-632: searched on the server as you type; people no longer in the
+  // chosen clubs are dropped from the choice.
+  const { chosen, shown, loaded, failed, more, checked } = useCohortPeople(clubIds, selected, query)
   const toggle = (id: string) => onChange(chosen.includes(id) ? chosen.filter(x => x !== id) : [...chosen, id])
 
   if (!clubIds.length) return null
-  const lost = mode === 'chosen' && loadedFor === key && !failed && selected.length > 0 && chosen.length === 0
+  const lost = mode === 'chosen' && checked && selected.length > 0 && chosen.length === 0
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
       <legend className="sr-only">Who in the chosen club{clubIds.length === 1 ? '' : 's'}</legend>
@@ -231,12 +205,12 @@ export function PeopleField({ clubIds, selected, onChange, mode, onModeChange }:
       <div className="flex flex-col gap-2 rounded-xl border border-hmm-line bg-hmm-surface p-3">
         <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search people…" aria-label="Search people" className={`${CONTROL} h-9 px-3`} />
         <div className="grid max-h-44 grid-cols-2 gap-x-4 gap-y-1.5 overflow-y-auto max-sm:grid-cols-1" aria-live="polite">
-          {loadedFor !== key ? (
-            <p className="col-span-full m-0 text-[12.5px] text-hmm-ink-2">Loading people…</p>
-          ) : failed ? (
+          {failed ? (
             <p className="col-span-full m-0 text-[12.5px] text-hmm-err">Couldn’t load the people in these clubs. Check your connection and try again.</p>
+          ) : !loaded ? (
+            <p className="col-span-full m-0 text-[12.5px] text-hmm-ink-2">{query.trim() ? 'Searching…' : 'Loading people…'}</p>
           ) : shown.length === 0 ? (
-            <p className="col-span-full m-0 text-[12.5px] text-hmm-ink-2">{people.length ? `No one matches “${query}”.` : 'No active Champions or Gatekeepers in the chosen clubs.'}</p>
+            <p className="col-span-full m-0 text-[12.5px] text-hmm-ink-2">{query.trim() ? `No one matches “${query}”.` : 'No active Champions or Gatekeepers in the chosen clubs.'}</p>
           ) : shown.map(p => (
             <label key={p.id} className="flex min-w-0 items-center gap-2 text-[13.5px] text-hmm-ink">
               <input type="checkbox" checked={chosen.includes(p.id)} onChange={() => toggle(p.id)} className={CHECK} />
@@ -247,7 +221,10 @@ export function PeopleField({ clubIds, selected, onChange, mode, onModeChange }:
         {lost ? (
           <p role="alert" className="m-0 text-[12.5px] text-hmm-err">None of the people picked can receive it any more. Pick someone else, or choose Everyone.</p>
         ) : (
-          <small className={HELP}>{chosen.length ? `${chosen.length} ${chosen.length === 1 ? 'person' : 'people'} picked.` : 'Pick at least one person.'}</small>
+          <small className={HELP}>
+            {chosen.length ? `${chosen.length} ${chosen.length === 1 ? 'person' : 'people'} picked.` : 'Pick at least one person.'}
+            {loaded && more && ' Showing the first 25 matches: type a name or email to find others.'}
+          </small>
         )}
       </div>
       </>

@@ -5,6 +5,8 @@ import { parseCalendarView, viewRange } from './date-grid'
 import { fromOrgWallClock, toOrgWallClock } from '@/lib/org-date'
 import { EVENT_CLUBS_EMBED, eventClubIds, eventClubsLabel } from '@/lib/event-clubs'
 import { orIlikeContains } from '@/lib/search-filter'
+import { fetchAllRows } from '@/lib/fetch-all-rows'
+import { loadEventCounts } from '@/lib/event-counts.server'
 import { filterByClub, intParam, nextDaysWindow, upcomingProgrammes } from './sa-events-view'
 
 export const metadata = { title: 'Events — HMM Super Admin' }
@@ -36,44 +38,45 @@ export default async function EventsPage({
 
   const EVENT_COLUMNS = `id, title, type, type_description, starts_at, ends_at, venue, description, max_participants, created_by, facilitator, virtual_link, ${EVENT_CLUBS_EMBED}`
 
-  let eventsQuery = supabase
-    .from('events')
-    .select(EVENT_COLUMNS)
-    .eq('is_cancelled', false)
-    .order('starts_at', { ascending: true })
-
   // The days the chosen view covers (Year, Quarter, Month, Week); List has no limit.
   // Grid days are Sri Lanka days: convert their wall-clock midnights to real moments.
   const range = viewRange(view, year, month, day)
-  if (range) {
-    eventsQuery = eventsQuery.gte('starts_at', fromOrgWallClock(range.start).toISOString()).lt('starts_at', fromOrgWallClock(range.endExclusive).toISOString())
-  }
-  if (typeFilter) eventsQuery = eventsQuery.eq('type', typeFilter)
   // HMM-463: the typed text is plain text, never part of the filter itself.
   const search = orIlikeContains(['title', 'venue'], q)
-  if (search) eventsQuery = eventsQuery.or(search)
+  // HMM-632: read in batches, so no event past the first 1,000 is left out.
+  const loadEvents = () => fetchAllRows((from, to) => {
+    let eventsQuery = supabase
+      .from('events')
+      .select(EVENT_COLUMNS)
+      .eq('is_cancelled', false)
+    if (range) {
+      eventsQuery = eventsQuery.gte('starts_at', fromOrgWallClock(range.start).toISOString()).lt('starts_at', fromOrgWallClock(range.endExclusive).toISOString())
+    }
+    if (typeFilter) eventsQuery = eventsQuery.eq('type', typeFilter)
+    if (search) eventsQuery = eventsQuery.or(search)
+    return eventsQuery.order('starts_at', { ascending: true }).order('id').range(from, to)
+  })
+  const settled = <T,>(p: Promise<T>) => p.then(data => ({ data, error: null }), (error: unknown) => ({ data: null, error }))
 
   const window30 = nextDaysWindow(now)
 
   const [
     { data: clubs },
     { data: events, error: eventsError },
-    { data: allForCounts },
-    { data: next30, error: next30Error },
+    // Header and type filter: every club, whatever the filters (as in the prototype). Counted by the database.
+    counts,
     { data: futureProgrammes, error: programmesError },
   ] = await Promise.all([
     supabase.from('clubs').select('id, name').order('name'),
-    eventsQuery,
-    supabase.from('events').select('type').eq('is_cancelled', false),
-    // Header: every club, whatever the filters (as in the prototype).
-    supabase.from('events').select('id').eq('is_cancelled', false).gte('starts_at', window30.from).lt('starts_at', window30.to),
-    supabase
+    settled(loadEvents()),
+    loadEventCounts(supabase, window30),
+    settled(fetchAllRows((from, to) => supabase
       .from('events')
       .select(EVENT_COLUMNS)
       .eq('type', CERTIFICATION_PROGRAMME_EVENT)
       .eq('is_cancelled', false)
       .gt('starts_at', now.toISOString())
-      .order('starts_at', { ascending: true }),
+      .order('starts_at', { ascending: true }).order('id').range(from, to))),
   ])
 
   const clubNameById: Record<string, string> = Object.fromEntries((clubs ?? []).map(c => [c.id, c.name]))
@@ -85,9 +88,6 @@ export default async function EventsPage({
 
   // Club filter: events linked to that club, plus events open to all clubs.
   const shown: SaEvent[] = filterByClub(events ?? [], clubFilter).map(withClub)
-
-  const typeCounts: Record<string, number> = {}
-  for (const e of allForCounts ?? []) typeCounts[e.type] = (typeCounts[e.type] ?? 0) + 1
 
   // The right-hand card follows the club filter (not the type or the search).
   const upcoming = upcomingProgrammes(futureProgrammes ?? [], clubFilter)
@@ -114,9 +114,9 @@ export default async function EventsPage({
       events={shown}
       loadFailed={!!eventsError}
       clubs={clubs ?? []}
-      typeCounts={typeCounts}
-      totalCount={(allForCounts ?? []).length}
-      next30Count={next30Error ? null : (next30 ?? []).length}
+      typeCounts={counts.typeCounts}
+      totalCount={counts.total}
+      next30Count={counts.inWindow}
       upcoming={programmesError ? null : { list: upcoming.list.map(withClub), total: upcoming.total }}
       selectedEvent={selectedEvent}
       selectedEventMissing={!!selectedEventId && !selectedEvent}

@@ -3,13 +3,12 @@
 // Parts of the announcement form shared by Create and Edit, in both portals
 // (sheet rows 38, 61, 71, 72).
 
-import { useEffect, useState, useTransition } from 'react'
+import { useEffect, useState } from 'react'
 import { FieldError } from '@/components/field-error'
-import { countAnnouncementRecipientsAction, listCohortPeopleAction } from '@/actions/announcements'
+import { countAnnouncementRecipientsAction } from '@/actions/announcements'
+import { useCohortPeople } from './use-cohort-people'
 import { isoToOrgDateTime } from '@/lib/org-date'
 import { orgDateOf } from '@/lib/announcement-schedule'
-
-type Person = { id: string; full_name: string; role: string; club_id: string }
 
 // ── People inside the chosen clubs (row 38) ─────────────────────────────────
 // Optional: with nobody ticked, everyone in the chosen clubs receives it.
@@ -22,29 +21,10 @@ export function CohortPeopleField({
   selected: string[]
   onChange: (ids: string[]) => void
 }) {
-  const [people, setPeople] = useState<Person[]>([])
-  const [loadedFor, setLoadedFor] = useState('')
   const [query, setQuery] = useState('')
-  const [, startTransition] = useTransition()
-  const key = [...clubIds].sort().join(',')
-
-  useEffect(() => {
-    let live = true
-    startTransition(async () => {
-      const list = await listCohortPeopleAction(key ? key.split(',') : [])
-      if (!live) return
-      setPeople(list)
-      setLoadedFor(key)
-    })
-    return () => { live = false }
-  }, [key])
-
-  // People no longer in the chosen clubs are dropped from the selection.
-  const valid = new Set(people.map(p => p.id))
-  const chosen = loadedFor === key ? selected.filter(id => valid.has(id)) : selected
-
-  const q = query.trim().toLowerCase()
-  const shown = people.filter(p => !q || p.full_name.toLowerCase().includes(q))
+  // HMM-632: searched on the server as you type; people no longer in the
+  // chosen clubs are dropped from the selection.
+  const { chosen, shown, loaded } = useCohortPeople(clubIds, selected, query)
   const toggle = (id: string) => onChange(chosen.includes(id) ? chosen.filter(x => x !== id) : [...chosen, id])
 
   if (!clubIds.length) return null
@@ -67,10 +47,10 @@ export function CohortPeopleField({
           className="mb-2 h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[#1E4BB8]"
         />
         <div className="grid max-h-40 grid-cols-2 gap-x-4 gap-y-1.5 overflow-y-auto max-sm:grid-cols-1">
-          {loadedFor !== key ? (
+          {!loaded ? (
             <p className="col-span-2 text-[12px] text-[#64748B]">Loading people…</p>
           ) : shown.length === 0 ? (
-            <p className="col-span-2 text-[12px] text-[#64748B]">{people.length ? `No one matches “${query}”.` : 'No active Champions or Gatekeepers in the chosen clubs.'}</p>
+            <p className="col-span-2 text-[12px] text-[#64748B]">{query.trim() ? `No one matches “${query}”.` : 'No active Champions or Gatekeepers in the chosen clubs.'}</p>
           ) : (
             shown.map(p => (
               <label key={p.id} className="flex items-center gap-2 text-sm text-[#0F172A]">
