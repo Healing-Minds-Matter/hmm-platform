@@ -12,7 +12,7 @@
 // knows they are still there even if they haven't changed page.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { LAST_ACTIVITY_STORAGE_KEY, idleState, secondsUntilIdleSignOut } from '@/lib/session-policy'
+import { LAST_ACTIVITY_STORAGE_KEY, idleState, maxAgeNoticeAt, secondsUntilIdleSignOut } from '@/lib/session-policy'
 
 // Capture phase, so scrolling inside a panel (the portal scrolls its main area,
 // not the window) and the mouse wheel count as activity too.
@@ -54,6 +54,9 @@ export function useSessionTimeout({ signedInAt, keepSignedIn, onTimeout, onHeart
   const ended = useRef(false)
   const [showWarning, setShowWarning] = useState(false)
   const [secondsLeft, setSecondsLeft] = useState(0)
+  // HMM-573: when the 12-hour sign-out happens, while its notice is showing.
+  const [maxAgeEndsAt, setMaxAgeEndsAt] = useState<number | null>(null)
+  const noticeDismissed = useRef(false)
 
   const onTimeoutRef = useRef(onTimeout)
   const onHeartbeatRef = useRef(onHeartbeat)
@@ -109,6 +112,8 @@ export function useSessionTimeout({ signedInAt, keepSignedIn, onTimeout, onHeart
         setShowWarning(isWarning)
       }
       if (isWarning) setSecondsLeft(secondsUntilIdleSignOut(now, lastActivity.current))
+      const endsAt = noticeDismissed.current ? null : maxAgeNoticeAt(now, signedInAt, keepSignedIn)
+      setMaxAgeEndsAt(prev => (prev === endsAt ? prev : endsAt))
     }
     tick()
     const interval = window.setInterval(tick, 1000)
@@ -119,5 +124,11 @@ export function useSessionTimeout({ signedInAt, keepSignedIn, onTimeout, onHeart
     }
   }, [markActive, signedInAt, keepSignedIn])
 
-  return { showWarning, secondsLeft, stayActive }
+  /** "OK" on the 12-hour notice: it doesn't come back for this sign-in in this tab. */
+  const dismissMaxAgeNotice = useCallback(() => {
+    noticeDismissed.current = true
+    setMaxAgeEndsAt(null)
+  }, [])
+
+  return { showWarning, secondsLeft, stayActive, maxAgeEndsAt, dismissMaxAgeNotice }
 }

@@ -11,6 +11,7 @@ import { SUPER_ADMIN_MANUAL } from '@/lib/help/manual-super-admin'
 import { CHAMPION_MANUAL } from '@/lib/help/manual-champion'
 import { useSessionTimeout } from '@/hooks/use-session-timeout'
 import { SessionTimeoutModal } from '@/components/session-timeout-modal'
+import { MaxSessionNotice } from '@/components/max-session-notice'
 import { NotificationBell, type BellNotification } from '@/components/notification-bell'
 import { ModalOverlay } from '@/components/modal-overlay'
 import { MobileNavDrawer } from '@/components/mobile-nav-drawer'
@@ -391,7 +392,7 @@ export function DashboardClientLayout({
   }, [router])
   const handleHeartbeat = useCallback(() => { void sessionHeartbeatAction() }, [])
 
-  const { showWarning, secondsLeft, stayActive } = useSessionTimeout({
+  const { showWarning, secondsLeft, stayActive, maxAgeEndsAt, dismissMaxAgeNotice } = useSessionTimeout({
     signedInAt,
     keepSignedIn,
     onTimeout:   handleTimeout,
@@ -408,7 +409,10 @@ export function DashboardClientLayout({
     setCollapsed(next)
   }
 
-  const sessionWarning = showWarning && (
+  // HMM-573: the idle warning wins if both are due at once.
+  const sessionWarning = !showWarning && typeof maxAgeEndsAt === 'number' ? (
+    <MaxSessionNotice endsAt={maxAgeEndsAt} onOk={dismissMaxAgeNotice} />
+  ) : showWarning && (
     <SessionTimeoutModal
       secondsLeft={secondsLeft}
       onStayActive={stayActive}
