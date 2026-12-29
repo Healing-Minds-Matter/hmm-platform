@@ -23,6 +23,7 @@ import { GATEKEEPER_PERMISSIONS, requirePermission } from '@/lib/auth/permission
 import { isEmailAvailable, requestAccountEmailChange } from '@/lib/email-change.server'
 import { dbErrorState, logDbError } from '@/lib/db-errors'
 import { parseNewGatekeeper } from '@/lib/validation/gatekeeper'
+import { endDelegationsForDeactivatedUser } from '@/lib/delegations.server'
 
 export type GatekeeperActionState = {
   error?: string
@@ -614,6 +615,11 @@ export async function deactivateGatekeeperAction(
     entityId: gatekeeperId,
     details: { deactivation_reason: 'manual' },
   })
+
+  // HMM-165 / Story 9.4: a handover this Gatekeeper gave ends now, as it does
+  // for a deactivated Champion. Access already stops at the next check; this
+  // records the end and writes the audit entry.
+  await endDelegationsForDeactivatedUser(gatekeeperId, caller.id)
 
   revalidateGatekeeper(gatekeeperId)
   return { success: true }
