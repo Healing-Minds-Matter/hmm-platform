@@ -12,9 +12,10 @@ import PDFDocument from 'pdfkit'
 import SVGtoPDF from 'svg-to-pdfkit'
 import {
   FRAMES, LINE_HEIGHT, PAGE_BACKGROUND, RULE_COLOR_OVER, RULE_GAP, RULE_WIDTH, UPPER_TRACKING,
-  colorValue, fillPlaceholders, orientationOf, pageSize, splitRuns,
+  colorValue, fillPlaceholders, orientationOf, pageSize,
   type Design, type PlaceholderValues, type Script, type TextItem,
 } from '@/lib/certificate-design'
+import { layoutTextItem, lineWidth, type MeasureEm, type TextLayout } from '@/lib/certificate-fit'
 
 const FONT_DIR = path.join(process.cwd(), 'public', 'fonts', 'cert')
 const FILES: Record<string, string> = {
@@ -78,7 +79,7 @@ export async function renderCertificatePdf(design: Design, values: PlaceholderVa
       }
       continue
     }
-    drawText(doc, it, design, values, x, y, width, W)
+    drawText(doc, it, design, values, x, y, width, W, H)
   }
 
   doc.end()
@@ -87,11 +88,31 @@ export async function renderCertificatePdf(design: Design, values: PlaceholderVa
 
 type Doc = InstanceType<typeof PDFDocument>
 
-function drawText(doc: Doc, it: TextItem, design: Design, values: PlaceholderValues, x: number, y: number, width: number, W: number) {
-  const size = (it.size / 100) * W
-  let text = fillPlaceholders(it.text, values)
-  if (it.upper) text = text.toUpperCase()
-  if (!text.trim()) return
+function measurer(doc: Doc, it: TextItem): MeasureEm {
+  return (script, text) => {
+    doc.font(fontKey(script, it)).fontSize(1000)
+    return doc.widthOfString(text) / 1000
+  }
+}
+
+// Where each text box's lines go and at what size, without drawing anything.
+export function certificateTextLayout(design: Design, values: PlaceholderValues): Map<string, TextLayout> {
+  const { w: W, h: H } = pageSize(orientationOf(design))
+  const doc = new PDFDocument({ size: [W, H], margin: 0 })
+  for (const [k, buf] of fonts()) doc.registerFont(k, buf)
+  const out = new Map<string, TextLayout>()
+  for (const it of design.items) if (it.kind === 'text') out.set(it.id, layoutTextItem(it, design, values, measurer(doc, it), W, H))
+  doc.end()
+  return out
+}
+
+function drawText(doc: Doc, it: TextItem, design: Design, values: PlaceholderValues, x: number, y: number, width: number, W: number, H: number) {
+  if (!fillPlaceholders(it.text, values).trim()) return
+  // Line breaks and the size (smaller for a long name) come from lib/certificate-fit.ts,
+  // which the preview uses too. Lines are drawn here rather than by pdfkit, because a
+  // line can mix fonts (Latin, Sinhala, Tamil) and pdfkit can't wrap or centre mixed
+  // fonts together.
+  const { size, lines } = layoutTextItem(it, design, values, measurer(doc, it), W, H)
   const color = colorValue(it.color, design)
   const tracking = it.upper ? UPPER_TRACKING * size : 0
 
@@ -102,8 +123,6 @@ function drawText(doc: Doc, it: TextItem, design: Design, values: PlaceholderVal
     top += rw + RULE_GAP * size
   }
 
-  // Lines are laid out here rather than by pdfkit, because a line can mix fonts
-  // (Latin, Sinhala, Tamil) and pdfkit can't wrap or centre mixed fonts together.
   // Every line is LINE_HEIGHT × size tall with the Latin font's glyphs centred in
   // it, as CSS does; all pieces of a line share that baseline.
   const metrics = (key: string) => {
@@ -115,47 +134,19 @@ function drawText(doc: Doc, it: TextItem, design: Design, values: PlaceholderVal
   const lineH = LINE_HEIGHT * size
   const baselineOffset = (lineH - (latin.asc - latin.desc)) / 2 + latin.asc
   const ascOf = new Map<string, number>()
-  const measure = (key: string, s: string) => {
-    doc.font(key).fontSize(size)
-    return doc.widthOfString(s, { characterSpacing: tracking })
-  }
-
-  type Piece = { key: string; text: string; w: number }
-  const lines: Piece[][] = []
-  for (const para of text.split('\n')) {
-    let line: Piece[] = []
-    let lineW = 0
-    // Break opportunities are spaces; a word may mix scripts ("{full_name},").
-    for (const token of para.split(/(\s+)/).filter(t => t.length)) {
-      const space = /^\s+$/.test(token)
-      const pieces = splitRuns(token).map(r => {
-        const key = fontKey(r.script, it)
-        return { key, text: r.text, w: measure(key, r.text) }
-      })
-      const tw = pieces.reduce((s, p) => s + p.w, 0)
-      if (!space && line.length && lineW + tw > width + 0.01) {
-        lines.push(line)
-        line = []
-        lineW = 0
-      }
-      if (space && !line.length) continue
-      line.push(...pieces)
-      lineW += tw
-    }
-    lines.push(line)
-  }
 
   doc.fillColor(color)
   lines.forEach((line, li) => {
-    while (line.length && /^\s+$/.test(line[line.length - 1].text)) line.pop()
-    const lw = line.reduce((s, p) => s + p.w, 0)
+    const lw = lineWidth(line, size)
     let cx = it.align === 'center' ? x + (width - lw) / 2 : it.align === 'right' ? x + width - lw : x
     const baseline = top + li * lineH + baselineOffset
     for (const p of line) {
-      if (!ascOf.has(p.key)) ascOf.set(p.key, metrics(p.key).asc)
-      doc.font(p.key).fontSize(size).fillColor(color)
-      doc.text(p.text, cx, baseline - ascOf.get(p.key)!, { lineBreak: false, characterSpacing: tracking })
-      cx += p.w
+      const key = fontKey(p.script, it)
+      if (!ascOf.has(key)) ascOf.set(key, metrics(key).asc)
+      doc.font(key).fontSize(size).fillColor(color)
+      // pdfkit adds the letter spacing after every glyph, the last one too, matching p.em.
+      doc.text(p.text, cx, baseline - ascOf.get(key)!, { lineBreak: false, characterSpacing: tracking })
+      cx += p.em * size
     }
   })
   const textBottom = top + lines.length * lineH

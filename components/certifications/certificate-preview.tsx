@@ -5,10 +5,32 @@
 // selected, dragged and moved with the arrow keys (Story 10.3 Sc03).
 
 import './certificate-fonts.css'
+import { useEffect, useState } from 'react'
 import {
   FRAMES, LINE_HEIGHT, PAGE_BACKGROUND, RULE_COLOR_OVER, RULE_GAP, RULE_WIDTH, UPPER_TRACKING,
-  colorValue, fillPlaceholders, orientationOf, type Design, type DesignItem, type PlaceholderValues,
+  colorValue, fillPlaceholders, orientationOf, pageSize, type Design, type DesignItem, type PlaceholderValues, type TextItem,
 } from '@/lib/certificate-design'
+import { layoutTextItem, type MeasureEm, type TextLayout } from '@/lib/certificate-fit'
+
+const FAMILY = { serif: 'CertSerif, CertSinhala, CertTamil, serif', sans: 'CertSans, CertSinhala, CertTamil, sans-serif' }
+const canvasFont = (it: TextItem, px: number) => `${it.italic ? 'italic' : 'normal'} ${it.weight} ${px}px ${FAMILY[it.font]}`
+const fitsName = (it: DesignItem): it is TextItem => it.kind === 'text' && it.text.includes('{full_name}')
+
+// Boxes holding {full_name} are sized and broken into lines by lib/certificate-fit.ts,
+// as in the PDF, measured with the same fonts on a canvas.
+function nameLayouts(design: Design, values: PlaceholderValues): Map<string, TextLayout> {
+  const out = new Map<string, TextLayout>()
+  const ctx = document.createElement('canvas').getContext('2d')
+  if (!ctx) return out
+  const { w: W, h: H } = pageSize(orientationOf(design))
+  for (const it of design.items) {
+    if (!fitsName(it)) continue
+    ctx.font = canvasFont(it, 100)
+    const measure: MeasureEm = (_script, text) => ctx.measureText(text).width / 100
+    out.set(it.id, layoutTextItem(it, design, values, measure, W, H))
+  }
+  return out
+}
 
 export type PreviewEditor = {
   selected: string | null
@@ -24,6 +46,23 @@ export function CertificatePreview({ design, values, assets, editor, maxWidth }:
   maxWidth?: number
 }) {
   const portrait = orientationOf(design) === 'portrait'
+  const pageW = pageSize(orientationOf(design)).w
+
+  // Name boxes are fitted once their fonts have loaded (canvas measures with fallbacks before that).
+  const fontNeeds = design.items.filter(fitsName).map(it => [canvasFont(it, 16), fillPlaceholders(it.text, values) || ' '] as const)
+  const fontKey = JSON.stringify(fontNeeds)
+  const [fontsReady, setFontsReady] = useState<string | null>(null)
+  useEffect(() => {
+    if (!fontNeeds.length || typeof document === 'undefined' || !document.fonts) return
+    let live = true
+    const done = () => { if (live) setFontsReady(fontKey) }
+    Promise.all(fontNeeds.map(([font, text]) => document.fonts.load(font, text))).then(done, done)
+    return () => { live = false }
+    // fontKey stands for fontNeeds.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fontKey])
+  const fitted = fontsReady === fontKey && fontNeeds.length ? nameLayouts(design, values) : null
+
   const bg = design.source === 'template' && design.bg ? assets[design.bg] : null
 
   const startDrag = (e: React.PointerEvent, it: DesignItem) => {
@@ -97,12 +136,18 @@ export function CertificatePreview({ design, values, assets, editor, maxWidth }:
         const line = it.line === 'under'
           ? { borderBottom: `${RULE_WIDTH.under}cqw solid ${design.c2}`, paddingBottom: `${RULE_GAP}em` }
           : it.line === 'over' ? { borderTop: `${RULE_WIDTH.over}cqw solid ${RULE_COLOR_OVER}`, paddingTop: `${RULE_GAP}em` } : {}
-        const shown = fillPlaceholders(it.text, values)
+        const fit = fitted?.get(it.id)
+        const shown = fit
+          ? fit.lines.map(l => l.map(p => p.text).join('')).join('\n')
+          : fillPlaceholders(it.text, values)
         return (
           <div key={it.id} {...common} aria-label={editor ? `Text box: ${it.text.split('\n')[0].slice(0, 40) || '(empty)'}` : undefined}
             className={`${common.className} cert-text ${it.font}`}
             style={{
-              left: `${it.x}%`, top: `${it.y}%`, width: `${it.w}%`, fontSize: `${it.size}cqw`, lineHeight: LINE_HEIGHT,
+              left: `${it.x}%`, top: `${it.y}%`, width: `${it.w}%`, lineHeight: LINE_HEIGHT,
+              fontSize: fit ? `${(fit.size / pageW) * 100}cqw` : `${it.size}cqw`,
+              // Fitted lines are already broken as in the PDF.
+              whiteSpace: fit ? 'pre' : undefined,
               fontWeight: Number(it.weight), fontStyle: it.italic ? 'italic' : 'normal', textAlign: it.align,
               color: colorValue(it.color, design),
               textTransform: it.upper ? 'uppercase' : undefined, letterSpacing: it.upper ? `${UPPER_TRACKING}em` : undefined,
