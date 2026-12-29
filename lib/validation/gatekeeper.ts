@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { parsePhone } from '@/lib/phone'
+import { PERSON_NAME_ERROR, PERSON_NAME_RE } from '@/lib/validation/person-name'
 
 // Review Finding 13j: one server-side schema for a new Gatekeeper, used by
 // the single Add Gatekeeper form AND every row of the bulk CSV upload. Only
@@ -8,8 +9,6 @@ import { parsePhone } from '@/lib/phone'
 // scope (a Champion's own club, always) and the database (exists, active).
 
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
-// Letters (any script, so Sinhala and Tamil names work), spaces and . ' -
-const NAME_RE = /^[\p{L}\p{M}][\p{L}\p{M} .'’-]*$/u
 
 export const LANGUAGES = ['en', 'si', 'ta'] as const
 
@@ -17,7 +16,7 @@ export const newGatekeeperSchema = z.object({
   full_name: z.preprocess(v => text(v).replace(/\s+/g, ' '), z.string()
     .min(1, 'Full name is required.')
     .max(200, 'Full name must be 200 characters or fewer.')
-    .regex(NAME_RE, 'Full name can only contain letters, spaces, full stops, apostrophes and hyphens.')),
+    .regex(PERSON_NAME_RE, PERSON_NAME_ERROR)),
   email: z.preprocess(v => text(v).toLowerCase(), z.string()
     .min(1, 'Email is required.')
     .max(254, 'Email is too long.')

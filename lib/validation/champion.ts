@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { PERSON_NAME_ERROR, PERSON_NAME_RE } from '@/lib/validation/person-name'
 
 // Server-side schema for the Create Champion form. Only these fields are read
 // from the request; anything else the client sends (role, is_active, ...) is
@@ -8,9 +9,11 @@ import { z } from 'zod'
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
 
 export const createChampionSchema = z.object({
-  full_name: z.preprocess(text, z.string()
+  // HMM-565: the same name rule as Gatekeepers.
+  full_name: z.preprocess(v => text(v).replace(/\s+/g, ' '), z.string()
     .min(1, 'Full name is required.')
-    .max(200, 'Full name must be 200 characters or fewer.')),
+    .max(200, 'Full name must be 200 characters or fewer.')
+    .regex(PERSON_NAME_RE, PERSON_NAME_ERROR)),
   email: z.preprocess(v => text(v).toLowerCase(), z.string()
     .min(1, 'Email is required.')
     .max(254, 'Email is too long.')

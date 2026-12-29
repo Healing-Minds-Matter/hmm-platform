@@ -23,6 +23,7 @@ import { GATEKEEPER_PERMISSIONS, requirePermission } from '@/lib/auth/permission
 import { isEmailAvailable, requestAccountEmailChange } from '@/lib/email-change.server'
 import { dbErrorState, logDbError } from '@/lib/db-errors'
 import { parseNewGatekeeper } from '@/lib/validation/gatekeeper'
+import { editedNameError } from '@/lib/validation/person-name'
 import { endDelegationsForDeactivatedUser } from '@/lib/delegations.server'
 
 export type GatekeeperActionState = {
@@ -477,12 +478,15 @@ export async function updateGatekeeperAction(
 
   const { data: current } = await supabase
     .from('profiles')
-    .select('version, email, club_id, phone')
+    .select('version, email, club_id, phone, full_name')
     .eq('id', gatekeeperId)
     .single()
 
   if (!current) return { error: 'Gatekeeper not found.' }
   if (current.version !== knownVersion) return { conflict: true }
+  // HMM-565: a changed name follows the name rule, as when adding one.
+  const nameError = editedNameError(fullName, current.full_name)
+  if (nameError) return invalid('full_name', nameError)
 
   // Moving to another club: a Champion can't (own club only); a Super Admin
   // only into an active club.
