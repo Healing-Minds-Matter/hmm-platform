@@ -124,7 +124,7 @@ export function EventsCalendar({ view, year, month, day, club, type, q, events, 
   const activeTypeCount = type ? (typeCounts[type] ?? 0) : totalCount
   const usedTypes = EVENT_TYPES.filter(t => t.value === 'other' ? (typeCounts.other ?? 0) > 0 : true)
 
-  const updatedLabel = formatOrgTime(generatedAt, { hour: '2-digit', minute: '2-digit' })
+  const updatedLabel = formatOrgTime(generatedAt, { hour: 'numeric', minute: '2-digit' })
 
   return (
     <div className="flex flex-col gap-6 p-8 max-sm:p-4 font-[family-name:var(--font-inter)]">
@@ -626,7 +626,7 @@ function AgendaView({
               <Link href={hrefWith({ event: ev.id })} scroll={false} className="flex items-center gap-3 px-6 py-3 hover:bg-slate-50 max-sm:flex-wrap max-sm:gap-y-1 max-sm:px-4">
                 <span className="h-2 w-2 flex-shrink-0 rounded-full" style={{ backgroundColor: style.dot }} />
                 <span className="w-16 flex-shrink-0 text-sm text-[#64748B]">
-                  {formatOrgTime(startsAt, { hour: '2-digit', minute: '2-digit' })}
+                  {formatOrgTime(startsAt, { hour: 'numeric', minute: '2-digit' })}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-sm font-medium text-[#0F172A] max-sm:basis-[calc(100%-6.25rem)]">{ev.title}</span>
                 <span className={`inline-flex flex-shrink-0 rounded-full px-2 py-0.5 text-xs font-medium max-sm:ml-[5.25rem] ${style.badge}`}>

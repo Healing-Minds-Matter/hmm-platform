@@ -128,7 +128,7 @@ export default async function ChampionEventsRoute({
   return (
     <ChampionEventsPage
       state={{ view, year, month, day, club: clubFilter, type: typeFilter, q }}
-      headerLine={headerLine(next30Error ? null : (next30 ?? []).length, formatOrgTime(now.toISOString(), { hour: '2-digit', minute: '2-digit' }))}
+      headerLine={headerLine(next30Error ? null : (next30 ?? []).length, formatOrgTime(now.toISOString(), { hour: 'numeric', minute: '2-digit' }))}
       events={shown}
       clubs={clubs ?? []}
       typeCounts={typeCounts}

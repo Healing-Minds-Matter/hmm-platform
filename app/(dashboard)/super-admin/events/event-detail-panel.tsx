@@ -45,7 +45,7 @@ export function EventDetailPanel({ event, closeHref, editHref }: { event: EventD
   const style = eventTypeStyle(event.type)
   // Shown in Sri Lanka time (see lib/org-date.ts).
   const dateLabel = formatOrgDate(event.starts_at, { dateStyle: 'full' })
-  const timeOpts: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' }
+  const timeOpts: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit' }
   const timeLabel = event.ends_at
     ? `${formatOrgTime(event.starts_at, timeOpts)} – ${formatOrgTime(event.ends_at, timeOpts)}`
     : formatOrgTime(event.starts_at, timeOpts)

@@ -22,7 +22,7 @@ import { DANGER, DateTile, EV_ICON, ICON_BTN, PRIMARY, SECONDARY, Svg, TypePill,
 export const CANCEL_FAILED = 'The event could not be cancelled. Please try again.'
 
 // Today's wording: the full date, then the time (Sri Lanka time).
-const TIME: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' }
+const TIME: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit' }
 export function eventDateLine(startsAt: string): string {
   return formatOrgDate(startsAt, { dateStyle: 'full' })
 }
