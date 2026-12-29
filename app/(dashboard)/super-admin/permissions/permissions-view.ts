@@ -7,6 +7,22 @@
 
 import { permissionCategoryTitle } from '@/lib/access-list'
 import { describeDelegationEntry } from '@/lib/delegations-audit'
+import { CERTIFICATIONS_CATEGORY } from '@/lib/permissions-catalog'
+
+// HMM-557: switches that have no effect for a role, so they aren't shown or
+// counted for it. Gatekeepers can't post announcements whatever the switch
+// says (the "announcements: champion insert" rule only lets Champions and
+// Super Admins), so their "Publish Club Announcements" is left out.
+export const NOT_FOR_ROLE: Record<string, readonly string[]> = {
+  gatekeeper: ['publish_club_announcements'],
+}
+export const appliesToRole = (key: string, role: string) => !NOT_FOR_ROLE[role]?.includes(key)
+
+// HMM-557: the permissions on the Role defaults screen (the first ten, plus
+// Certifications). "Check a person's access" counts the same ones, so the two
+// totals agree.
+export const onRoleDefaults = (c: { display_order: number; category: string }) =>
+  c.display_order <= 10 || c.category === CERTIFICATIONS_CATEGORY
 
 export const PERMISSIONS_PATH = '/super-admin/permissions'
 
