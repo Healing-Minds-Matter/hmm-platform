@@ -13,11 +13,12 @@ import { Badge, FormCard, smallButtonClass, PRIMARY_BTN, type CertTheme } from '
 import { CertThemeProvider, useFormKit } from '@/components/certifications/cert-theme'
 import { formatCertDate } from '@/lib/certification-types'
 import { isoToOrgDateTime } from '@/lib/org-date'
-import { ATTACHMENT_ACCEPT } from '@/lib/certificates'
+import { AttachmentField } from '@/components/certifications/attachment-field'
+import { uploadChosenAttachment } from '@/lib/certificate-upload'
 import { SELF_REMOVE_REASONS, SELF_STATE_BADGE, selfExpiryLabel, type SelfReportedRow } from '@/lib/self-reported'
 import { attachmentLinkAction, type CertActionState } from '@/actions/certificates'
 import {
-  addSelfReportedAction, editSelfReportedAction, removeSelfReportedAction, verifySelfReportedAction, withdrawSelfReportedAction,
+  addSelfReportedAction, startSelfReportedUploadAction, editSelfReportedAction, removeSelfReportedAction, verifySelfReportedAction, withdrawSelfReportedAction,
 } from '@/actions/self-reported'
 
 type Popup =
@@ -158,7 +159,9 @@ function AttachmentButton({ certificateId, theme }: { certificateId: string; the
 
 function useClosing(action: (s: CertActionState, f: FormData) => Promise<CertActionState>, onDone: (m?: string) => void) {
   const router = useRouter()
-  const [state, formAction, pending] = useActionState(action, null)
+  // HMM-559: a chosen file is uploaded straight to storage first.
+  const [state, formAction, pending] = useActionState(async (s: CertActionState, f: FormData): Promise<CertActionState> =>
+    (await uploadChosenAttachment(f, startSelfReportedUploadAction)) ?? action(s, f), null)
   useEffect(() => {
     if (state?.success) { onDone(state.message); router.refresh() }
   }, [state, onDone, router])
@@ -225,11 +228,8 @@ function SelfForm({ row, today, onClose, onDone }: { row?: SelfReportedRow; toda
               </label>
             </div>
           </div>
-          <div>
-            <label className={K.LABEL} htmlFor="sr-attachment">{row?.attachment_path ? 'Replace attachment (optional)' : 'Attachment (optional)'}</label>
-            <input id="sr-attachment" type="file" name="attachment" accept={ATTACHMENT_ACCEPT} className={K.file} />
-            <p className={K.HINT}>PDF, JPG or PNG, up to 10 MB. A clear copy helps the reviewer verify it.</p>
-          </div>
+          <AttachmentField id="sr-attachment" label={row?.attachment_path ? 'Replace attachment (optional)' : 'Attachment (optional)'}
+            hint="PDF, JPG or PNG, up to 10 MB. A clear copy helps the reviewer verify it." />
         </div>
         <Footer onClose={onClose} pending={pending} label={row ? 'Save changes' : 'Add certification'} />
       </form>
