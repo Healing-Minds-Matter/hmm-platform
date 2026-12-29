@@ -323,14 +323,32 @@ export function auditPeopleIds(entries: { action: string; details: Details | nul
   return [...ids]
 }
 
+/** The group ids behind group entries (audit_logs.entity_id), for one name lookup. */
+export function auditGroupIds(entries: { action: string; entity_id?: string | null }[]): string[] {
+  const ids = new Set<string>()
+  for (const e of entries) if (e.action.startsWith('permission_group.') && str(e.entity_id)) ids.add(e.entity_id as string)
+  return [...ids]
+}
+
 /**
  * The Details column in plain English: people by name and permissions by
  * their label. A person who can't be found is "a removed user" (never an id);
  * a permission not in the catalog keeps its key.
+ *
+ * HMM-561: group entries start with the group's name (Story 9.3 Sc05), from
+ * `groupName` (looked up by entity_id); undefined means "not looked up", null
+ * means the group can't be found.
  */
-export function describeAudit(action: string, details: Details | null, names: Map<string, string>, labels: Map<string, string>): string {
+export function describeAudit(action: string, details: Details | null, names: Map<string, string>, labels: Map<string, string>, groupName?: string | null): string {
   const d = details ?? {}
   if (action.startsWith('role_delegation.')) return describeDelegationEntry(action, d, names)
+  const body = describeAuditBody(action, d, names, labels)
+  if (!action.startsWith('permission_group.') || groupName === undefined || action === 'permission_group.created') return body || (action === 'permission_group.archived' ? 'Group archived' : '')
+  const group = groupName ? `“${groupName}”` : 'a removed group'
+  return body ? `${group} · ${body}` : group
+}
+
+function describeAuditBody(action: string, d: Details, names: Map<string, string>, labels: Map<string, string>): string {
   const who = (id: unknown) => (str(id) ? names.get(id as string) ?? 'a removed user' : 'a removed user')
   const perm = (k: unknown) => (str(k) ? labels.get(k as string) ?? (k as string) : '—')
   const onOff = (v: unknown) => (v ? 'Enabled' : 'Disabled')
@@ -344,7 +362,7 @@ export function describeAudit(action: string, details: Details | null, names: Ma
     case 'permission_group.created':
       return str(d.name) ? `“${d.name}”` : ''
     case 'permission_group.archived':
-      return 'Group archived'
+      return ''
     case 'permission_group.member_added':
     case 'permission_group.member_removed':
       return who(d.user_id)

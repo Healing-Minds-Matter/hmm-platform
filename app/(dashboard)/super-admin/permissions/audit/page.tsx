@@ -7,13 +7,13 @@ import { createClient } from '@/lib/supabase/server'
 import { auditPageWindow, formatAuditWhen, parseAuditPage, AUDIT_PATH } from '@/lib/permission-audit'
 import { TabToolbar } from '../tab-toolbar'
 import { BTN_S, BTN_SM, P, PINNED, TD, TH } from '../perm-ui'
-import { AUDIT_ACTION_LABEL, AUDIT_SEARCH_LIMIT, auditActor, auditPeopleIds, describeAudit, filterAudit, one, parseQuery, tabHref, type AuditEntry } from '../permissions-view'
+import { AUDIT_ACTION_LABEL, AUDIT_SEARCH_LIMIT, auditActor, auditGroupIds, auditPeopleIds, describeAudit, filterAudit, one, parseQuery, tabHref, type AuditEntry } from '../permissions-view'
 
 // Same filter for the count and the rows, so the pages add up.
 const PERMISSION_ACTIONS = 'action.like.permission%,action.like.role_delegation%'
-const SELECT = 'id, action, details, created_at, actor:profiles!audit_logs_actor_id_fkey(full_name)'
+const SELECT = 'id, action, entity_id, details, created_at, actor:profiles!audit_logs_actor_id_fkey(full_name)'
 
-type Raw = { id: string; action: string; details: unknown; created_at: string; actor: { full_name: string } | { full_name: string }[] | null }
+type Raw = { id: string; action: string; entity_id: string | null; details: unknown; created_at: string; actor: { full_name: string } | { full_name: string }[] | null }
 
 export default async function PermissionAuditHistoryPage({
   searchParams,
@@ -53,13 +53,19 @@ export default async function PermissionAuditHistoryPage({
 
   const details = (r: Raw) => (r.details && typeof r.details === 'object' ? (r.details as Record<string, unknown>) : null)
   const peopleIds = auditPeopleIds(raw.map(r => ({ action: r.action, details: details(r) })))
-  const [{ data: people }, { data: catalog }] = await Promise.all([
+  const groupIds = auditGroupIds(raw)
+  const [{ data: people }, { data: catalog }, { data: groupRows }] = await Promise.all([
     peopleIds.length
       ? supabase.from('profiles').select('id, full_name').in('id', peopleIds)
       : Promise.resolve({ data: [] as { id: string; full_name: string }[] }),
     supabase.from('permission_catalog').select('key, label'),
+    // HMM-561: name the group on every group entry (archived groups included).
+    groupIds.length
+      ? supabase.from('permission_groups').select('id, name').in('id', groupIds)
+      : Promise.resolve({ data: [] as { id: string; name: string }[] }),
   ])
   const names = new Map((people ?? []).map(p => [p.id, p.full_name]))
+  const groups = new Map((groupRows ?? []).map(g => [g.id, g.name]))
   const labels = new Map((catalog ?? []).map(c => [c.key, c.label]))
 
   let entries: AuditEntry[] = raw.map(e => ({
@@ -68,7 +74,7 @@ export default async function PermissionAuditHistoryPage({
     when: formatAuditWhen(e.created_at),
     actor: auditActor(e.action, one(e.actor)?.full_name),
     actionLabel: AUDIT_ACTION_LABEL[e.action] ?? e.action,
-    details: describeAudit(e.action, details(e), names, labels),
+    details: describeAudit(e.action, details(e), names, labels, e.action.startsWith('permission_group.') ? (e.entity_id ? groups.get(e.entity_id) ?? null : null) : undefined),
   }))
   let shownTotal = total
   if (q) {
