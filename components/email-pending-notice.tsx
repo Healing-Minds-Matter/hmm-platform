@@ -17,4 +17,15 @@ export function EmailPendingNotice({ email, onDone, theme = 'classic' }: { email
   )
 }
 
+// HMM-571: shown whenever a sign-in email change is still waiting for its
+// confirmation link (Edit form and details page), not only right after saving.
+export function PendingEmailNote({ email, expires }: { email: string; expires: string }) {
+  return (
+    <p role="status" className="rounded-xl bg-hmm-navy-soft px-3.5 py-2.5 text-[12.5px] text-hmm-link">
+      Waiting for confirmation: <span className="font-semibold break-all">{email}</span>. The sign-in email changes once
+      that address confirms the link (it expires on {expires}); until then the current email keeps working.
+    </p>
+  )
+}
+
 export const EMAIL_CHANGE_HINT = 'Changing this sends a confirmation link to the new address; it applies once confirmed.'

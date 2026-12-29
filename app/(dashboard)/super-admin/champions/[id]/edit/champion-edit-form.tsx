@@ -10,7 +10,7 @@ import { useRouter } from 'next/navigation'
 import { updateChampionAction } from '@/actions/champions'
 import { FormErrorsProvider, useFormErrors } from '@/hooks/use-form-errors'
 import { formLevelError } from '@/lib/form-errors'
-import { EMAIL_CHANGE_HINT, EmailPendingNotice } from '@/components/email-pending-notice'
+import { EMAIL_CHANGE_HINT, EmailPendingNotice, PendingEmailNote } from '@/components/email-pending-notice'
 import { BTN_PRIMARY, BTN_SECONDARY, Icon, SI, Sheet, SheetFooter, SheetHeader, SheetSection, TextField } from '../../../clubs/club-sheet'
 import { ClubSelect } from '../../club-select'
 
@@ -30,10 +30,12 @@ const initials = (name: string) => name.trim().split(/\s+/).filter(Boolean).map(
 export function ChampionEditForm({
   champion,
   clubs,
+  pendingEmail,
   onClose,
 }: {
   champion: Champion
   clubs: Club[]
+  pendingEmail?: { email: string; expires: string } | null
   onClose?: () => void
 }) {
   const router = useRouter()
@@ -92,6 +94,7 @@ export function ChampionEditForm({
 
             <SheetSection id="edit-champion-contact" title="Contact">
               <TextField name="email" label="Contact Email" type="email" required icon={SI.mail} help={EMAIL_CHANGE_HINT} defaultValue={champion.email} />
+              {pendingEmail && !state?.emailPending && <PendingEmailNote email={pendingEmail.email} expires={pendingEmail.expires} />}
               <TextField name="phone" label="Contact Phone" type="tel" icon={SI.phone} placeholder="e.g. +94 77 123 4567" defaultValue={champion.phone} />
             </SheetSection>
 

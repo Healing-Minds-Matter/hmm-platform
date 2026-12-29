@@ -2,6 +2,8 @@ import Link from 'next/link'
 import type { CSSProperties } from 'react'
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { pendingEmailChange } from '@/lib/email-change.server'
+import { PendingEmailNote } from '@/components/email-pending-notice'
 import { fetchAllRows } from '@/lib/fetch-all-rows'
 import { CertificatesSection } from '@/components/certifications/certificates-section'
 import { CertChips } from '@/components/certifications/cert-chips'
@@ -52,6 +54,8 @@ export default async function ChampionDetailPage({
     .single()
 
   if (!champion) notFound()
+  // HMM-571: a sign-in email change still waiting for confirmation.
+  const pendingEmailP = pendingEmailChange(champion.id).catch(() => null)
 
   const club = champion.clubs as unknown as { id: string; name: string; club_code: string | null; district: string | null; is_active: boolean } | null
   const clubId: string | null = champion.club_id
@@ -97,6 +101,7 @@ export default async function ChampionDetailPage({
   const gkPct = f.gatekeepers.total ? Math.round((f.gatekeepers.active / f.gatekeepers.total) * 100) : null
   const gkLabel = club ? `Gatekeepers in ${club.name}` : 'Gatekeepers in club'
 
+  const pendingEmail = await pendingEmailP
   return (
     // data-hmm-page: redesigned page, so the portal background shows through.
     <div data-hmm-page className="flex flex-col gap-5 p-6 max-sm:p-4">
@@ -159,6 +164,7 @@ export default async function ChampionDetailPage({
 
           <PanelSection title="Contact">
             <ContactLine icon={I.mail} label="Email"><span className="block truncate" title={champion.email}>{champion.email}</span></ContactLine>
+            {pendingEmail && <PendingEmailNote email={pendingEmail.email} expires={pendingEmail.expires} />}
             <ContactLine icon={I.phone} label="Phone">{champion.phone || '—'}</ContactLine>
           </PanelSection>
 

@@ -3,7 +3,7 @@ import crypto from 'crypto'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { writeAuditLog } from '@/lib/audit'
 import { siteUrl as configuredSiteUrl } from '@/lib/site-url.server'
-import { sendEmailChangeConfirmation, sendEmailChangeNotice } from '@/lib/send-email'
+import { linkExpiryLabel, sendEmailChangeConfirmation, sendEmailChangeNotice } from '@/lib/send-email'
 import { cancelAccountSetupInvites, hasSignedIn, issueAccountSetupInvite, revokeUserSessions } from '@/lib/account-setup.server'
 
 // Security Finding 3: a Super Admin or Champion changing SOMEONE ELSE's
@@ -31,6 +31,22 @@ export async function isEmailAvailable(email: string, excludeUserId: string): Pr
   return !(await emailTaken(createAdminClient(), email.trim().toLowerCase(), excludeUserId))
 }
 
+export type PendingEmailChange = { email: string; expires: string }
+
+/**
+ * HMM-571: the email change still waiting for its confirmation link, if any,
+ * so the Edit form and details page can say so. Only call after the caller's
+ * role and scope have been checked (service-role key).
+ */
+export async function pendingEmailChange(userId: string): Promise<PendingEmailChange | null> {
+  const { data } = await createAdminClient().from('email_change_requests')
+    .select('new_email, expires_at')
+    .eq('user_id', userId).is('confirmed_at', null).is('cancelled_at', null)
+    .gt('expires_at', new Date().toISOString())
+    .order('created_at', { ascending: false }).limit(1).maybeSingle()
+  return data ? { email: data.new_email, expires: linkExpiryLabel(new Date(data.expires_at)) } : null
+}
+
 export async function requestAccountEmailChange(params: {
   userId: string
   currentEmail: string
@@ -55,10 +71,11 @@ export async function requestAccountEmailChange(params: {
     .update({ cancelled_at: now.toISOString() })
     .eq('user_id', params.userId).is('confirmed_at', null).is('cancelled_at', null)
 
+  const tokenHash = hashEmailChangeToken(token)
   const { error } = await admin.from('email_change_requests').insert({
     user_id: params.userId,
     new_email: newEmail,
-    token_hash: hashEmailChangeToken(token),
+    token_hash: tokenHash,
     requested_by: params.requestedBy,
     expires_at: new Date(now.getTime() + EMAIL_CHANGE_TTL_HOURS * 3600_000).toISOString(),
   })
@@ -72,6 +89,8 @@ export async function requestAccountEmailChange(params: {
   })
   if (sent.error) {
     console.error('[requestAccountEmailChange] confirmation email failed') // the mail error can contain the address
+    // HMM-571: nobody got the link, so the request must not show as waiting.
+    await admin.from('email_change_requests').update({ cancelled_at: new Date().toISOString() }).eq('token_hash', tokenHash)
     return { error: 'The confirmation email couldn’t be sent, so the email was not changed. Please try again.' }
   }
   // Best effort: the change still needs the new address to confirm.

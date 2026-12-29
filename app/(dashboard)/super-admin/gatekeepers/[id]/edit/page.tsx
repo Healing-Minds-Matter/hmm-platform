@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { pendingEmailChange } from '@/lib/email-change.server'
 import { GatekeeperEditForm } from './gatekeeper-edit-form'
 
 export const metadata = { title: 'Edit Gatekeeper — HMM Super Admin' }
@@ -20,12 +21,14 @@ export default async function EditGatekeeperPage({ params }: { params: Promise<{
   ])
 
   if (!gatekeeper) notFound()
+  // HMM-571: a sign-in email change still waiting for confirmation.
+  const pendingEmail = await pendingEmailChange(gatekeeper.id)
 
   return (
     // Opened directly (not from the gatekeeper page): the same panel, as a card.
     <div data-hmm-page className="p-6 max-sm:p-4">
       <div className="mx-auto h-[min(900px,calc(100dvh-120px))] max-w-[560px] overflow-hidden rounded-2xl">
-        <GatekeeperEditForm gatekeeper={gatekeeper} clubs={clubs ?? []} champions={champions ?? []} />
+        <GatekeeperEditForm gatekeeper={gatekeeper} clubs={clubs ?? []} champions={champions ?? []} pendingEmail={pendingEmail} />
       </div>
     </div>
   )
