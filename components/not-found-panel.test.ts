@@ -30,4 +30,9 @@ describe('Page not found (HMM-555)', () => {
     render(h(Page))
     expect(screen.getByRole('link', { name: 'Back to the dashboard' }).getAttribute('href')).toBe(href)
   })
+
+  it('names the page in the browser tab', () => {
+    render(h(SuperAdminNotFound))
+    expect(document.title).toBe('Page not found — HMM Super Admin')
+  })
 })
