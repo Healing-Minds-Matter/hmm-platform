@@ -84,29 +84,29 @@ describe('resendChampionInviteAction', () => {
   it('refused once the Champion has signed in', async () => {
     db.signedIn.add(CH)
     const r = await run(CH)
-    expect(r.error).toMatch(/already signed in/)
+    expect(r?.error).toMatch(/already signed in/)
     expect(issueAccountSetupInvite).not.toHaveBeenCalled()
   })
 
   it('refused for a deactivated Champion', async () => {
-    expect((await run(CH_OFF)).error).toMatch(/deactivated/)
+    expect((await run(CH_OFF))?.error).toMatch(/deactivated/)
     expect(issueAccountSetupInvite).not.toHaveBeenCalled()
   })
 
   it('only for Champions (not a Gatekeeper id, not a bad id)', async () => {
-    expect((await run(GK)).error).toBe('Champion not found.')
-    expect((await run('not-a-uuid')).error).toBe('Champion not found.')
+    expect((await run(GK))?.error).toBe('Champion not found.')
+    expect((await run('not-a-uuid'))?.error).toBe('Champion not found.')
     expect(issueAccountSetupInvite).not.toHaveBeenCalled()
   })
 
   it('a Champion caller is refused', async () => {
     db.userId = CH2
-    expect((await run(CH)).error).toMatch(/Only Super Admins/)
+    expect((await run(CH))?.error).toMatch(/Only Super Admins/)
     expect(issueAccountSetupInvite).not.toHaveBeenCalled()
   })
 
   it('a send failure is passed on', async () => {
     vi.mocked(issueAccountSetupInvite).mockResolvedValueOnce({ error: 'The invite email couldn’t be sent. Please try again.' })
-    expect((await run(CH)).error).toMatch(/couldn’t be sent/)
+    expect((await run(CH))?.error).toMatch(/couldn’t be sent/)
   })
 })
