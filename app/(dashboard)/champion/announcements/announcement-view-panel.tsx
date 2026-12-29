@@ -12,6 +12,7 @@ import { EYEBROW } from '@/components/hmm/ui'
 import { BASE, PRIORITY_LABEL, STATUS_LABEL, audienceText, dateTime, type ChampionAnnouncement, type AnnouncementTab } from './announcement-list'
 import { AI, DANGER, PRIMARY, SECONDARY, Svg, Tags } from './announcement-parts'
 import { AnnouncementSheet } from './announcement-sheet'
+import { AnnouncementBody } from '@/components/hmm/announcement-body'
 
 export function AnnouncementViewPanel({ a, tab, onClose, onDelete }: { a: ChampionAnnouncement; tab: AnnouncementTab; onClose: () => void; onDelete: () => void }) {
   const rows: [string, string][] = [
@@ -32,7 +33,7 @@ export function AnnouncementViewPanel({ a, tab, onClose, onDelete }: { a: Champi
       <SheetBody>
         <section aria-labelledby="ann-view-msg">
           <h3 id="ann-view-msg" className={`${EYEBROW} mb-2`}>Message</h3>
-          <p className="m-0 whitespace-pre-line break-words text-[14px] leading-[1.6] text-hmm-ink">{a.body}</p>
+          <AnnouncementBody body={a.body} className="text-[14px] leading-[1.6] text-hmm-ink" />
         </section>
         <section aria-labelledby="ann-view-det">
           <h3 id="ann-view-det" className={`${EYEBROW} mb-2`}>Details</h3>

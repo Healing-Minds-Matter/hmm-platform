@@ -26,6 +26,7 @@ import {
 import { AI, ICON_BTN, PRIMARY, RING, RING_FIX, SECONDARY, Svg, Tags } from './announcement-parts'
 import { ChampionDeleteDialog } from './delete-dialog'
 import { AnnouncementViewPanel } from './announcement-view-panel'
+import { announcementPlainText } from '@/lib/announcement-markdown'
 
 const STATUS_TABS: StatusFilter[] = ['all', 'active', 'scheduled', 'drafts', 'expired']
 const COMING_SHOWN = 5
@@ -278,7 +279,7 @@ function AnnouncementCard({ a, now, onView, onDelete }: { a: ChampionAnnouncemen
           {a.title}
         </button>
       </h3>
-      <p className="m-0 line-clamp-2 max-w-[720px] whitespace-pre-line break-words text-[13.5px] leading-[1.55] text-hmm-ink-2">{a.body}</p>
+      <p className="m-0 line-clamp-2 max-w-[720px] whitespace-pre-line break-words text-[13.5px] leading-[1.55] text-hmm-ink-2">{announcementPlainText(a.body)}</p>
       <div className="mt-3 flex flex-wrap gap-x-[18px] gap-y-1.5 text-[12.5px] text-hmm-ink-2">
         <span className="inline-flex min-w-0 items-center gap-1.5"><Svg className="h-3.5 w-3.5 flex-none text-hmm-muted">{AI.people}</Svg><span className="sr-only">Audience: </span>{audienceText(a)}</span>
         <span className="inline-flex items-center gap-1.5"><Svg className="h-3.5 w-3.5 flex-none text-hmm-muted">{AI.cal}</Svg>{whenLine(a, now)}</span>
