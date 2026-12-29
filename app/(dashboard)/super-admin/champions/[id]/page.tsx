@@ -16,6 +16,8 @@ import {
 import { StatusPill } from '../../clubs/club-quick-view'
 import { ClubTabs } from '../../clubs/[id]/club-tabs'
 import { ChampionStatusControls } from './champion-status-controls'
+import { hasSignedIn } from '@/lib/account-setup.server'
+import { ResendInviteButton } from '../../gatekeepers/[id]/resend-invite-button'
 
 // Super Admin champion page (portal redesign, Dec 2026; design: the
 // prototype's full champion page). Same data and rules as before the
@@ -54,7 +56,7 @@ export default async function ChampionDetailPage({
   const club = champion.clubs as unknown as { id: string; name: string; club_code: string | null; district: string | null; is_active: boolean } | null
   const clubId: string | null = champion.club_id
 
-  const [{ data: clubChampions }, gatekeepers, { data: events }, summary] = await Promise.all([
+  const [{ data: clubChampions }, gatekeepers, { data: events }, summary, canResendInvite] = await Promise.all([
     clubId
       ? supabase.from('profiles').select('id, full_name, email, is_active').eq('club_id', clubId).eq('role', 'champion')
       : Promise.resolve({ data: [] as Person[] }),
@@ -72,6 +74,8 @@ export default async function ChampionDetailPage({
           .order('starts_at', { ascending: true })
       : Promise.resolve({ data: [] }),
     loadCertSummary(supabase),
+    // HMM-567: an invite can only be resent before first sign-in (HMM-126 AC-e).
+    champion.is_active ? hasSignedIn(id).then(s => !s, () => false) : Promise.resolve(false),
   ])
 
   // Events linked to the club, plus events open to all clubs.
@@ -127,6 +131,7 @@ export default async function ChampionDetailPage({
               <Icon>{I.edit}</Icon>Edit champion
             </Link>
           )}
+          {canResendInvite && <ResendInviteButton championId={id} />}
           <ChampionStatusControls champion={champion} />
         </div>
       </section>
