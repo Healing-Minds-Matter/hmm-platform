@@ -133,6 +133,9 @@ export async function issueAccountSetupInvite(params: {
       fullName: profile.full_name ?? '',
       setupUrl,
       expiresInHours: ACCOUNT_SETUP_TTL_HOURS,
+      expiresAt,
+      // HMM-569: a link to their own login page.
+      loginUrl: `${siteUrl}${profile.role === 'champion' ? '/champion/login' : '/login'}`,
     })
   if (sent.error) {
     // Status and SendGrid's reason only (addresses removed) — e.g. "Maximum credits exceeded".

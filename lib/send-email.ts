@@ -1,6 +1,7 @@
 import 'server-only'
 import fs from 'fs'
 import path from 'path'
+import { formatOrgDate, formatOrgTime } from '@/lib/org-date'
 
 // SendGrid Web API (not Supabase's SMTP-relayed mailer) — needed here
 // specifically because Supabase's own invite/magic-link email templates
@@ -166,34 +167,55 @@ If you didn't expect this, contact your Club Champion or administrator. Until th
 
 // Review Finding 2: a single-use link to choose the account's first password.
 // No password is ever put in an email.
+/** "1 January 2027 at 2:15 pm (Sri Lanka time)": when a link stops working (HMM-569). */
+export function linkExpiryLabel(expiresAt: Date): string {
+  const date = formatOrgDate(expiresAt, { day: 'numeric', month: 'long', year: 'numeric' }, 'en-GB')
+  const time = formatOrgTime(expiresAt, { hour: 'numeric', minute: '2-digit', hour12: true }, 'en-GB').replace(/\s?([ap])\.?m\.?$/i, ' $1m').toLowerCase()
+  return `${date} at ${time} (Sri Lanka time)`
+}
+
+// HMM-569 (HMM-126 AC-g): subject "Your Healing Minds Matter account is ready",
+// the set-password link, when it expires (Sri Lanka time) and a link to the
+// person's own login page. Never a password.
 export async function sendAccountSetupEmail(params: {
   to: string
   fullName: string
   setupUrl: string
   expiresInHours: number
+  /** When the link stops working; shown as a Sri Lanka date and time. */
+  expiresAt?: Date
+  /** The person's own login page (Champion or Super Admin). */
+  loginUrl?: string
   /** Gatekeepers: where to get the app. */
   appLink?: string
 }): Promise<SendResult> {
   const name = escapeHtml(params.fullName)
   const appHtml = params.appLink
     ? `<p>Then sign in to the Healing Minds Matter app with this email address and your new password. <a href="${escapeHtml(params.appLink)}">Get the app</a></p>`
-    : '<p>Then sign in with this email address and your new password.</p>'
+    : params.loginUrl
+      ? `<p>Then sign in at <a href="${escapeHtml(params.loginUrl)}">${escapeHtml(params.loginUrl)}</a> with this email address and your new password.</p>`
+      : '<p>Then sign in with this email address and your new password.</p>'
   const appText = params.appLink
     ? `Then sign in to the Healing Minds Matter app with this email address and your new password. Get the app: ${params.appLink}`
-    : 'Then sign in with this email address and your new password.'
+    : params.loginUrl
+      ? `Then sign in at ${params.loginUrl} with this email address and your new password.`
+      : 'Then sign in with this email address and your new password.'
+  const expiry = params.expiresAt
+    ? `expires on ${linkExpiryLabel(params.expiresAt)}`
+    : `expires in ${params.expiresInHours} hours`
   const html = `<p>Hi ${name},</p>
 <p>Your Healing Minds Matter account is ready. Choose your password here:</p>
 <p><a href="${escapeHtml(params.setupUrl)}">Set your password</a></p>
 ${appHtml}
-<p>The link works once and expires in ${params.expiresInHours} hours. If it has expired, use “Forgot password?” on the sign-in screen to get a new link. If you weren't expecting this, you can ignore this email.</p>`
+<p>The link works once and ${escapeHtml(expiry)}. If it has expired, use “Forgot password?” on the sign-in screen to get a new link. If you weren't expecting this, you can ignore this email.</p>`
   const text = `Hi ${params.fullName},
 
 Your Healing Minds Matter account is ready. Choose your password here: ${params.setupUrl}
 
 ${appText}
 
-The link works once and expires in ${params.expiresInHours} hours. If it has expired, use “Forgot password?” on the sign-in screen to get a new link. If you weren't expecting this, you can ignore this email.`
-  return sendEmail({ to: params.to, subject: 'Set your Healing Minds Matter password', html, text })
+The link works once and ${expiry}. If it has expired, use “Forgot password?” on the sign-in screen to get a new link. If you weren't expecting this, you can ignore this email.`
+  return sendEmail({ to: params.to, subject: 'Your Healing Minds Matter account is ready', html, text })
 }
 
 // Fix B: an account that had signed in with a temporary password has had it
