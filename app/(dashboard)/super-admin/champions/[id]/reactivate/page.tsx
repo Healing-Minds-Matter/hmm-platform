@@ -1,6 +1,5 @@
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { GoToDetails } from '@/components/hmm/go-to-details'
 import { ReactivateChampionForm } from './reactivate-champion-form'
 
 export const metadata = { title: 'Reactivate Champion — HMM Super Admin' }
@@ -24,7 +23,6 @@ export default async function ReactivateChampionPage({ params }: { params: Promi
   ])
 
   if (!champion) notFound()
-  if (champion.is_active) return <GoToDetails href={`/super-admin/champions/${champion.id}`} message="This champion is already active." />
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const currentClub = champion.clubs as any
@@ -34,6 +32,7 @@ export default async function ReactivateChampionPage({ params }: { params: Promi
     <div data-hmm-page className="p-6 max-sm:p-4">
       <div className="mx-auto h-[min(900px,calc(100dvh-120px))] max-w-[500px] overflow-hidden rounded-2xl">
         <ReactivateChampionForm
+          alreadyActive={champion.is_active}
           champion={{ id: champion.id, full_name: champion.full_name, email: champion.email, club_id: champion.club_id }}
           currentClub={currentClub}
           activeClubs={clubs ?? []}
