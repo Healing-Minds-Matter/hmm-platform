@@ -9,7 +9,7 @@ import 'server-only'
 
 import { createAdminClient } from '@/lib/supabase/admin'
 import { certificateValues, cleanDesign } from '@/lib/certificate-design'
-import { renderCertificatePdf } from '@/lib/certificate-pdf.server'
+import { CertificateArtworkMissingError, renderCertificatePdf } from '@/lib/certificate-pdf.server'
 import { BUCKET, assetLoader } from '@/lib/designs.server'
 
 export async function issueCertificatePdf(certificateId: string): Promise<{ ok: true } | { error: string }> {
@@ -39,8 +39,9 @@ export async function issueCertificatePdf(certificateId: string): Promise<{ ok: 
   let pdf: Buffer
   try {
     pdf = await renderCertificatePdf(cleaned.design, values, assetLoader())
-  } catch {
-    return { error: 'The certificate PDF couldn’t be drawn.' }
+  } catch (e) {
+    // HMM-640: a missing artwork file stops the PDF, with a message saying so.
+    return { error: e instanceof CertificateArtworkMissingError ? e.message : 'The certificate PDF couldn’t be drawn.' }
   }
   const path = `pdfs/${cert.holder_id}/${cert.id}/${crypto.randomUUID()}.pdf`
   const { error: upErr } = await admin.storage.from(BUCKET).upload(path, pdf, { contentType: 'application/pdf' })

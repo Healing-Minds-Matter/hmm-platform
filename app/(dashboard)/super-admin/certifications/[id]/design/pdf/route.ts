@@ -7,7 +7,7 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { loadType } from '@/lib/certifications.server'
 import { cleanDesign, placeholderValues, sampleValues, type Design } from '@/lib/certificate-design'
-import { renderCertificatePdf } from '@/lib/certificate-pdf.server'
+import { CertificateArtworkMissingError, renderCertificatePdf } from '@/lib/certificate-pdf.server'
 import { assetLoader } from '@/lib/designs.server'
 
 export const runtime = 'nodejs'
@@ -23,7 +23,14 @@ async function respond(typeId: string, design: unknown, asPlaceholders: boolean,
   const cleaned = cleanDesign(design, typeId)
   if ('error' in cleaned) return NextResponse.json({ error: cleaned.error }, { status: 400 })
   const values = asPlaceholders ? placeholderValues(true) : sampleValues(type)
-  const pdf = await renderCertificatePdf(cleaned.design, values, assetLoader())
+  let pdf: Buffer
+  try {
+    pdf = await renderCertificatePdf(cleaned.design, values, assetLoader())
+  } catch (e) {
+    // HMM-640: a missing artwork file stops the PDF; the designer shows this message.
+    if (e instanceof CertificateArtworkMissingError) return NextResponse.json({ error: e.message }, { status: 422 })
+    throw e
+  }
   return new NextResponse(new Uint8Array(pdf), {
     headers: {
       'Content-Type': 'application/pdf',
