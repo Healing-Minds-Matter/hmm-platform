@@ -6,6 +6,7 @@ import { fetchAccountStatus, inactiveLoginError, isAllowedIn, type AccountStatus
 import { endedSessionReason } from '@/lib/auth/ended-session'
 import { MFA_PATH, currentAssuranceLevel, roleNeedsMfa } from '@/lib/auth/mfa'
 import { SECURITY_HEADERS, buildCsp, newNonce } from '@/lib/security-headers'
+import { profileLookupErrorResponse } from '@/lib/auth/profile-lookup-error-page'
 
 // '/.well-known/' (app-link files) and '/mobile/' (the reset-link fallback page)
 // must be reachable signed out — Security Finding 9. /api/cron/ routes check
@@ -152,6 +153,8 @@ async function handleRequest(request: NextRequest) {
   // click (server actions included — they are requests too). Skipped on the
   // public reset-password / auth-callback pages, which read no data.
   let profile: AccountStatus | null = null
+  // HMM-637: neither the status check nor the profile could be read.
+  let profileLookupFailed = false
   if (user && (!isPublic || AUTH_PAGES.includes(pathname))) {
     const result = account ?? await fetchAccountStatus(supabase)
     if (result.ok && !isAllowedIn(result.status) && isPrefetch && !isPublic) {
@@ -175,8 +178,12 @@ async function handleRequest(request: NextRequest) {
     // (is_active_user) still refuse a deactivated account.
     if (result.ok) profile = result.status
     else {
-      const { data } = await supabase.from('profiles').select('role, is_active, deactivation_reason, must_change_password').eq('id', user.id).maybeSingle()
+      const { data, error } = await supabase.from('profiles').select('role, is_active, deactivation_reason, must_change_password').eq('id', user.id).maybeSingle()
       profile = (data as AccountStatus | null) ?? null
+      // HMM-637: with the status check down, no profile is not proof of a
+      // missing or inactive account. Without a role the role gates below
+      // would send the person round in circles, so say something went wrong.
+      profileLookupFailed = !!error || !profile
     }
   }
 
@@ -185,6 +192,15 @@ async function handleRequest(request: NextRequest) {
     (AUTH_PAGES.includes(pathname) ||
      pathname.startsWith('/super-admin') || pathname.startsWith('/champion') ||
      pathname === '/set-password' || pathname === MFA_PATH)
+
+  if (needsRole && profileLookupFailed) {
+    // Not signed out. A sign-in page still shows; a server action's own guard
+    // decides; any other page says something went wrong, with "Try again".
+    if (AUTH_PAGES.includes(pathname) || (request.method === 'POST' && request.headers.has('next-action'))) {
+      return supabaseResponse
+    }
+    return withCookies(profileLookupErrorResponse(request.nextUrl), supabaseResponse)
+  }
 
   if (needsRole) {
     const mustSetPassword = profile?.must_change_password === true
