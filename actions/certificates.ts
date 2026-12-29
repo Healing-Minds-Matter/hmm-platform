@@ -15,7 +15,7 @@ import { requireUser } from '@/lib/auth/guards.server'
 import { todayDateString } from '@/lib/org-date'
 import { TYPE_COLUMNS, formatCertDate, type CertificationTypeRow } from '@/lib/certification-types'
 import { currentDesignVersions, issueCertificatePdf } from '@/lib/certificate-issue.server'
-import { ATTACHMENT_CONTENT_TYPES, attachmentContentError, checkAttachment, describeCertError, validateAward, validateRemoval, type CertificateFormat } from '@/lib/certificates'
+import { ATTACHMENT_CONTENT_TYPES, attachmentContentError, checkAttachment, describeCertError, isDuplicateCertificate, validateAward, validateRemoval, type CertificateFormat } from '@/lib/certificates'
 import { signAttachmentUpload, verifyUploadedAttachment, type AttachmentMeta } from '@/lib/certificate-attachment.server'
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>
@@ -180,7 +180,7 @@ export async function addCertificateAction(_prev: CertActionState, formData: For
   }).select('id, certificate_number').single()
   if (error || !inserted) {
     await deleteFile(uploaded.path)
-    return { error: describeCertError(error) }
+    return { error: describeCertError(error, achievedOn) }
   }
   revalidateProfiles()
   const done = renewal ? `${type!.name} renewed.` : `${type!.name} added.`
@@ -326,6 +326,9 @@ export async function addCertificateToManyAction(_prev: BulkAwardState, formData
   ])
   const names = new Map((people ?? []).map(p => [p.id, p.full_name as string]))
 
+  // HMM-639: a duplicate the database refuses gets the same note as one found above.
+  const bulkError = (error: { code?: string; message?: string } | null) =>
+    isDuplicateCertificate(error) ? `Already has ${type!.name} from ${formatCertDate(achievedOn)}` : describeCertError(error)
   const done: NonNullable<BulkAwardState>['done'] = []
   const issued: { row: number; id: string; number: string | null; renewed: boolean }[] = []
   for (const id of holderIds) {
@@ -338,13 +341,13 @@ export async function addCertificateToManyAction(_prev: BulkAwardState, formData
     if (inScope !== true) { done.push({ name, ok: false, note: 'You can’t add certificates for this person.' }); continue }
     if (!digital) {
       const { error } = await supabase.from('certificates').insert({ holder_id: id, type_id: type!.id, achieved_on: achievedOn, format: format as CertificateFormat })
-      done.push(error ? { name, ok: false, note: describeCertError(error) } : { name, ok: true, note: prev ? 'Renewed' : undefined })
+      done.push(error ? { name, ok: false, note: bulkError(error) } : { name, ok: true, note: prev ? 'Renewed' : undefined })
       continue
     }
     const { data: inserted, error } = await supabase.from('certificates').insert({
       holder_id: id, type_id: type!.id, achieved_on: achievedOn, format: format as CertificateFormat, design_version: design.version,
     }).select('id, certificate_number').single()
-    if (error || !inserted) { done.push({ name, ok: false, note: describeCertError(error) }); continue }
+    if (error || !inserted) { done.push({ name, ok: false, note: bulkError(error) }); continue }
     issued.push({ row: done.length, id: inserted.id, number: inserted.certificate_number, renewed: !!prev })
     done.push({ name, ok: true })
   }

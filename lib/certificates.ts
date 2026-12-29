@@ -128,7 +128,7 @@ export function validateAward(
     if (today > type.offered_until) return `${type.name} stopped being offered on ${formatCertDate(type.offered_until)}, so no new certificates of it can be added.`
   }
   if (!(input.format in FORMAT_LABEL)) return 'Choose a certificate format.'
-  if (previousAchievedOn && input.achievedOn <= previousAchievedOn) return `The renewal must be after the previous certificate (${formatCertDate(previousAchievedOn)}).`
+  if (previousAchievedOn && input.achievedOn <= previousAchievedOn) return renewalNotAfterMessage(previousAchievedOn)
   return null
 }
 
@@ -144,8 +144,25 @@ export function canRenew(cert: Pick<CertificateRow, 'status' | 'removed_at' | 'i
   return !cert.removed_at && cert.is_current && (cert.status === 'expired' || cert.status === 'stopped') && typeStatus !== 'retired' && !opts.programmeEnded
 }
 
-export function describeCertError(error: { code?: string; message?: string } | null): string {
+/** The form's message when the date isn't after the person's current certificate of that type. */
+export function renewalNotAfterMessage(previousAchievedOn: string): string {
+  return `The renewal must be after the previous certificate (${formatCertDate(previousAchievedOn)}).`
+}
+
+// HMM-639: the database's unique index on person, type and date achieved
+// (migration 20261230000031, removed certificates left out).
+export const DUPLICATE_CERTIFICATE_INDEX = 'certificates_one_per_holder_type_date'
+
+/** True when a save was refused because the same certificate is already on record. */
+export function isDuplicateCertificate(error: { code?: string; message?: string; details?: string } | null | undefined): boolean {
+  return error?.code === '23505' && `${error.message ?? ''} ${error.details ?? ''}`.includes(DUPLICATE_CERTIFICATE_INDEX)
+}
+
+// achievedOn: the date being added. With it, a duplicate gets the same message
+// the form gives (two saves at once, or a direct call, reach the database).
+export function describeCertError(error: { code?: string; message?: string } | null, achievedOn?: string): string {
   if (!error) return 'Something went wrong. Please try again.'
+  if (achievedOn && isDuplicateCertificate(error)) return renewalNotAfterMessage(achievedOn)
   if (error.code === '23505' && !messageForPeople(error)) return 'That certificate already exists.'
   // Rule and permission messages our database raises are written for people;
   // Postgres's own wording is replaced (Review Finding 13a).

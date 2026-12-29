@@ -23,6 +23,7 @@ const s = vi.hoisted(() => ({
   pdfFails: new Set<string>(),
   pdfActive: 0,
   pdfPeak: 0,
+  duplicateFor: new Set<string>(),   // HMM-639: holders whose insert the unique index refuses
 }))
 
 // Stands in for the database: like trg_certificates, a certificate saved with a
@@ -41,6 +42,10 @@ function query(table: string) {
       : table === 'certificate_statuses' ? s.current : [],
   })
   b.insert = (row: Record<string, unknown>) => {
+    if (s.duplicateFor.has(row.holder_id as string)) {
+      const error = { code: '23505', message: 'duplicate key value violates unique constraint "certificates_one_per_holder_type_date"' }
+      return { select: () => ({ single: async () => ({ data: null, error }) }), then: (ok: (v: unknown) => void) => ok({ error }) }
+    }
     s.inserts.push(row)
     const n = s.inserts.length
     const saved = { id: `cert-${n}`, certificate_number: row.design_version != null ? `HMM-ZZ-2025-${String(n).padStart(6, '0')}` : null }
@@ -97,7 +102,7 @@ function singleForm(format: string) {
 
 beforeEach(() => {
   s.perms = new Set(SUPER_ADMIN); s.outOfScope = new Set(); s.designs = { [TYPE]: 3 }; s.current = []
-  s.inserts = []; s.rpcs = []; s.pdfs = []; s.pdfFails = new Set(); s.pdfActive = 0; s.pdfPeak = 0
+  s.inserts = []; s.rpcs = []; s.pdfs = []; s.pdfFails = new Set(); s.duplicateFor = new Set(); s.pdfActive = 0; s.pdfPeak = 0
 })
 
 describe('Adding a certification to several people as Digital or Both', () => {
@@ -204,5 +209,27 @@ describe('Unchanged', () => {
     expect(s.inserts).toEqual([expect.objectContaining({ design_version: null })])
     expect(s.pdfs).toEqual([])
     expect(state).toEqual({ success: true, message: 'ZZ Course added.' })
+  })
+})
+
+// HMM-639: two saves at once (or a direct call) can get past the form's check;
+// the database's unique index then refuses the second, with the form's message.
+describe('A duplicate refused by the database', () => {
+  it('one certificate: the form’s message for that date', async () => {
+    s.duplicateFor = new Set([P1])
+    for (const format of ['physical', 'digital']) {
+      expect(await addCertificateAction(null, singleForm(format))).toEqual({ error: 'The renewal must be after the previous certificate (1 Jun 2025).' })
+    }
+    expect(s.pdfs).toEqual([])
+  })
+
+  it('several people: the same note as a duplicate found before saving; the others are saved', async () => {
+    s.duplicateFor = new Set([P2])
+    for (const format of ['physical', 'digital']) {
+      s.inserts = []
+      const state = await addCertificateToManyAction(null, bulkForm(format))
+      expect(state?.done?.[1]).toEqual({ name: 'ZZ Two', ok: false, note: 'Already has ZZ Course from 1 Jun 2025' })
+      expect(s.inserts).toHaveLength(1)
+    }
   })
 })
