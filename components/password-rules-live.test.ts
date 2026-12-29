@@ -1,5 +1,6 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
+import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { PasswordRulesLive } from './password-rules-live'
@@ -9,14 +10,14 @@ const RULES = [{ label: 'At least 12 characters', ok: true }, { label: 'A number
 
 describe('HMM-359 AC-a: checklist changes are announced', () => {
   it('is a polite, atomic live region', () => {
-    const html = renderToStaticMarkup(<PasswordRulesLive password="abc" rules={RULES} />)
+    const html = renderToStaticMarkup(h(PasswordRulesLive, { password: 'abc', rules: RULES }))
     expect(html).toContain('aria-live="polite"')
     expect(html).toContain('aria-atomic="true"')
     expect(html).toContain('1 of 2 password requirements met. Still needed: A number.')
   })
   it('says when every rule is met, and nothing while empty', () => {
-    expect(renderToStaticMarkup(<PasswordRulesLive password="x" rules={RULES.map(r => ({ ...r, ok: true }))} />)).toContain('All 2 password requirements met.')
-    expect(renderToStaticMarkup(<PasswordRulesLive password="" rules={RULES} />)).not.toMatch(/requirements/)
+    expect(renderToStaticMarkup(h(PasswordRulesLive, { password: 'x', rules: RULES.map(r => ({ ...r, ok: true })) }))).toContain('All 2 password requirements met.')
+    expect(renderToStaticMarkup(h(PasswordRulesLive, { password: '', rules: RULES }))).not.toMatch(/requirements/)
   })
   it.each([
     'app/(dashboard)/super-admin/profile/change-password-sheet.tsx',
@@ -40,7 +41,7 @@ describe('HMM-359 AC-c: "Forgot current password?" keeps you signed in', () => {
   it('the action uses the signed-in account, the rate limit, and no email field', () => {
     const src = read('actions/auth.ts')
     const fn = src.slice(src.indexOf('export async function sendOwnPasswordResetAction'))
-    const body = fn.slice(0, fn.indexOf('\n}\n'))
+    const body = fn.slice(0, fn.search(/\r?\n}\r?\n/))
     expect(body).toMatch(/resetPasswordForEmail\(user\.email/)
     expect(body).toContain('allowResetRequest')
     expect(body).not.toContain('formData')
