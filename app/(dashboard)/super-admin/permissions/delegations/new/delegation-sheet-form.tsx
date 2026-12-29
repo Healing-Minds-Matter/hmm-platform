@@ -10,6 +10,7 @@ import { SHEET_FORM, SheetBody, SheetFooter, SheetSection } from '@/components/h
 import { useSavedMessage } from '@/components/hmm/saved-message'
 import { CONTROL, HI, Icon, LABEL } from '@/components/hmm/ui'
 import { delegationSummary, type PersonOption } from '@/lib/permission-form-view'
+import { coverHelp, qualifyingDelegates } from '@/lib/delegation-rule'
 import { Avatar, BTN_P, BTN_S, P } from '../../perm-ui'
 import { SAVED } from '../../permissions-view'
 import { PersonPicker } from '../../person-picker'
@@ -18,7 +19,9 @@ const ERR_FIELD = 'mt-0! text-hmm-err!'
 
 // Create delegation (portal redesign, HMM-346), shown in a side sheet. The
 // Profile page's pop-up still uses the classic NewDelegationForm.
-export function DelegationSheetForm({ users, onClose }: { users: PersonOption[]; onClose: () => void }) {
+export type DelegationPerson = PersonOption & { club_id?: string | null }
+
+export function DelegationSheetForm({ users, onClose }: { users: DelegationPerson[]; onClose: () => void }) {
   const [state, formAction, isPending] = useActionState(createDelegationAction, null)
   const fe = useFormErrors(state)
   const { bindForm, onSubmit: checkThen } = fe
@@ -28,8 +31,17 @@ export function DelegationSheetForm({ users, onClose }: { users: PersonOption[];
   const [startsAt, setStartsAt] = useState('')
   const [endsAt, setEndsAt] = useState('')
   const delegator = users.find(u => u.id === delegatorId) ?? null
-  const delegate = users.find(u => u.id === delegateId) ?? null
+  // HMM-624: only people who may cover the chosen delegator are offered.
+  const coverOptions = qualifyingDelegates(users, delegator)
+  const delegate = coverOptions.find(u => u.id === delegateId) ?? null
   const summary = delegationSummary(delegator, delegate, startsAt, endsAt)
+
+  // A covering person who doesn't qualify for the new delegator is cleared.
+  function pickDelegator(id: string) {
+    setDelegatorId(id)
+    const next = users.find(u => u.id === id) ?? null
+    if (next && !qualifyingDelegates(users, next).some(u => u.id === delegateId)) setDelegateId('')
+  }
 
   const showSaved = useSavedMessage()
   useEffect(() => {
@@ -51,13 +63,15 @@ export function DelegationSheetForm({ users, onClose }: { users: PersonOption[];
           )}
           <SheetSection title="Who">
             <div className="flex flex-col gap-1.5">
-              <PersonPicker name="delegator_id" label="Delegator" placeholder="Whose access is being shared…" people={users} value={delegatorId} onChange={setDelegatorId} />
+              <PersonPicker name="delegator_id" label="Delegator" placeholder="Whose access is being shared…" people={users} value={delegatorId} onChange={pickDelegator} />
               <FieldError name="delegator_id" className={ERR_FIELD} />
               <p className="m-0 text-[12px] text-hmm-muted">Usually a Champion going on leave.</p>
             </div>
             <div className="flex flex-col gap-1.5">
-              <PersonPicker name="delegate_id" label="Delegate" placeholder="Who borrows it…" people={users} value={delegateId} onChange={setDelegateId} />
+              <PersonPicker name="delegate_id" label="Delegate" placeholder="Who borrows it…" people={coverOptions} value={delegate ? delegateId : ''} onChange={setDelegateId} />
               <FieldError name="delegate_id" className={ERR_FIELD} />
+              <p className="m-0 text-[12px] text-hmm-muted">{coverHelp(delegator)}</p>
+              {delegator && coverOptions.length === 0 && <p className="m-0 text-[12px] text-hmm-muted">Nobody else qualifies to cover this person right now.</p>}
               <p className="m-0 text-[12px] text-hmm-muted">The delegate keeps their own access and also gains the delegator’s full access for the dates below.</p>
             </div>
             {users.length === 0 && <p className="m-0 text-[12px] text-hmm-muted">No active Champions or Gatekeepers exist yet.</p>}
@@ -90,7 +104,7 @@ export function DelegationSheetForm({ users, onClose }: { users: PersonOption[];
           </div>
           <p className="m-0 flex gap-2.5 text-[12.5px] text-hmm-ink-2">
             <Icon className="mt-0.5 h-4 w-4 flex-none text-hmm-muted">{P.info}</Icon>
-            <span>The delegation ends automatically on the end date, or straight away if the delegator is deactivated. Every change is recorded in Audit history.</span>
+            <span>The delegation ends automatically on the end date, or straight away if the delegator is deactivated or either person moves to another club. Every change is recorded in Audit history.</span>
           </p>
         </SheetBody>
         <SheetFooter hint="* Required">

@@ -7,7 +7,7 @@ import { redirect } from 'next/navigation'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { writeAuditLog } from '@/lib/audit'
 import { invalid, type FieldErrors } from '@/lib/form-errors'
-import { endDelegationsForDeactivatedUser } from '@/lib/delegations.server'
+import { endDelegationsForDeactivatedUser, endDelegationsForMovedUser } from '@/lib/delegations.server'
 import { createAuthAccount } from '@/lib/create-invited-user'
 import { hasSignedIn, issueAccountSetupInvite } from '@/lib/account-setup.server'
 import { parsePhone } from '@/lib/phone'
@@ -223,6 +223,9 @@ export async function updateChampionAction(
     },
   })
 
+  // HMM-624: delegations stay within one club, so a move ends theirs.
+  if (clubId !== current.club_id) await endDelegationsForMovedUser(championId, caller.id)
+
   let emailPending: string | undefined
   if (emailChanged) {
     const started = await requestAccountEmailChange({
@@ -317,7 +320,7 @@ export async function reactivateChampionAction(
   if (!confirmedClubId) return invalid('club_id', 'Club assignment is required.')
   if (!UUID_RE.test(confirmedClubId)) return invalid('club_id', 'Select a valid club.')
   if (!UUID_RE.test(championId ?? '')) return { error: 'Champion not found.' }
-  const { data: target } = await supabase.from('profiles').select('role').eq('id', championId).single()
+  const { data: target } = await supabase.from('profiles').select('role, club_id, deactivated_club_id').eq('id', championId).single()
   if (!target || target.role !== 'champion') return { error: 'Champion not found.' }
 
   // Verify the target club is active
@@ -351,6 +354,9 @@ export async function reactivateChampionAction(
     entityId: championId,
     details: { confirmed_club_id: confirmedClubId, club_name: club.name },
   })
+
+  // HMM-624: reactivated into another club → delegations they're part of end.
+  if ((target.club_id ?? target.deactivated_club_id) !== confirmedClubId) await endDelegationsForMovedUser(championId, caller.id)
 
   revalidatePath(`/super-admin/champions/${championId}`)
   revalidatePath('/super-admin/champions')

@@ -314,6 +314,7 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   'role_delegation.created': 'Delegation created',
   'role_delegation.ended_manually': 'Delegation ended manually',
   'role_delegation.ended_delegator_deactivated': 'Delegation ended (delegator deactivated)',
+  'role_delegation.ended_club_or_role_changed': 'Delegation ended (club changed)',
   'role_delegation.activated': 'Delegation started',
   'role_delegation.expired': 'Delegation expired',
 }

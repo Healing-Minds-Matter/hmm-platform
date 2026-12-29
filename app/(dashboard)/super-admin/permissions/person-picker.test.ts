@@ -83,9 +83,42 @@ describe('person picker', () => {
   })
 })
 
+// HMM-624: a delegate must have the delegator's role and club.
+const delegationUsers = [
+  { id: 'u1', full_name: 'ZZ Ana Perera', role: 'champion', club_id: 'c1' },
+  { id: 'u2', full_name: 'ZZ Ben Silva', role: 'champion', club_id: 'c1' },
+  { id: 'u3', full_name: 'ZZ Cara Other', role: 'champion', club_id: 'c2' },
+  { id: 'u4', full_name: 'ZZ Dan Keeper', role: 'gatekeeper', club_id: 'c1' },
+]
+
+describe('delegation covering person (HMM-624)', () => {
+  it('once the delegator is chosen, only the same role in the same club is offered, with a help line', () => {
+    render(h(DelegationSheetForm, { users: delegationUsers, onClose: () => {} }))
+    expect(screen.getByText(/must have the same role in the same club/)).toBeTruthy()
+    choose(/^Delegator/, 'ana')
+    expect(screen.getByText('Only active Champions in the same club as the delegator are listed.')).toBeTruthy()
+    fireEvent.click(button(/^Delegate /))
+    expect(screen.getAllByRole('option').map(o => o.textContent)).toEqual([expect.stringContaining('ZZ Ben Silva')])
+  })
+
+  it('a covering person who no longer qualifies is cleared when the delegator changes', () => {
+    render(h(DelegationSheetForm, { users: delegationUsers, onClose: () => {} }))
+    choose(/^Delegate /, 'cara')
+    expect(button(/^Delegate /).textContent).toContain('ZZ Cara Other')
+    choose(/^Delegator/, 'ana')
+    expect(button(/^Delegate /).textContent).not.toContain('ZZ Cara Other')
+  })
+
+  it('says so when nobody qualifies', () => {
+    render(h(DelegationSheetForm, { users: delegationUsers, onClose: () => {} }))
+    choose(/^Delegator/, 'dan')
+    expect(screen.getByText('Nobody else qualifies to cover this person right now.')).toBeTruthy()
+  })
+})
+
 describe('delegation summary', () => {
   it('appears once both people are chosen, counts both end days, and sends the same fields', async () => {
-    render(h(DelegationSheetForm, { users, onClose: () => {} }))
+    render(h(DelegationSheetForm, { users: delegationUsers, onClose: () => {} }))
     choose(/^Delegator/, 'ana')
     expect(screen.queryByText(/will also have/)).toBeNull()
     choose(/^Delegate /, 'ben')

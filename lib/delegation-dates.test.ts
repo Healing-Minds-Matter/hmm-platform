@@ -38,7 +38,11 @@ vi.mock('@/lib/supabase/server', () => ({
       mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: 'aal2', nextLevel: 'aal2' }, error: null }) },
     },
     from: (table: string) => table === 'profiles'
-      ? { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { role: 'super_admin', club_id: null, is_active: true, must_change_password: false } }) }) }) }
+      ? { select: () => ({
+          eq: () => ({ maybeSingle: async () => ({ data: { role: 'super_admin', club_id: null, is_active: true, must_change_password: false } }) }),
+          // HMM-624: the delegator and the covering person, two Champions in the same club.
+          in: async (_c: string, ids: string[]) => ({ data: ids.map(id => ({ id, role: 'champion', club_id: 'zz-club', is_active: true })), error: null }),
+        }) }
       : { insert: async (row: Record<string, unknown>) => { db.inserts.push(row); return { error: null } } },
   }),
 }))
