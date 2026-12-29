@@ -7,6 +7,7 @@ const s = vi.hoisted(() => ({
   status: null as Record<string, unknown> | null,
   rpcError: false,
   signOuts: 0,
+  scopes: [] as string[],
 }))
 
 vi.mock('server-only', () => ({}))
@@ -15,7 +16,7 @@ vi.mock('@/lib/supabase/server', () => ({
     auth: {
       signInWithPassword: async () => ({ error: null }),
       getUser: async () => ({ data: { user: { id: 'u1', email: 'a@example.com' } } }),
-      signOut: async () => { s.signOuts++ },
+      signOut: async (o?: { scope?: string }) => { s.signOuts++; s.scopes.push(o?.scope ?? 'global') },
     },
     rpc: async () => (s.rpcError ? { data: null, error: { message: 'x' } } : { data: s.status ? [s.status] : [], error: null }),
   }),
@@ -36,7 +37,7 @@ function form(portal: string) {
 const st = (role: string, is_active: boolean, deactivation_reason: string | null = null) =>
   ({ role, is_active, deactivation_reason, must_change_password: false })
 
-beforeEach(() => { s.status = null; s.rpcError = false; s.signOuts = 0 })
+beforeEach(() => { s.status = null; s.rpcError = false; s.signOuts = 0; s.scopes = [] })
 
 describe('loginAction: account status', () => {
   it('deactivated → refused and signed out', async () => {
@@ -61,5 +62,30 @@ describe('loginAction: account status', () => {
     s.status = st('champion', true)
     await expect(loginAction(null, form('champion'))).rejects.toThrow('redirect:/champion')
     expect(s.signOuts).toBe(0)
+  })
+})
+
+// HMM-353 / HMM-572: the wrong door sends people to their own login page, and
+// a refused sign-in never ends the account's sessions on other devices.
+describe('loginAction: wrong portal', () => {
+  it('Champion on the Super Admin page → Champion login page with a reason, signed out here only', async () => {
+    s.status = st('champion', true)
+    await expect(loginAction(null, form('super_admin'))).rejects.toThrow('redirect:/champion/login?error=used_super_admin_login')
+    expect(s.scopes).toEqual(['local'])
+  })
+  it('Super Admin on the Champion page → Super Admin login page with a reason, signed out here only', async () => {
+    s.status = st('super_admin', true)
+    await expect(loginAction(null, form('champion'))).rejects.toThrow('redirect:/login?error=used_champion_login')
+    expect(s.scopes).toEqual(['local'])
+  })
+  it('every refusal signs out this browser only', async () => {
+    for (const status of [st('champion', false, 'manual'), st('gatekeeper', true), null]) {
+      s.scopes = []; s.status = status
+      await loginAction(null, form('champion'))
+      expect(s.scopes).toEqual(['local'])
+    }
+    s.scopes = []; s.status = null; s.rpcError = true
+    await loginAction(null, form('champion'))
+    expect(s.scopes).toEqual(['local'])
   })
 })
