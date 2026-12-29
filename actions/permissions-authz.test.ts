@@ -9,7 +9,7 @@ import { createFakeDb, fakeClient, type FakeDb } from '@/lib/testing/fake-supaba
 // request would.
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
-const CLUB = id(901), SA = id(1), SA_OFF = id(2), CH = id(3), GK = id(4)
+const CLUB = id(901), SA = id(1), SA_OFF = id(2), CH = id(3), GK = id(4), CH2 = id(5)
 const GROUP = id(700), OVERRIDE = id(710), DELEGATION = id(720)
 
 const h = vi.hoisted(() => ({ db: null as unknown as FakeDb, me: null as string | null }))
@@ -38,7 +38,7 @@ beforeEach(() => {
   vi.mocked(writeAuditLog).mockClear()
   const p = (pid: string, role: string, club_id: string | null, is_active = true) => ({ id: pid, role, club_id, is_active, full_name: 'X' })
   h.db = createFakeDb({
-    profiles: [p(SA, 'super_admin', null), p(SA_OFF, 'super_admin', null, false), p(CH, 'champion', CLUB), p(GK, 'gatekeeper', CLUB)],
+    profiles: [p(SA, 'super_admin', null), p(SA_OFF, 'super_admin', null, false), p(CH, 'champion', CLUB), p(GK, 'gatekeeper', CLUB), p(CH2, 'champion', CLUB)],
     permissions: [{ id: 'perm-1', role: 'gatekeeper', permission: 'view_event_calendar', is_enabled: true }],
     role_overrides: [{ id: OVERRIDE, user_id: GK, permission: 'view_event_calendar', is_enabled: false }],
     permission_groups: [{ id: GROUP, name: 'Leads', is_active: true }],
@@ -59,7 +59,7 @@ const CALLS: [string, () => Promise<unknown>][] = [
   ['endDelegationAction', () => endDelegationAction(form({ delegation_id: DELEGATION }))],
   ['addGroupMemberAction', () => addGroupMemberAction(form({ group_id: GROUP, user_id: CH }))],
   ['createGroupAction', () => createGroupAction(null, form({ name: 'New group' }))],
-  ['createDelegationAction', () => createDelegationAction(null, form({ delegator_id: CH, delegate_id: GK, starts_at: '2030-01-01', ends_at: '2030-01-10' }))],
+  ['createDelegationAction', () => createDelegationAction(null, form({ delegator_id: CH, delegate_id: CH2, starts_at: '2030-01-01', ends_at: '2030-01-10' }))],
   ['grantIndividualExceptionAction', () => grantIndividualExceptionAction(null, form({ user_id: GK, permissions: 'view_event_calendar', is_enabled: 'true' }))],
 ]
 

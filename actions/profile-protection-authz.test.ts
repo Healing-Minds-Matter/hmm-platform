@@ -25,7 +25,7 @@ vi.mock('@/lib/phone-uniqueness.server', () => ({
   findPhoneClash: vi.fn(), loadPhoneOwners: vi.fn(),
 }))
 vi.mock('@/lib/create-invited-user', () => ({ createAuthAccount: vi.fn() }))
-vi.mock('@/lib/delegations.server', () => ({ endDelegationsForDeactivatedUser: vi.fn() }))
+vi.mock('@/lib/delegations.server', () => ({ endDelegationsForDeactivatedUser: vi.fn(), endDelegationsForMovedUser: vi.fn() }))
 vi.mock('@/lib/login-redirect.server', () => ({ loginPath: async () => '/login' }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('next/navigation', () => ({ redirect: vi.fn(() => { throw new Error('NEXT_REDIRECT') }) }))

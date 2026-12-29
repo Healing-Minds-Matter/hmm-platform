@@ -47,7 +47,7 @@ vi.mock('@/lib/account-setup.server', () => ({
   issueAccountSetupInvite: vi.fn(async () => ({ ok: true })),
   hasSignedIn: vi.fn(async (id: string) => db.signedIn.has(id)),
 }))
-vi.mock('@/lib/delegations.server', () => ({ endDelegationsForDeactivatedUser: vi.fn() }))
+vi.mock('@/lib/delegations.server', () => ({ endDelegationsForDeactivatedUser: vi.fn(), endDelegationsForMovedUser: vi.fn() }))
 vi.mock('@/lib/phone-uniqueness.server', () => ({ checkPhoneAvailable: vi.fn(), describePhoneDbError: vi.fn(), phoneChanged: vi.fn() }))
 vi.mock('@/lib/login-redirect.server', () => ({ loginPath: async () => '/login' }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))

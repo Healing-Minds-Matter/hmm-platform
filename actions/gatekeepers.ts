@@ -24,7 +24,7 @@ import { isEmailAvailable, requestAccountEmailChange } from '@/lib/email-change.
 import { dbErrorState, logDbError } from '@/lib/db-errors'
 import { parseNewGatekeeper } from '@/lib/validation/gatekeeper'
 import { editedNameError } from '@/lib/validation/person-name'
-import { endDelegationsForDeactivatedUser } from '@/lib/delegations.server'
+import { endDelegationsForDeactivatedUser, endDelegationsForMovedUser } from '@/lib/delegations.server'
 
 export type GatekeeperActionState = {
   error?: string
@@ -548,6 +548,9 @@ export async function updateGatekeeperAction(
     details: { full_name: fullName, club_id: clubId, club_changed: clubId !== current.club_id },
   })
 
+  // HMM-624: delegations stay within one club, so a move ends theirs.
+  if (clubId !== current.club_id) await endDelegationsForMovedUser(gatekeeperId, caller.id)
+
   let emailPending: string | undefined
   if (emailChanged) {
     const started = await requestAccountEmailChange({
@@ -675,6 +678,9 @@ export async function reactivateGatekeeperAction(
     entityId: gatekeeperId,
     details: { confirmed_club_id: confirmedClubId, club_name: club.name },
   })
+
+  // HMM-624: reactivated into another club → delegations they're part of end.
+  if (target.clubId !== confirmedClubId) await endDelegationsForMovedUser(gatekeeperId, caller.id)
 
   revalidateGatekeeper(gatekeeperId)
   return { success: true }

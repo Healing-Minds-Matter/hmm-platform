@@ -200,7 +200,9 @@ describe('grant an exception', () => {
 })
 
 describe('create a delegation', () => {
-  const open = () => mount(h(InSheet, { form: close => h(DelegationSheetForm, { users, onClose: close }) }))
+  // HMM-624: the delegate shares the delegator's role and club.
+  const delegationUsers = users.map(u => ({ ...u, role: 'champion', club_id: 'c1' }))
+  const open = () => mount(h(InSheet, { form: close => h(DelegationSheetForm, { users: delegationUsers, onClose: close }) }))
   const create = async () => {
     pick(/^Delegator/, 'ana'); pick(/^Delegate /, 'ben')
     fireEvent.change(screen.getByLabelText(/^Starts/), { target: { value: '2026-12-01' } })

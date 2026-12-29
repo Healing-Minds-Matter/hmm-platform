@@ -56,6 +56,52 @@ export async function endDelegationsForDeactivatedUser(delegatorUserId: string, 
 }
 
 /**
+ * HMM-624: a delegation only joins people with the same role in the same club.
+ * Called after a Champion or Gatekeeper is moved to another club (edit, or
+ * reactivation into a different club): every delegation that hasn't ended,
+ * where they are the delegator OR the delegate, ends now, with one audit entry
+ * per delegation. The reason is left empty (the screens show "Ended early"),
+ * so the database's "ended manually" entry isn't written with no actor.
+ */
+export async function endDelegationsForMovedUser(userId: string, actorId: string) {
+  const admin = createAdminClient()
+  const now = new Date().toISOString()
+
+  const ended: { id: string; delegator_id: string; delegate_id: string; starts_at: string; ends_at: string }[] = []
+  for (const side of ['delegator_id', 'delegate_id'] as const) {
+    const { data } = await admin
+      .from('role_delegations')
+      .update({ ended_early_at: now, ended_reason: null })
+      .eq(side, userId)
+      .is('ended_early_at', null)
+      .gt('ends_at', now)
+      .select('id, delegator_id, delegate_id, starts_at, ends_at')
+    ended.push(...((data ?? []) as typeof ended))
+  }
+  if (ended.length === 0) return
+
+  const { data: person } = await admin.from('profiles').select('role, club_id').eq('id', userId).maybeSingle()
+
+  for (const d of ended) {
+    await writeAuditLog({
+      actorId,
+      action: 'role_delegation.ended_club_or_role_changed',
+      entityType: 'role_delegation',
+      entityId: d.id,
+      details: {
+        delegator_id: d.delegator_id,
+        delegate_id: d.delegate_id,
+        starts_at: d.starts_at,
+        ends_at: d.ends_at,
+        role_delegated: d.delegator_id === userId ? (person?.role ?? null) : null,
+        moved_user_id: userId,
+        new_club_id: person?.club_id ?? null,
+      },
+    })
+  }
+}
+
+/**
  * Story 9.4 Scenario 05: writes the "activated" (start reached) and "expired"
  * (end reached) audit entries that are due, once each. Called by the daily
  * cron (app/api/cron/delegation-events); safe to run again at any time — an

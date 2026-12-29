@@ -9,6 +9,7 @@ interface UserOption {
   id: string
   full_name: string
   role: string
+  club_id: string | null
 }
 
 export function NewDelegationModal({ users }: { users: UserOption[] }) {

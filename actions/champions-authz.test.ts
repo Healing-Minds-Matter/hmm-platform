@@ -54,7 +54,7 @@ vi.mock('@/lib/supabase/admin', () => ({
 vi.mock('@/lib/audit', () => ({ writeAuditLog: vi.fn() }))
 vi.mock('@/lib/create-invited-user', () => ({ createAuthAccount: vi.fn(async () => ({ userId: 'new-champion' })) }))
 vi.mock('@/lib/account-setup.server', () => ({ issueAccountSetupInvite: vi.fn(async () => ({ ok: true })) }))
-vi.mock('@/lib/delegations.server', () => ({ endDelegationsForDeactivatedUser: vi.fn() }))
+vi.mock('@/lib/delegations.server', () => ({ endDelegationsForDeactivatedUser: vi.fn(), endDelegationsForMovedUser: vi.fn() }))
 vi.mock('@/lib/phone-uniqueness.server', () => ({
   checkPhoneAvailable: vi.fn(async () => null),
   describePhoneDbError: vi.fn(() => null),

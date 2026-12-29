@@ -9,7 +9,7 @@ export default async function InterceptedNewDelegationPage() {
 
   const { data: users } = await supabase
     .from('profiles')
-    .select('id, full_name, role')
+    .select('id, full_name, role, club_id')
     .in('role', ['champion', 'gatekeeper'])
     .eq('is_active', true)
     .order('full_name')

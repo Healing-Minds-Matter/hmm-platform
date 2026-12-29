@@ -7,6 +7,7 @@ import { requirePermissionManager, type Caller } from '@/lib/auth/guards.server'
 import { invalid, type FieldErrors } from '@/lib/form-errors'
 import { describeGrantPlan, planExceptionGrant } from '@/lib/exception-grant'
 import { orgDayEndIso, orgDayStartIso } from '@/lib/org-date'
+import { coverRuleMessage, delegationRuleError, type DelegationParty } from '@/lib/delegation-rule'
 
 export type PermissionActionState = { error?: string } | null
 
@@ -371,9 +372,25 @@ export async function createDelegationAction(
   const caller = await permissionManagerOrError()
   if ('error' in caller) return caller
 
+  // HMM-624: a Super Admin is covered only by another active Super Admin;
+  // anyone else only by an active person with the same role in the same club.
+  // The database checks the same rule (migration 20261230000010).
+  const { data: people, error: peopleError } = await caller.supabase
+    .from('profiles')
+    .select('id, role, club_id, is_active')
+    .in('id', [delegatorId, delegateId])
+  if (peopleError) return { error: 'The delegation couldn’t be saved. Please try again.' }
+  const found = (people ?? []) as DelegationParty[]
+  const delegator = found.find(p => p.id === delegatorId)
+  if (!delegator) return invalid('delegator_id', 'Select the delegator (the person going on leave).')
+  const ruleError = delegationRuleError(delegator, found.find(p => p.id === delegateId) ?? null)
+  if (ruleError) return invalid('delegate_id', ruleError)
+
   const { error } = await caller.supabase
     .from('role_delegations')
     .insert({ delegator_id: delegatorId, delegate_id: delegateId, starts_at: startIso, ends_at: endIso, created_by: caller.id })
+  // The database refused the pair (someone was moved or deactivated meanwhile).
+  if (error?.code === '23514') return invalid('delegate_id', coverRuleMessage(delegator.role))
   if (error) return { error: 'The delegation couldn’t be saved. Please try again.' }
 
   revalidatePath('/super-admin/permissions/delegations')
