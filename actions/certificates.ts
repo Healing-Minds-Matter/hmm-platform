@@ -70,9 +70,33 @@ async function canManageAttachments(supabase: ServerClient): Promise<boolean> {
 }
 
 // Date achieved of each person's current certificate of a type.
-async function currentAchievedOn(supabase: ServerClient, holderIds: string[], typeId: string): Promise<Map<string, string>> {
-  const { data } = await supabase.from('certificate_statuses').select('holder_id, achieved_on').eq('type_id', typeId).eq('is_current', true).in('holder_id', holderIds)
+// HMM-634: read with the admin client, because adding needs it even when the
+// user may add certificates but not view them (the database only shows a
+// Champion certificates with "View certification journeys"). Callers ask only
+// after checking the user may add certificates; only the date is used.
+async function currentAchievedOn(holderIds: string[], typeId: string): Promise<Map<string, string>> {
+  const { data } = await createAdminClient().from('certificate_statuses').select('holder_id, achieved_on').eq('type_id', typeId).eq('is_current', true).in('holder_id', holderIds)
   return new Map((data ?? []).map(r => [r.holder_id as string, r.achieved_on as string]))
+}
+
+type NewCertificate = {
+  holder_id: string; type_id: string; achieved_on: string; format: CertificateFormat
+  attachment_path?: string | null; design_version?: number | null
+}
+
+// HMM-634: saves a certificate with the user's own client (the database's
+// rules decide), without reading the row back: reading it back is refused to
+// someone who may add but not view certificates. The id is chosen here; the
+// number the database gave it is read with the admin client once the save
+// went through.
+async function insertCertificate(supabase: ServerClient, row: NewCertificate):
+  Promise<{ id: string; certificate_number: string | null; error?: undefined } | { error: { code?: string; message?: string } | null }> {
+  const id = crypto.randomUUID()
+  const { error } = await supabase.from('certificates').insert({ id, ...row })
+  if (error) return { error }
+  if (row.design_version == null) return { id, certificate_number: null }
+  const { data } = await createAdminClient().from('certificates').select('certificate_number').eq('id', id).maybeSingle()
+  return { id, certificate_number: (data?.certificate_number as string | null | undefined) ?? null }
 }
 
 async function loadType(supabase: ServerClient, id: string): Promise<CertificationTypeRow | null> {
@@ -160,7 +184,7 @@ export async function addCertificateAction(_prev: CertActionState, formData: For
   }
   const type = await loadType(supabase, typeId)
   // Adding a type the person already holds renews it (Story 10.5 Sc06), so the date must follow the current one.
-  const previous = type ? (await currentAchievedOn(supabase, [holderId], type.id)).get(holderId) ?? null : null
+  const previous = type ? (await currentAchievedOn([holderId], type.id)).get(holderId) ?? null : null
   const renewal = !!previous
   const achievedOn = str(formData, 'achieved_on')
   const format = str(formData, 'format') || 'physical'
@@ -174,13 +198,13 @@ export async function addCertificateAction(_prev: CertActionState, formData: For
   const uploaded = await uploadAttachment(formData, holderId)
   if ('error' in uploaded) return { error: uploaded.error }
 
-  const { data: inserted, error } = await supabase.from('certificates').insert({
+  const inserted = await insertCertificate(supabase, {
     holder_id: holderId, type_id: typeId, achieved_on: achievedOn, format: format as CertificateFormat, attachment_path: uploaded.path,
     design_version: designVersion,
-  }).select('id, certificate_number').single()
-  if (error || !inserted) {
+  })
+  if (inserted.error !== undefined) {
     await deleteFile(uploaded.path)
-    return { error: describeCertError(error) }
+    return { error: describeCertError(inserted.error) }
   }
   revalidateProfiles()
   const done = renewal ? `${type!.name} renewed.` : `${type!.name} added.`
@@ -322,7 +346,7 @@ export async function addCertificateToManyAction(_prev: BulkAwardState, formData
 
   const [{ data: people }, previous] = await Promise.all([
     supabase.from('profiles').select('id, full_name').in('id', holderIds),
-    currentAchievedOn(supabase, holderIds, type!.id),
+    currentAchievedOn(holderIds, type!.id),
   ])
   const names = new Map((people ?? []).map(p => [p.id, p.full_name as string]))
 
@@ -330,21 +354,22 @@ export async function addCertificateToManyAction(_prev: BulkAwardState, formData
   const issued: { row: number; id: string; number: string | null; renewed: boolean }[] = []
   for (const id of holderIds) {
     const name = names.get(id) ?? 'Unknown person'
-    const prev = previous.get(id)
-    if (prev && achievedOn <= prev) { done.push({ name, ok: false, note: `Already has ${type!.name} from ${formatCertDate(prev)}` }); continue }
     // Release step 20: the same per-person check as adding one certificate
     // (a Champion only for their own club's people). RLS refuses it too.
+    // Checked first, so nothing about someone out of scope is reported.
     const { data: inScope } = await supabase.rpc('cert_in_scope', { p_holder: id })
     if (inScope !== true) { done.push({ name, ok: false, note: 'You can’t add certificates for this person.' }); continue }
+    const prev = previous.get(id)
+    if (prev && achievedOn <= prev) { done.push({ name, ok: false, note: `Already has ${type!.name} from ${formatCertDate(prev)}` }); continue }
     if (!digital) {
       const { error } = await supabase.from('certificates').insert({ holder_id: id, type_id: type!.id, achieved_on: achievedOn, format: format as CertificateFormat })
       done.push(error ? { name, ok: false, note: describeCertError(error) } : { name, ok: true, note: prev ? 'Renewed' : undefined })
       continue
     }
-    const { data: inserted, error } = await supabase.from('certificates').insert({
+    const inserted = await insertCertificate(supabase, {
       holder_id: id, type_id: type!.id, achieved_on: achievedOn, format: format as CertificateFormat, design_version: design.version,
-    }).select('id, certificate_number').single()
-    if (error || !inserted) { done.push({ name, ok: false, note: describeCertError(error) }); continue }
+    })
+    if (inserted.error !== undefined) { done.push({ name, ok: false, note: describeCertError(inserted.error) }); continue }
     issued.push({ row: done.length, id: inserted.id, number: inserted.certificate_number, renewed: !!prev })
     done.push({ name, ok: true })
   }

@@ -21,6 +21,7 @@ import { certChipText, listStatusOf, LIST_STATUSES, type CurrentCert, type ListS
 import { languageLabel, withGatekeeperQuickView } from '@/lib/gatekeeper-list'
 import { CHAMPION_GATEKEEPERS_PATH, CHAMPION_STATUS_TONE, initials, PILL_TONE, type PillTone } from '@/lib/champion/gatekeepers'
 import { GATEKEEPERS_TEXT } from '@/lib/champion/text'
+import { NO_CERT_VIEW_MESSAGE } from '@/lib/cert-view'
 import { PERSON_CERT_STATUS_LABEL, type PersonCertStatus } from '@/app/(dashboard)/super-admin/gatekeepers/gatekeeper-status'
 
 const T = GATEKEEPERS_TEXT.qv
@@ -69,11 +70,13 @@ export function Pill({ tone, children }: { tone: PillTone; children: ReactNode }
   )
 }
 
-export function GatekeeperQuickViewProvider({ gatekeepers, types: typeList, clubName, today, children }: {
+export function GatekeeperQuickViewProvider({ gatekeepers, types: typeList, clubName, today, mayViewCerts = true, children }: {
   gatekeepers: QuickViewGatekeeper[]
   types: { id: string; name: string }[]
   clubName: string
   today: string
+  /** HMM-634: off without "View certification journeys"; certificates then say so. */
+  mayViewCerts?: boolean
   children: ReactNode
 }) {
   const types = useMemo(() => new Map(typeList.map(t => [t.id, t])), [typeList])
@@ -113,7 +116,7 @@ export function GatekeeperQuickViewProvider({ gatekeepers, types: typeList, club
   return (
     <Ctx.Provider value={{ open }}>
       {children}
-      {gatekeeper && <Drawer key={gatekeeper.id} gatekeeper={gatekeeper} types={types} clubName={clubName} today={today} onClose={close} />}
+      {gatekeeper && <Drawer key={gatekeeper.id} gatekeeper={gatekeeper} types={types} clubName={clubName} today={today} mayViewCerts={mayViewCerts} onClose={close} />}
     </Ctx.Provider>
   )
 }
@@ -155,11 +158,12 @@ export function GatekeeperQuickViewRow({ gatekeeperId, className, children }: { 
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])'
 
-function Drawer({ gatekeeper: g, types, clubName, today, onClose }: {
+function Drawer({ gatekeeper: g, types, clubName, today, mayViewCerts, onClose }: {
   gatekeeper: QuickViewGatekeeper
   types: Map<string, { name: string }>
   clubName: string
   today: string
+  mayViewCerts: boolean
   onClose: () => void
 }) {
   const titleId = useId()
@@ -217,7 +221,7 @@ function Drawer({ gatekeeper: g, types, clubName, today, onClose }: {
               {g.gatekeeper_code && <><span className="rounded-md border border-hmm-line bg-hmm-subtle px-[7px] py-0.5 align-[1px] font-mono text-[11.5px] font-semibold text-hmm-ink-2">{g.gatekeeper_code}</span>{' '}</>}
               {clubName}
             </p>
-            <Pill tone={CHAMPION_STATUS_TONE[g.status]}>{PERSON_CERT_STATUS_LABEL[g.status]}</Pill>
+            {(mayViewCerts || !g.is_active) && <Pill tone={CHAMPION_STATUS_TONE[g.status]}>{PERSON_CERT_STATUS_LABEL[g.status]}</Pill>}
           </div>
           <button
             ref={closeBtn}
@@ -240,7 +244,9 @@ function Drawer({ gatekeeper: g, types, clubName, today, onClose }: {
 
           <Section title={T.certifications}>
             <div className={box}>
-              {certs.length ? (
+              {!mayViewCerts ? (
+                <p role="note" className="m-0 text-hmm-muted">{NO_CERT_VIEW_MESSAGE}</p>
+              ) : certs.length ? (
                 <ul className="flex flex-col gap-2.5">
                   {certs.map(c => {
                     const tone = CERT_TONE[listStatusOf(c.status)]
@@ -263,7 +269,7 @@ function Drawer({ gatekeeper: g, types, clubName, today, onClose }: {
           </Section>
 
           <div className="grid grid-cols-2 gap-3">
-            <Tile value={certs.length} label={T.certifications} />
+            {mayViewCerts && <Tile value={certs.length} label={T.certifications} />}
             <Tile value={languageLabel(g.preferred_language)} label={T.language} />
           </div>
 

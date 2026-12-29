@@ -21,6 +21,8 @@ const s = vi.hoisted(() => ({
   rpcs: [] as string[],
   pdfs: [] as string[],
   pdfFails: new Set<string>(),
+  saved: new Map<string, { name: string; number: string | null }>(),
+  readBack: 0,   // HMM-634: times a new row was read back with the user's own client   // HMM-634: the id the action chose → cert-n
   pdfActive: 0,
   pdfPeak: 0,
 }))
@@ -44,11 +46,23 @@ function query(table: string) {
     s.inserts.push(row)
     const n = s.inserts.length
     const saved = { id: `cert-${n}`, certificate_number: row.design_version != null ? `HMM-ZZ-2025-${String(n).padStart(6, '0')}` : null }
+    if (typeof row.id === 'string') s.saved.set(row.id, { name: saved.id, number: saved.certificate_number })
     return {
-      select: () => ({ single: async () => ({ data: saved, error: null }) }),
+      select: () => { s.readBack++; return { single: async () => ({ data: saved, error: null }) } },
       then: (ok: (v: unknown) => void) => ok({ error: null }),
     }
   }
+  return b
+}
+
+// HMM-634: the admin client reads the current dates and the new certificate's number.
+function adminQuery(table: string) {
+  if (table !== 'certificates') return query(table)
+  let id = ''
+  const b: Record<string, unknown> = {}
+  b.select = () => b
+  b.eq = (_col: string, v: string) => { id = v; return b }
+  b.maybeSingle = async () => ({ data: { certificate_number: s.saved.get(id)?.number ?? null } })
   return b
 }
 
@@ -66,10 +80,11 @@ vi.mock('server-only', () => ({}))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/auth/guards.server', () => ({ requireUser: vi.fn(async () => ({ ok: true, caller: { supabase: client } })) }))
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => client }))
-vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => ({ storage: { from: () => ({ upload: async () => ({ error: null }), remove: async () => ({ error: null }) }) } }) }))
+vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => ({ from: adminQuery, storage: { from: () => ({ upload: async () => ({ error: null }), remove: async () => ({ error: null }) }) } }) }))
 vi.mock('@/lib/certificate-issue.server', () => ({
   currentDesignVersions: vi.fn(async (ids: string[]) => Object.fromEntries(ids.filter(id => s.designs[id]).map(id => [id, s.designs[id]]))),
-  issueCertificatePdf: vi.fn(async (id: string) => {
+  issueCertificatePdf: vi.fn(async (chosenId: string) => {
+    const id = s.saved.get(chosenId)?.name ?? chosenId
     s.pdfActive++; s.pdfPeak = Math.max(s.pdfPeak, s.pdfActive)
     await new Promise(r => setTimeout(r, 1))
     s.pdfActive--
@@ -97,7 +112,7 @@ function singleForm(format: string) {
 
 beforeEach(() => {
   s.perms = new Set(SUPER_ADMIN); s.outOfScope = new Set(); s.designs = { [TYPE]: 3 }; s.current = []
-  s.inserts = []; s.rpcs = []; s.pdfs = []; s.pdfFails = new Set(); s.pdfActive = 0; s.pdfPeak = 0
+  s.inserts = []; s.rpcs = []; s.pdfs = []; s.pdfFails = new Set(); s.saved = new Map(); s.readBack = 0; s.pdfActive = 0; s.pdfPeak = 0
 })
 
 describe('Adding a certification to several people as Digital or Both', () => {
@@ -204,5 +219,33 @@ describe('Unchanged', () => {
     expect(s.inserts).toEqual([expect.objectContaining({ design_version: null })])
     expect(s.pdfs).toEqual([])
     expect(state).toEqual({ success: true, message: 'ZZ Course added.' })
+  })
+})
+
+// HMM-634: a Champion may be allowed to add certificates but not to view them,
+// and the database then refuses to hand a new row back. The action chooses the
+// id itself, never reads the row back with the user's own client, and gets the
+// number from the admin client.
+describe('Adding without permission to view certificates', () => {
+  it('one certificate, digital: saved with its own id, not read back, numbered', async () => {
+    s.perms = new Set(CHAMPION)
+    const state = await addCertificateAction(null, singleForm('digital'))
+    expect(s.inserts).toHaveLength(1)
+    expect(s.inserts[0].id).toMatch(/^[0-9a-f-]{36}$/)
+    expect(s.readBack).toBe(0)
+    expect(state).toEqual({ success: true, message: 'ZZ Course added. Digital certificate HMM-ZZ-2025-000001 is ready.' })
+  })
+
+  it('several people, digital: none read back, each numbered', async () => {
+    s.perms = new Set(CHAMPION)
+    const state = await addCertificateToManyAction(null, bulkForm('digital'))
+    expect(s.readBack).toBe(0)
+    expect(state?.done?.map(d => d.note)).toEqual(['Certificate HMM-ZZ-2025-000001', 'Certificate HMM-ZZ-2025-000002'])
+  })
+
+  it('several people: someone outside the Champion’s club is refused before their current certificate is looked at', async () => {
+    s.perms = new Set(CHAMPION); s.outOfScope = new Set([P2]); s.current = [{ holder_id: P2, achieved_on: '2025-07-01' }]
+    const state = await addCertificateToManyAction(null, bulkForm('physical'))
+    expect(state?.done?.[1]).toEqual({ name: 'ZZ Two', ok: false, note: 'You can’t add certificates for this person.' })
   })
 })

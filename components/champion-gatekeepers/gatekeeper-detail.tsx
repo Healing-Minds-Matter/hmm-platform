@@ -14,6 +14,7 @@ import { fill, GATEKEEPER_FORMS_TEXT } from '@/lib/champion/text'
 import { PERSON_CERT_STATUS_LABEL, type PersonCertStatus } from '@/app/(dashboard)/super-admin/gatekeepers/gatekeeper-status'
 import { Pill } from './gatekeeper-quick-view'
 import { Note } from './panel-ui'
+import { NO_CERT_VIEW_MESSAGE } from '@/lib/cert-view'
 import { FOCUS, I, Icon, LINK_BTN, SECONDARY_BTN } from './panel-styles'
 
 const T = GATEKEEPER_FORMS_TEXT.detail
@@ -63,9 +64,11 @@ function SideSection({ title, children }: { title?: string; children: ReactNode 
   )
 }
 
-export function GatekeeperDetail({ gatekeeper: g, status, certs, types, today, clubName, champion, actions, certificates }: {
+export function GatekeeperDetail({ gatekeeper: g, status, mayViewCerts = true, certs, types, today, clubName, champion, actions, certificates }: {
   gatekeeper: DetailGatekeeper
   status: PersonCertStatus
+  /** HMM-634: off without "View certification journeys"; the figures then say so. */
+  mayViewCerts?: boolean
   certs: CurrentCert[]
   types: Map<string, { code: string; name: string; status: string }>
   today: string
@@ -97,9 +100,11 @@ export function GatekeeperDetail({ gatekeeper: g, status, certs, types, today, c
               {g.full_name}
             </h1>
             {/* The grey pill's text is a shade darker here: over the page's amber glow it needs it for AA (4.5:1). */}
-            <span className={`contents ${CHAMPION_STATUS_TONE[status] === 'none' ? '[&>span]:text-hmm-ink-2' : ''}`}>
-              <Pill tone={CHAMPION_STATUS_TONE[status]}>{PERSON_CERT_STATUS_LABEL[status]}</Pill>
-            </span>
+            {(mayViewCerts || !g.is_active) && (
+              <span className={`contents ${CHAMPION_STATUS_TONE[status] === 'none' ? '[&>span]:text-hmm-ink-2' : ''}`}>
+                <Pill tone={CHAMPION_STATUS_TONE[status]}>{PERSON_CERT_STATUS_LABEL[status]}</Pill>
+              </span>
+            )}
             {g.gatekeeper_code && (
               <span className="rounded-md border border-hmm-line bg-hmm-subtle px-[7px] py-0.5 font-mono text-[11.5px] font-semibold text-hmm-ink-2">{g.gatekeeper_code}</span>
             )}
@@ -166,14 +171,22 @@ export function GatekeeperDetail({ gatekeeper: g, status, certs, types, today, c
 
         <div className="flex min-w-0 flex-col gap-[18px]">
           <section className="grid grid-cols-3 gap-4 max-[1181px]:grid-cols-2 max-[761px]:grid-cols-1">
-            <Figure icon={I.shield} label={T.status} sub={<CertChips certs={certs} types={types} today={today} theme="hmm" />}>
-              <p className={`m-0 font-[family-name:var(--font-hmm-display)] text-[22px] font-extrabold leading-tight tracking-[-0.01em] ${STATUS_TEXT[status]}`}>
-                {PERSON_CERT_STATUS_LABEL[status]}
-              </p>
-            </Figure>
-            <Figure icon={I.file} label={T.certifications} sub={fill(T.counts, { a: count('valid'), b: count('expiring_soon') })}>
-              <p className="m-0 font-[family-name:var(--font-hmm-display)] text-[32px] font-extrabold leading-none tracking-[-0.02em] tabular-nums">{certs.length}</p>
-            </Figure>
+            {mayViewCerts ? (
+              <>
+                <Figure icon={I.shield} label={T.status} sub={<CertChips certs={certs} types={types} today={today} theme="hmm" />}>
+                  <p className={`m-0 font-[family-name:var(--font-hmm-display)] text-[22px] font-extrabold leading-tight tracking-[-0.01em] ${STATUS_TEXT[status]}`}>
+                    {PERSON_CERT_STATUS_LABEL[status]}
+                  </p>
+                </Figure>
+                <Figure icon={I.file} label={T.certifications} sub={fill(T.counts, { a: count('valid'), b: count('expiring_soon') })}>
+                  <p className="m-0 font-[family-name:var(--font-hmm-display)] text-[32px] font-extrabold leading-none tracking-[-0.02em] tabular-nums">{certs.length}</p>
+                </Figure>
+              </>
+            ) : (
+              <Figure icon={I.file} label={T.certifications}>
+                <p role="note" className="m-0 text-[13.5px] text-hmm-ink-2">{NO_CERT_VIEW_MESSAGE}</p>
+              </Figure>
+            )}
             <Figure icon={I.globe} label={T.language} sub={T.languageHint}>
               <p className="m-0 font-[family-name:var(--font-hmm-display)] text-[32px] font-extrabold leading-none tracking-[-0.02em] max-[400px]:text-[26px]">{language}</p>
             </Figure>
