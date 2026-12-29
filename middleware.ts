@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { PORTAL_HINT_COOKIE, loginPathFor } from '@/lib/portals'
 import { KEEP_SIGNED_IN_COOKIE, LAST_ACTIVE_COOKIE, SESSION_MAX_AGE_MS, isKeptSignIn, sessionEnded, signedInAtFromAccessToken } from '@/lib/session-policy'
 import { fetchAccountStatus, inactiveLoginError, isAllowedIn, type AccountStatus } from '@/lib/auth/account-status'
+import { endedSessionReason } from '@/lib/auth/ended-session'
 import { MFA_PATH, currentAssuranceLevel, roleNeedsMfa } from '@/lib/auth/mfa'
 import { SECURITY_HEADERS, buildCsp, newNonce } from '@/lib/security-headers'
 
@@ -35,6 +36,9 @@ export async function middleware(request: NextRequest) {
 async function handleRequest(request: NextRequest) {
   // Must be created before any other logic so cookie refresh always runs
   let supabaseResponse = NextResponse.next({ request })
+  // The cookies as the browser sent them: getUser() below may clear the
+  // sign-in cookies on the request when the session no longer exists (HMM-566).
+  const cookiesAsSent = request.cookies.getAll()
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -77,6 +81,15 @@ async function handleRequest(request: NextRequest) {
     // is never run. The header is internal to Next.js: re-check on upgrades.
     if (request.method === 'POST' && request.headers.has('next-action')) {
       return new NextResponse(null, { status: 200, headers: { 'x-action-redirect': `${loginUrl().pathname};push`, 'cache-control': 'no-store' } })
+    }
+    // HMM-566: deactivation (by hand or by pausing the club) deletes the
+    // person's sessions at once, so they arrive here, not at the status check
+    // below. Say why, if their old sign-in proves who they are.
+    const reason = await endedSessionReason(supabase, cookiesAsSent)
+    if (reason) {
+      const res = NextResponse.redirect(loginUrl(`?error=${reason}`))
+      supabaseResponse.cookies.getAll().forEach(c => res.cookies.set(c))
+      return res
     }
     return NextResponse.redirect(loginUrl())
   }
