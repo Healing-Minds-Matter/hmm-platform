@@ -54,7 +54,7 @@ function client(name: string) {
       const q = { client: name, table, calls: [] as Call[] }
       db.queries.push(q)
       const b: Record<string, unknown> = {}
-      for (const m of ['select', 'eq', 'order']) b[m] = (...a: unknown[]) => { q.calls.push([m, ...a]); return b }
+      for (const m of ['select', 'eq', 'or', 'order']) b[m] = (...a: unknown[]) => { q.calls.push([m, ...a]); return b }
       b.then = (ok: (r: unknown) => unknown) => Promise.resolve({ data: table === 'clubs' ? [{ id: 'mine', name: 'ZZ Practice Club' }, { id: 'other', name: 'ZZ Harbour Club' }] : db.rows, error: null }).then(ok)
       return b
     },
@@ -144,12 +144,13 @@ describe('loading (what the database lets the Champion read, plus the one club-n
     expect(db.queries.filter(q => q.client === 'admin')).toEqual([{ client: 'admin', table: 'clubs', calls: [['select', 'id, name']] }])
   })
 
-  it('no filters of its own: the database decides; same order as before; the same two permission checks', async () => {
+  it('one filter (HMM-564): someone else\'s draft or scheduled announcement is left out; same order; the same two permission checks', async () => {
     await load()
     const [q] = db.queries.filter(x => x.client === 'user')
     expect(q.table).toBe('announcements')
-    expect(q.calls.map(c => c[0])).toEqual(['select', 'order', 'order'])
-    expect(q.calls.slice(1)).toEqual([['order', 'created_at', { ascending: false }], ['order', 'id']])
+    expect(q.calls.map(c => c[0])).toEqual(['select', 'or', 'order', 'order'])
+    expect(q.calls[1][1]).toMatch(/^created_by\.eq\.me,and\(status\.eq\.published,publish_date\.lte\.\d{4}-\d\d-\d\dT[\d:.]+Z\)$/)
+    expect(q.calls.slice(2)).toEqual([['order', 'created_at', { ascending: false }], ['order', 'id']])
     expect(db.rpcs).toEqual([['cert_can', { p_permission: 'publish_club_announcements' }], ['cert_can', { p_permission: 'delete_announcements' }]])
   })
 
