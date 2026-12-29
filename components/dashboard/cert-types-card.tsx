@@ -7,11 +7,12 @@ import { createClient } from '@/lib/supabase/server'
 import { loadCertificationFigures } from '@/components/certifications/certification-figures-card'
 import { validityLabel, type ValidityUnit } from '@/lib/certification-types'
 import { ScrollTable } from '@/components/scroll-table'
+import { certPeopleHref, type CertPeopleFilter } from '@/lib/cert-people'
 
 export async function CertTypesCard() {
   const figures = await loadCertificationFigures({ kind: 'all' })
   if (!figures) return null
-  const { people, perType, withoutCertifications, certified, newThisMonth, typeName } = figures
+  const { people: everyone, perType, withoutCertifications, certified, newThisMonth, typeName } = figures
 
   // How long each type's certificates last, for the line under its name.
   const supabase = await createClient()
@@ -22,7 +23,13 @@ export async function CertTypesCard() {
 
   const th = 'whitespace-nowrap border-b border-hmm-line px-3.5 pb-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-hmm-muted'
   const td = 'border-b border-hmm-line px-3.5 py-3 text-right tabular-nums'
-  const n = (v: number, tone: string) => (v ? <span className={`font-medium ${tone}`}>{v.toLocaleString()}</span> : <span className="text-hmm-muted">—</span>)
+  // HMM-127 (Sc02): every number opens the list of people behind it.
+  const LINK = 'rounded hover:underline focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-hmm-focus'
+  const people = (v: number, f: CertPeopleFilter, label: string, className: string) => (
+    <Link href={certPeopleHref(f)} className={`${LINK} ${className}`} aria-label={`${v.toLocaleString()} ${label}: view the people`}>{v.toLocaleString()}</Link>
+  )
+  const n = (v: number, tone: string, f: CertPeopleFilter, label: string) =>
+    v ? people(v, f, label, `font-medium ${tone}`) : <span className="text-hmm-muted">—</span>
 
   return (
     <article className="hmm-card hmm-rise flex min-w-0 flex-col px-[22px] py-5 max-sm:p-[18px]" style={{ '--d': '420ms' } as React.CSSProperties}>
@@ -77,10 +84,10 @@ export async function CertTypesCard() {
                         {f.expired > 0 && <span className="h-full bg-hmm-chart-err" style={{ width: pc(f.expired) }} />}
                       </div>
                     </td>
-                    <td className={td}>{n(f.valid, 'text-hmm-ink')}</td>
-                    <td className={td}>{n(f.expiringSoon, 'text-hmm-warn')}</td>
-                    <td className={td}>{n(f.expired, 'text-hmm-err')}</td>
-                    <td className={`${td} pr-1 font-bold`}>{f.holders.toLocaleString()}</td>
+                    <td className={td}>{n(f.valid, 'text-hmm-ink', { kind: 'type', type: f.typeId, status: 'valid' }, `${type?.name ?? ''} valid`)}</td>
+                    <td className={td}>{n(f.expiringSoon, 'text-hmm-warn', { kind: 'type', type: f.typeId, status: 'expiring_soon' }, `${type?.name ?? ''} expiring soon`)}</td>
+                    <td className={td}>{n(f.expired, 'text-hmm-err', { kind: 'type', type: f.typeId, status: 'expired' }, `${type?.name ?? ''} expired`)}</td>
+                    <td className={`${td} pr-1 font-bold`}>{people(f.holders, { kind: 'type', type: f.typeId, status: '' }, `${type?.name ?? ''} holders`, 'text-hmm-ink')}</td>
                   </tr>
                 )
               })}
@@ -92,10 +99,14 @@ export async function CertTypesCard() {
       {/* Sheet rows 59/78: the same figure as the mobile Home tile, and Story
           10.12 Sc03's count of people with no certifications. */}
       <p className="mt-4 border-t border-hmm-line pt-3 text-[12.5px] text-hmm-muted">
-        <span className="font-semibold text-hmm-ink">{certified.toLocaleString()}</span> of {people.length.toLocaleString()} people hold a current certification
+        {certified
+          ? people(certified, { kind: 'current' }, 'people hold a current certification', 'font-semibold text-hmm-ink')
+          : <span className="font-semibold text-hmm-ink">0</span>} of {everyone.length.toLocaleString()} people hold a current certification
         {newThisMonth > 0 && <span className="font-semibold text-hmm-ok"> (▲ {newThisMonth} this month)</span>}
         <span aria-hidden="true"> · </span>
-        <span className="font-semibold text-hmm-ink">{withoutCertifications.toLocaleString()}</span> have none
+        {withoutCertifications
+          ? people(withoutCertifications, { kind: 'none' }, 'people have no certifications', 'font-semibold text-hmm-ink')
+          : <span className="font-semibold text-hmm-ink">0</span>} have none
       </p>
     </article>
   )

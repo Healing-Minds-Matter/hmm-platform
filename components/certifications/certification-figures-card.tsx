@@ -63,5 +63,6 @@ export async function loadCertificationFigures(scope: CertFiguresScope) {
   const { certified, expiringSoon } = certifiedFigures(summary.byHolder, people)
   const newThisMonth = certifiedThisMonth(summary.byHolder, people, `${todayDateString().slice(0, 7)}-01`)
   const typeName = new Map(summary.types.map(t => [t.id, t]))
-  return { people, perType, withoutCertifications, certified, expiringSoon, newThisMonth, typeName }
+  // byHolder: each person's current certificates, for the list behind a number (HMM-127).
+  return { people, perType, withoutCertifications, certified, expiringSoon, newThisMonth, typeName, byHolder: summary.byHolder }
 }

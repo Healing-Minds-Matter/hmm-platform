@@ -72,6 +72,7 @@ describe('Certifications table', () => {
     expiringSoon: 2,
     newThisMonth: 1,
     typeName: new Map([['t1', { id: 't1', name: 'ZZ First Aid', code: 'ZZFA', status: 'active' }]]),
+    byHolder: new Map(),
   }
   const html = renderToStaticMarkup(h(CertificationsCard, { figures, validity: new Map([['t1', '3 years']]) }))
 
