@@ -142,7 +142,7 @@ describe('createChampionAction: who may call it', () => {
     expect(await createChampionAction(null, form(valid))).toEqual({ success: true })
     expect(createAuthAccount).toHaveBeenCalledOnce()
     // Review Finding 3: a set-password link, never a temporary password.
-    expect(issueAccountSetupInvite).toHaveBeenCalledWith({ userId: 'new-champion', requestedBy: 'sa' })
+    expect(issueAccountSetupInvite).toHaveBeenCalledWith({ userId: 'new-champion', requestedBy: 'sa', siteUrl: 'http://localhost:3000' })
     expect(db.inserts).toHaveLength(1)
     expect(db.inserts[0].client).toBe('user')
     expect(db.inserts[0].row).toMatchObject({ id: 'new-champion', role: 'champion', club_id: CLUB_A, is_active: true })

@@ -14,6 +14,9 @@ import { formatOrgDate, formatOrgTime } from '@/lib/org-date'
 /** status / reason: SendGrid's HTTP status and error text, for the server log. */
 export type SendResult = { error?: string; status?: number; reason?: string }
 
+/** How long a send may take before it is given up (HMM-636). */
+export const SEND_TIMEOUT_MS = 10_000
+
 async function sendEmail({
   to,
   subject,
@@ -28,25 +31,39 @@ async function sendEmail({
   const apiKey = process.env.SENDGRID_API_KEY
   if (!apiKey) return { error: 'SENDGRID_API_KEY is not configured.', reason: 'SENDGRID_API_KEY is not set on this deployment' }
 
-  const res = await fetch('https://api.sendgrid.com/v3/mail/send', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      personalizations: [{ to: [{ email: to }] }],
-      // Matches the SendGrid Single Sender already verified for this
-      // project's Supabase SMTP config (see CLAUDE.md) — reusing the same
-      // verified identity rather than a second, unverified sender.
-      from: { email: 'jayani@ensiz.com', name: 'Healing Minds Matter' },
-      subject,
-      content: [
-        { type: 'text/plain', value: text },
-        { type: 'text/html', value: html },
-      ],
-    }),
-  })
+  // HMM-636: a send that can't reach SendGrid gives up after a time limit,
+  // and a network error comes back as an error instead of being thrown.
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS)
+  let res: Response
+  try {
+    res = await fetch('https://api.sendgrid.com/v3/mail/send', {
+      signal: controller.signal,
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        personalizations: [{ to: [{ email: to }] }],
+        // Matches the SendGrid Single Sender already verified for this
+        // project's Supabase SMTP config (see CLAUDE.md) — reusing the same
+        // verified identity rather than a second, unverified sender.
+        from: { email: 'jayani@ensiz.com', name: 'Healing Minds Matter' },
+        subject,
+        content: [
+          { type: 'text/plain', value: text },
+          { type: 'text/html', value: html },
+        ],
+      }),
+    })
+  } catch (e) {
+    const timedOut = controller.signal.aborted
+    const reason = timedOut ? `no reply from SendGrid within ${SEND_TIMEOUT_MS / 1000} s` : `could not reach SendGrid (${e instanceof Error ? e.name : 'error'})`
+    return { error: `Email not sent: ${reason}.`, reason }
+  } finally {
+    clearTimeout(timer)
+  }
 
   if (!res.ok) {
     const body = await res.text().catch(() => '')

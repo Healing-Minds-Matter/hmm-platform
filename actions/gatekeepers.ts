@@ -10,6 +10,7 @@ import { writeAuditLog } from '@/lib/audit'
 import { invalid, type FieldErrors } from '@/lib/form-errors'
 import { createAuthAccount } from '@/lib/create-invited-user'
 import { hasSignedIn, issueAccountSetupInvite } from '@/lib/account-setup.server'
+import { sendWelcomeOrRemove, welcomeEmailSiteUrl } from '@/lib/welcome-email.server'
 import { BULK_SEND_LATER_NOTE, CHAMPION_EMAIL_LOCKED } from '@/lib/account-sign-in'
 import { parsePhone } from '@/lib/phone'
 import { checkPhoneAvailable, describePhoneDbError, findPhoneClash, loadPhoneOwners, phoneChanged, type PhoneOwner } from '@/lib/phone-uniqueness.server'
@@ -137,8 +138,10 @@ async function inviteAndCreateGatekeeper(params: {
   preferredLanguage: string
   clubId: string
   actorId: string
-  sendWelcomeEmail: boolean
+  /** The site address for the welcome link (checked by the caller first); null = "send later". */
+  welcomeSiteUrl: string | null
 }): Promise<CheckError | { id: string; gatekeeper_code: string; inviteDeferred: boolean }> {
+  const sendWelcomeEmail = params.welcomeSiteUrl !== null
   const checked = await checkNewGatekeeper(params)
   if ('error' in checked) return checked
   const admin = createAdminClient()
@@ -180,13 +183,10 @@ async function inviteAndCreateGatekeeper(params: {
     return phoneDbError ? { error: phoneDbError, field: 'phone' } : { error: 'Could not save this Gatekeeper. Please try again.' }
   }
 
-  if (params.sendWelcomeEmail) {
-    const sent = await issueAccountSetupInvite({ userId: newUserId, requestedBy: params.actorId })
-    if ('error' in sent) {
-      // Same as before: a failed welcome email means no account is left behind.
-      await admin.auth.admin.deleteUser(newUserId)
-      return { error: `The account was not created: ${sent.error}` }
-    }
+  if (params.welcomeSiteUrl !== null) {
+    // HMM-636: a failed welcome email means no account is left behind.
+    const sent = await sendWelcomeOrRemove({ userId: newUserId, requestedBy: params.actorId, siteUrl: params.welcomeSiteUrl })
+    if ('error' in sent) return { error: sent.error }
   }
 
   await writeAuditLog({
@@ -194,10 +194,10 @@ async function inviteAndCreateGatekeeper(params: {
     action: 'gatekeeper.created',
     entityType: 'gatekeeper',
     entityId: newUserId,
-    details: { full_name: params.fullName, email: params.email, club_id: params.clubId, gatekeeper_code: gkCode, invite_sent: params.sendWelcomeEmail },
+    details: { full_name: params.fullName, email: params.email, club_id: params.clubId, gatekeeper_code: gkCode, invite_sent: sendWelcomeEmail },
   })
 
-  return { id: newUserId, gatekeeper_code: gkCode, inviteDeferred: !params.sendWelcomeEmail }
+  return { id: newUserId, gatekeeper_code: gkCode, inviteDeferred: !sendWelcomeEmail }
 }
 
 // inviteAndCreateGatekeeper uses the service-role admin client, which
@@ -284,8 +284,16 @@ export async function createGatekeeperAction(
   const certs = await checkNewGatekeeperCertificates(supabase, certTypeIds, certDates)
   if ('error' in certs) return checkFailed(certs)
 
+  // HMM-636: the welcome link needs the site address; check it before anything is created.
+  let welcomeSiteUrl: string | null = null
+  if (sendWelcomeEmail) {
+    const site = welcomeEmailSiteUrl()
+    if ('error' in site) return { error: site.error }
+    welcomeSiteUrl = site.siteUrl
+  }
+
   const result = await inviteAndCreateGatekeeper({
-    fullName, email, phone, preferredLanguage, clubId: scoped.clubId, actorId: user.id, sendWelcomeEmail,
+    fullName, email, phone, preferredLanguage, clubId: scoped.clubId, actorId: user.id, welcomeSiteUrl,
   })
   if ('error' in result) return checkFailed(result)
 
@@ -354,6 +362,14 @@ export async function createGatekeepersBulkAction(
 
   const headerError = gatekeeperCsvHeaderError(header, caller.role as 'super_admin' | 'champion')
   if (headerError) return { error: headerError }
+
+  // HMM-636: the welcome links need the site address; check it before any row is created.
+  let welcomeSiteUrl: string | null = null
+  if (intent === 'save' && sendWelcomeEmail) {
+    const site = welcomeEmailSiteUrl()
+    if ('error' in site) return { error: site.error }
+    welcomeSiteUrl = site.siteUrl
+  }
 
   // club_id cells may hold a club code instead of the ID: load the codes
   // once, and only when some row actually uses one. If the lookup fails, stop
@@ -428,7 +444,7 @@ export async function createGatekeepersBulkAction(
     }
 
     const result = await inviteAndCreateGatekeeper({
-      fullName, email, phone, preferredLanguage, clubId, actorId: user.id, sendWelcomeEmail,
+      fullName, email, phone, preferredLanguage, clubId, actorId: user.id, welcomeSiteUrl,
     })
     if ('error' in result) fail(result.error)
     else results.push({ row: rowNum, label: email, status: 'created', ...(result.inviteDeferred ? { note: BULK_SEND_LATER_NOTE } : {}) })
