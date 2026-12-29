@@ -1,5 +1,6 @@
 'use server'
 
+import { sendPasswordChangedEmail } from '@/lib/send-email'
 import { redirect } from 'next/navigation'
 import { cookies } from 'next/headers'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
@@ -302,6 +303,8 @@ export async function resetPasswordAction(
   await cancelAccountSetupInvites(user.id).catch(() => {
     console.error('[resetPasswordAction] could not cancel unused set-password links')
   })
+  // HMM-356: one confirmation email with the Sri Lanka date and time.
+  await notifyPasswordChanged(user.email, profile?.full_name)
   // HMM-195: a reset ends any sign-in lockout on this account (only the
   // account counter; the network counter is kept).
   if (user.email) await clearLoginFailures(user.email)
@@ -408,6 +411,8 @@ export async function changePasswordAction(
 
   // Scenario 06: record hash + audit log
   await recordPasswordHash(user.id, newPassword)
+  // HMM-356: one confirmation email with the Sri Lanka date and time.
+  await notifyPasswordChanged(user.email, profile?.full_name)
   await writeAuditLog({
     actorId: user.id,
     action: 'auth.password_changed',
@@ -602,6 +607,13 @@ async function signOutToLogin(scope: 'local' | 'global'): Promise<string> {
 // ---------------------------------------------------------------------------
 export async function logoutAction() {
   redirect(await signOutToLogin('global'))
+}
+
+// HMM-356: best effort, so a mail problem never undoes a saved password.
+async function notifyPasswordChanged(email: string | undefined, fullName: string | null | undefined) {
+  if (!email) return
+  const sent = await sendPasswordChangedEmail({ to: email, fullName: fullName || 'there', changedAt: new Date() }).catch(() => ({ error: 'threw' }))
+  if (sent.error) console.error('[password changed email] not sent', { reason: sent.error })
 }
 
 // Sent now and then by the idle timer while the user is active. The request

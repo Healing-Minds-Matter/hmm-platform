@@ -165,6 +165,26 @@ If you didn't expect this, contact your Club Champion or administrator. Until th
   return sendEmail({ to: params.to, subject: 'Your Healing Minds Matter sign-in email change request', html, text })
 }
 
+// HMM-356 (HMM-123 AC-f, HMM-124 AC-h): after a password reset or change,
+// "Your Healing Minds Matter password was changed" with the date and time in
+// Sri Lanka time. No password and no link that signs anyone in.
+export function changedAtLabel(at: Date): string {
+  return linkExpiryLabel(at)
+}
+
+export async function sendPasswordChangedEmail(params: { to: string; fullName: string; changedAt: Date }): Promise<SendResult> {
+  const when = changedAtLabel(params.changedAt)
+  const html = `<p>Hi ${escapeHtml(params.fullName)},</p>
+<p>The password for your Healing Minds Matter account was changed on <strong>${escapeHtml(when)}</strong>.</p>
+<p>If this wasn't you, contact your administrator straight away.</p>`
+  const text = `Hi ${params.fullName},
+
+The password for your Healing Minds Matter account was changed on ${when}.
+
+If this wasn't you, contact your administrator straight away.`
+  return sendEmail({ to: params.to, subject: 'Your Healing Minds Matter password was changed', html, text })
+}
+
 // Review Finding 2: a single-use link to choose the account's first password.
 // No password is ever put in an email.
 /** "1 January 2027 at 2:15 pm (Sri Lanka time)": when a link stops working (HMM-569). */
