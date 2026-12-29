@@ -72,7 +72,7 @@ export function GatekeeperDetail({ gatekeeper: g, status, certs, types, today, c
   clubName: string | null
   /** The signed-in Champion, shown under the club as in the design. */
   champion: { full_name: string; email: string }
-  /** Edit, Send welcome email, Deactivate / Reactivate: as before. */
+  /** Edit, Resend welcome email, Deactivate / Reactivate: as before. */
   actions: ReactNode
   certificates: ReactNode
 }) {
