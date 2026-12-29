@@ -31,8 +31,10 @@ describe('Page not found (HMM-555)', () => {
     expect(screen.getByRole('link', { name: 'Back to the dashboard' }).getAttribute('href')).toBe(href)
   })
 
-  it('names the page in the browser tab', () => {
-    render(h(SuperAdminNotFound))
-    expect(document.title).toBe('Page not found — HMM Super Admin')
+  it('names the page in the browser tab', async () => {
+    const sa = await import('@/app/(dashboard)/super-admin/[...missing]/page')
+    const ch = await import('@/app/(dashboard)/champion/[...missing]/page')
+    expect(sa.metadata.title).toBe('Page not found — HMM Super Admin')
+    expect(ch.metadata.title).toBe('Page not found — HMM Champion')
   })
 })
