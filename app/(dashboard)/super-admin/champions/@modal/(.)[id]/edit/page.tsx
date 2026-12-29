@@ -1,3 +1,4 @@
+import { editClubOptions } from '@/lib/club-options'
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { pendingEmailChange } from '@/lib/email-change.server'
@@ -19,8 +20,7 @@ export default async function InterceptedEditChampionPage({ params }: { params: 
       .single(),
     supabase
       .from('clubs')
-      .select('id, name')
-      .eq('is_active', true)
+      .select('id, name, is_active')
       .order('name'),
   ])
 
@@ -28,5 +28,5 @@ export default async function InterceptedEditChampionPage({ params }: { params: 
   // HMM-571: a sign-in email change still waiting for confirmation.
   const pendingEmail = await pendingEmailChange(champion.id)
 
-  return <EditChampionModal champion={champion} clubs={clubs ?? []} pendingEmail={pendingEmail} />
+  return <EditChampionModal champion={champion} clubs={editClubOptions(clubs ?? [], champion.club_id)} pendingEmail={pendingEmail} />
 }

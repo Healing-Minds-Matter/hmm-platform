@@ -1,5 +1,6 @@
 'use server'
 
+import { clubMoveError } from '@/lib/club-move.server'
 import { revalidatePath } from 'next/cache'
 import { loginPath } from '@/lib/login-redirect.server'
 import { redirect } from 'next/navigation'
@@ -492,6 +493,8 @@ export async function updateGatekeeperAction(
   // only into an active club.
   if (clubId !== current.club_id) {
     if (!requireClubScope(caller, clubId).ok) return invalid('club_id', 'You can only assign Gatekeepers to your own club.')
+    const moveError = await clubMoveError(supabase, current.club_id, clubId, formData.get('original_club_id'))
+    if (moveError) return invalid('club_id', moveError)
     const { data: club } = await supabase.from('clubs').select('name, is_active').eq('id', clubId).maybeSingle()
     if (!club) return invalid('club_id', 'Club not found.')
     if (!club.is_active) return invalid('club_id', `Club "${club.name}" is currently inactive. Reactivate the club first or assign an active club.`)

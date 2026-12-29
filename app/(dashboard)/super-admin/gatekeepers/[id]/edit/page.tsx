@@ -1,3 +1,4 @@
+import { editClubOptions } from '@/lib/club-options'
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { pendingEmailChange } from '@/lib/email-change.server'
@@ -16,7 +17,7 @@ export default async function EditGatekeeperPage({ params }: { params: Promise<{
       .eq('id', id)
       .eq('role', 'gatekeeper')
       .single(),
-    supabase.from('clubs').select('id, name, club_code').eq('is_active', true).order('name'),
+    supabase.from('clubs').select('id, name, club_code, is_active').order('name'),
     supabase.from('profiles').select('id, full_name, club_id').eq('role', 'champion').eq('is_active', true).order('full_name'),
   ])
 
@@ -28,7 +29,7 @@ export default async function EditGatekeeperPage({ params }: { params: Promise<{
     // Opened directly (not from the gatekeeper page): the same panel, as a card.
     <div data-hmm-page className="p-6 max-sm:p-4">
       <div className="mx-auto h-[min(900px,calc(100dvh-120px))] max-w-[560px] overflow-hidden rounded-2xl">
-        <GatekeeperEditForm gatekeeper={gatekeeper} clubs={clubs ?? []} champions={champions ?? []} pendingEmail={pendingEmail} />
+        <GatekeeperEditForm gatekeeper={gatekeeper} clubs={editClubOptions(clubs ?? [], gatekeeper.club_id)} champions={champions ?? []} pendingEmail={pendingEmail} />
       </div>
     </div>
   )

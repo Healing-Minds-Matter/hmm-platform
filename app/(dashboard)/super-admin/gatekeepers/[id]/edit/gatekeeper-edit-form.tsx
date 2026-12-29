@@ -112,7 +112,7 @@ export function GatekeeperEditForm({
 
             <SheetSection id="edit-gatekeeper-club" title="Club assignment & mentorship">
               <ClubSelect
-                clubs={clubs.map(c => ({ id: c.id, name: c.club_code ? `${c.name} (${c.club_code})` : c.name }))}
+                clubs={clubs.map(c => ({ id: c.id, name: c.club_code ? `${c.name} (${c.club_code})` : c.name, paused: c.paused }))}
                 defaultValue={gatekeeper.club_id}
                 onChange={setClubId}
                 help="One club per gatekeeper."
