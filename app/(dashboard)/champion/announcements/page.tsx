@@ -36,16 +36,22 @@ export default async function ChampionAnnouncementsPage() {
   // Champions may only read their own club (RLS), but an announcement can be
   // for several clubs — names only, read with the admin client. Unchanged by
   // the redesign.
-  const [{ data: clubs }, { data: canPublish }, { data: canDelete }] = await Promise.all([
+  const [{ data: clubs }, { data: canPublish }, { data: canDelete }, { data: me }] = await Promise.all([
     createAdminClient().from('clubs').select('id, name'),
     // Sheet row 61: what this Champion's permissions allow.
     supabase.rpc('cert_can', { p_permission: 'publish_club_announcements' }),
     supabase.rpc('cert_can', { p_permission: 'delete_announcements' }),
+    supabase.from('profiles').select('club_id').eq('id', user.id).maybeSingle(),
   ])
+  const myClubId = (me?.club_id as string | null) ?? null
   const nameById = new Map((clubs ?? []).map(c => [c.id as string, c.name as string]))
 
   const rows: ChampionAnnouncement[] = (announcements ?? []).map(a => {
     const own = a.created_by === user.id
+    // HMM-W2: after a move to another club, their old club's announcements
+    // are read-only (save_announcement refuses them too).
+    const clubIds = announcementClubIds(a)
+    const ownClubOnly = !!myClubId && clubIds.every(id => id === myClubId)
     const people = (a.announcement_recipients as unknown as { count: number }[] | null)?.[0]?.count ?? 0
     return {
       id: a.id,
@@ -64,7 +70,7 @@ export default async function ChampionAnnouncementsPage() {
       // RLS exactly, so a second Champion sharing the same club sees this
       // one read-only, and platform-wide Super-Admin-authored ones are
       // always read-only here too.
-      canManage: own && canPublish === true,
+      canManage: own && ownClubOnly && canPublish === true,
       // Delete (redesign 13): their own, with delete_announcements, as the
       // delete action and soft_delete_announcement() require. Publishing is
       // no longer needed for it.

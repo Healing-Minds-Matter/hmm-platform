@@ -19,7 +19,7 @@ import { formLevelError } from '@/lib/form-errors'
 import { SheetBody, SheetSection } from '@/components/hmm/side-sheet'
 import { CONTROL, HI, Icon, LABEL } from '@/components/hmm/ui'
 import type { AnnouncementValues } from '@/app/(dashboard)/super-admin/announcements/announcement-form'
-import { Choice, ERR, INPUT, PeopleField, RecipientLine, Required, Toggle } from '@/app/(dashboard)/super-admin/announcements/sheet-fields'
+import { Choice, ERR, INPUT, PeopleField, RecipientLine, Required, Toggle, initialPeopleMode, type PeopleMode } from '@/app/(dashboard)/super-admin/announcements/sheet-fields'
 import { AI, PRIMARY, RING, SECONDARY, Svg } from './announcement-parts'
 import { AnnouncementSheet, SHEET_SHELL, SheetHead } from './announcement-sheet'
 import { NO_PERMISSION_MESSAGE } from './permission-message'
@@ -63,6 +63,7 @@ export function ChampionAnnouncementForm({ announcement: a, ownClub, onClose }: 
   const [isPinned, setIsPinned] = useState(a?.is_pinned ?? false)
   const [status, setStatus] = useState<'published' | 'draft'>(a?.status === 'draft' ? 'draft' : 'published')
   const [recipientIds, setRecipientIds] = useState<string[]>(a?.recipient_ids ?? [])
+  const [peopleMode, setPeopleMode] = useState<PeopleMode>(initialPeopleMode(a))
   const bodyRef = useRef<HTMLTextAreaElement>(null)
   const clubIds = [ownClub.id]
 
@@ -149,8 +150,8 @@ export function ChampionAnnouncementForm({ announcement: a, ownClub, onClose }: 
               </div>
               <FieldError name="club_ids" className={ERR} />
             </div>
-            <PeopleField clubIds={clubIds} selected={recipientIds} onChange={setRecipientIds} />
-            <RecipientLine audience="specific_clubs" allClubs={false} clubIds={clubIds} recipientIds={recipientIds} />
+            <PeopleField clubIds={clubIds} selected={recipientIds} onChange={setRecipientIds} mode={peopleMode} onModeChange={setPeopleMode} />
+            <RecipientLine audience="specific_clubs" allClubs={false} clubIds={clubIds} recipientIds={peopleMode === 'chosen' ? recipientIds : []} nobodyPicked={peopleMode === 'chosen' && recipientIds.length === 0} />
           </SheetSection>
 
           <SheetSection title="Priority & Urgency Level">

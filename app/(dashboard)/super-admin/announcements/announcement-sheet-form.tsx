@@ -22,7 +22,7 @@ import { SheetHead } from './announcement-sheet'
 import { PRIORITY_HELP, appSender, appTimeAgo, gatekeepersSeeIt } from './app-preview'
 import { AppPreview } from './app-preview-card'
 import { TitleCounter } from './title-counter'
-import { Choice, ClubsField, ERR, INPUT, PeopleField, RecipientLine, Required, ScheduleField, Toggle } from './sheet-fields'
+import { Choice, ClubsField, ERR, INPUT, PeopleField, RecipientLine, Required, ScheduleField, Toggle, initialPeopleMode, type PeopleMode } from './sheet-fields'
 
 const AUDIENCES: Audience[] = ['all', 'champions', 'gatekeepers', 'specific_clubs']
 const PRIORITIES: Priority[] = ['standard', 'mandatory', 'urgent']
@@ -59,6 +59,7 @@ export function AnnouncementSheetForm({ announcement: a, clubs, onClose }: {
   const [isPinned, setIsPinned] = useState(a?.is_pinned ?? false)
   const [clubChoice, setClubChoice] = useState({ allClubs: a?.is_all_clubs ?? false, clubIds: a?.club_ids ?? [] })
   const [recipientIds, setRecipientIds] = useState<string[]>(a?.recipient_ids ?? [])
+  const [peopleMode, setPeopleMode] = useState<PeopleMode>(initialPeopleMode(a))
   const [intent, setIntent] = useState<'draft' | 'publish' | null>(null)
   const bodyRef = useRef<HTMLTextAreaElement>(null)
   // Copies of what is typed, for the counter and the app preview only; the
@@ -155,10 +156,10 @@ export function AnnouncementSheetForm({ announcement: a, clubs, onClose }: {
               {audience === 'specific_clubs' && (
                 <>
                   <ClubsField clubs={clubs} defaultAllClubs={clubChoice.allClubs} defaultClubIds={clubChoice.clubIds} onChange={setClubChoice} />
-                  {!clubChoice.allClubs && <PeopleField clubIds={clubChoice.clubIds} selected={recipientIds} onChange={setRecipientIds} />}
+                  {!clubChoice.allClubs && <PeopleField clubIds={clubChoice.clubIds} selected={recipientIds} onChange={setRecipientIds} mode={peopleMode} onModeChange={setPeopleMode} />}
                 </>
               )}
-              <RecipientLine audience={audience} allClubs={clubChoice.allClubs} clubIds={clubChoice.clubIds} recipientIds={recipientIds} />
+              <RecipientLine audience={audience} allClubs={clubChoice.allClubs} clubIds={clubChoice.clubIds} recipientIds={peopleMode === 'chosen' ? recipientIds : []} nobodyPicked={audience === 'specific_clubs' && !clubChoice.allClubs && clubChoice.clubIds.length > 0 && peopleMode === 'chosen' && recipientIds.length === 0} />
             </SheetSection>
 
             <SheetSection title="Priority and pinning">

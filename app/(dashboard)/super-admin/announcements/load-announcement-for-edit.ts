@@ -11,7 +11,7 @@ export async function loadAnnouncementForEdit(id: string): Promise<{ announcemen
   const [{ data: row }, { data: allClubs }] = await Promise.all([
     supabase
       .from('announcements')
-      .select(`id, title, body, publish_date, expiry_date, priority, audience, status, is_pinned, ${ANNOUNCEMENT_CLUBS_EMBED}, announcement_recipients(user_id)`)
+      .select(`id, title, body, publish_date, expiry_date, priority, audience, status, is_pinned, for_chosen_people, ${ANNOUNCEMENT_CLUBS_EMBED}, announcement_recipients(user_id)`)
       .eq('id', id)
       .maybeSingle(),
     supabase.from('clubs').select('id, name, is_active').order('name'),
@@ -22,6 +22,7 @@ export async function loadAnnouncementForEdit(id: string): Promise<{ announcemen
   const announcement: AnnouncementValues = {
     ...rest, is_all_clubs: !!row.is_all_clubs, club_ids: announcementClubIds(row),
     recipient_ids: ((people ?? []) as { user_id: string }[]).map(p => p.user_id),
+    for_chosen_people: !!row.for_chosen_people,
   }
   const linked = new Set(announcement.club_ids)
   const clubs = (allClubs ?? [])

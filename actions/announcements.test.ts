@@ -246,3 +246,43 @@ describe('deleting an announcement explains a failure', () => {
     expect(db.deleted).toEqual([])
   })
 })
+
+// HMM-W1 (Tech Lead review): "everyone" or "chosen people" is explicit.
+describe('chosen people is an explicit choice', () => {
+  const people = (mode: string | null, ids: string[]) => {
+    const f = form('specific_clubs', 'selected', ['club-a'])
+    if (mode) f.set('people_mode', mode)
+    for (const id of ids) f.append('recipient_ids', id)
+    return f
+  }
+
+  it('refuses "only people I pick" with nobody picked, and saves nothing', async () => {
+    const r = await updateAnnouncementAction(null, (() => { const f = people('chosen', []); f.set('announcement_id', 'ann-1'); return f })())
+    expect(r).toMatchObject({ fieldErrors: { recipient_ids: 'Pick at least one person, or choose Everyone.' } })
+    expect(db.rpcCalls).toHaveLength(0)
+  })
+
+  it('sends the choice to the database', async () => {
+    await createAnnouncementAction(null, people('chosen', ['p1']))
+    expect(db.rpcCalls[0]).toMatchObject({ p_recipient_ids: ['p1'], p_for_chosen_people: true })
+  })
+
+  it('"everyone" drops any picks', async () => {
+    await createAnnouncementAction(null, people('everyone', ['p1']))
+    expect(db.rpcCalls[0]).toMatchObject({ p_recipient_ids: [], p_for_chosen_people: false })
+  })
+
+  it('an older form without the choice works as before', async () => {
+    await createAnnouncementAction(null, people(null, ['p1']))
+    expect(db.rpcCalls[0]).toMatchObject({ p_for_chosen_people: true })
+    db.rpcCalls = []
+    await createAnnouncementAction(null, people(null, []))
+    expect(db.rpcCalls[0]).toMatchObject({ p_for_chosen_people: false })
+  })
+
+  it('other audiences are never for chosen people', async () => {
+    const f = form('all', null); f.set('people_mode', 'chosen'); f.append('recipient_ids', 'p1')
+    await createAnnouncementAction(null, f)
+    expect(db.rpcCalls[0]).toMatchObject({ p_recipient_ids: [], p_for_chosen_people: false })
+  })
+})
