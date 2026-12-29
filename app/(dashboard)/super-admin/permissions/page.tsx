@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { CERTIFICATIONS_CATEGORY, permissionLabel } from '@/lib/permissions-catalog'
 import { EVENTS_CATEGORY, ModuleCard, type ModuleItem } from './module-card'
 import { BTN_S, LINK, P, Panel, Pill } from './perm-ui'
-import { FOCUS_RING, delegationStatus, one, permissionBadges, plural, roleNamePlural, tabHref, type GroupForBadge, type Role } from './permissions-view'
+import { FOCUS_RING, appliesToRole, delegationStatus, one, permissionBadges, plural, roleNamePlural, tabHref, type GroupForBadge, type Role } from './permissions-view'
 
 // The stored category text (permission_catalog.category). Titles shown on screen
 // come from CATEGORY_META in module-card.tsx.
@@ -81,7 +81,9 @@ export default async function PermissionsDashboardPage({
 
   const categorized = new Map<string, ModuleItem[]>()
   for (const cat of SHOWN_CATEGORIES) categorized.set(cat, [])
-  for (const row of catalog ?? []) {
+  // HMM-557: a switch with no effect for this role isn't shown or counted.
+  const shown = (catalog ?? []).filter(c => appliesToRole(c.key, selectedRole))
+  for (const row of shown) {
     categorized.get(row.category)?.push({
       key: row.key,
       label: row.label,
@@ -92,7 +94,6 @@ export default async function PermissionsDashboardPage({
     })
   }
 
-  const shown = catalog ?? []
   const allowedCount = shown.filter(c => !c.restricted_to && enabledLookup[c.key]?.[selectedRole]).length
   const activeDelegations = (delegationRows ?? []).filter(d =>
     delegationStatus({ ...d, delegatorActive: one(d.delegator)?.is_active ?? true }) === 'active').length
