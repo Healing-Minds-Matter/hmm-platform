@@ -13,6 +13,7 @@ import { parsePhone } from '@/lib/phone'
 import { checkPhoneAvailable, describePhoneDbError, phoneChanged } from '@/lib/phone-uniqueness.server'
 import { requireRole } from '@/lib/auth/guards.server'
 import { parseCreateChampion } from '@/lib/validation/champion'
+import { editedNameError } from '@/lib/validation/person-name'
 import { isEmailAvailable, requestAccountEmailChange } from '@/lib/email-change.server'
 import { dbErrorState, logDbError } from '@/lib/db-errors'
 
@@ -169,12 +170,15 @@ export async function updateChampionAction(
   // OCC: fetch current profile to check version and detect changes
   const { data: current } = await supabase
     .from('profiles')
-    .select('version, email, club_id, phone, role')
+    .select('version, email, club_id, phone, role, full_name')
     .eq('id', championId)
     .single()
 
   if (!current || current.role !== 'champion') return { error: 'Champion not found.' }
   if (current.version !== knownVersion) return { conflict: true }
+  // HMM-565: a changed name follows the name rule; an unchanged one is kept.
+  const nameError = editedNameError(fullName, current.full_name)
+  if (nameError) return invalid('full_name', nameError)
   const emailChanged = email !== current.email.toLowerCase()
   if (emailChanged && !(await isEmailAvailable(email, championId))) {
     return invalid('email', 'That email is already used by another account.')
