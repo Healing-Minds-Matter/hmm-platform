@@ -35,6 +35,8 @@ export interface AnnouncementValues {
   is_all_clubs: boolean
   club_ids: string[] // "Specific Cohort" clubs
   recipient_ids: string[] // people picked inside those clubs (none = everyone in them)
+  /** HMM-W1: sent to chosen people only, even if none of them is left. */
+  for_chosen_people?: boolean
   is_pinned: boolean
 }
 

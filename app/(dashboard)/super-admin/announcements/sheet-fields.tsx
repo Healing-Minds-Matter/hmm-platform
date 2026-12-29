@@ -165,7 +165,20 @@ export function ClubsField({ clubs, defaultAllClubs = false, defaultClubIds = []
 // ── Specific people inside the chosen clubs (optional) ─────────────────────
 type Person = { id: string; full_name: string; role: string; club_id: string }
 
-export function PeopleField({ clubIds, selected, onChange }: { clubIds: string[]; selected: string[]; onChange: (ids: string[]) => void }) {
+export type PeopleMode = 'everyone' | 'chosen'
+
+/** Starting choice: chosen people if it was saved that way or has picks. */
+export function initialPeopleMode(a?: { recipient_ids?: string[]; for_chosen_people?: boolean }): PeopleMode {
+  return a?.for_chosen_people || (a?.recipient_ids?.length ?? 0) > 0 ? 'chosen' : 'everyone'
+}
+
+// HMM-W1: "everyone" or "chosen people" is an explicit choice, posted as
+// people_mode, so a pick that's no longer valid (or a list that didn't load)
+// can never quietly turn a post for chosen people into one for the club.
+export function PeopleField({ clubIds, selected, onChange, mode, onModeChange }: {
+  clubIds: string[]; selected: string[]; onChange: (ids: string[]) => void
+  mode: PeopleMode; onModeChange: (m: PeopleMode) => void
+}) {
   const [people, setPeople] = useState<Person[]>([])
   const [loadedFor, setLoadedFor] = useState('')
   const [failed, setFailed] = useState(false)
@@ -199,12 +212,23 @@ export function PeopleField({ clubIds, selected, onChange }: { clubIds: string[]
   const toggle = (id: string) => onChange(chosen.includes(id) ? chosen.filter(x => x !== id) : [...chosen, id])
 
   if (!clubIds.length) return null
+  const lost = mode === 'chosen' && loadedFor === key && !failed && selected.length > 0 && chosen.length === 0
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
-      <legend className={`${LABEL} mb-1.5`}>Specific people <span className="font-normal text-hmm-ink-2">(optional)</span></legend>
+      <legend className="sr-only">Who in the chosen club{clubIds.length === 1 ? '' : 's'}</legend>
+      <input type="hidden" name="people_mode" value={mode} />
+      <Choice
+        label={`Who in the chosen club${clubIds.length === 1 ? '' : 's'}`}
+        value={mode}
+        options={[{ value: 'everyone', label: 'Everyone' }, { value: 'chosen', label: 'Only people I pick' }]}
+        onChange={onModeChange}
+      />
+      {mode === 'everyone' ? (
+        <small className={HELP}>All active Champions and Gatekeepers in the chosen club{clubIds.length === 1 ? '' : 's'} will receive it.</small>
+      ) : (
+      <>
       {chosen.map(id => <input key={id} type="hidden" name="recipient_ids" value={id} />)}
       <div className="flex flex-col gap-2 rounded-xl border border-hmm-line bg-hmm-surface p-3">
-        <small className={HELP}>Leave everyone unticked to send it to all Champions and Gatekeepers in the chosen club{clubIds.length === 1 ? '' : 's'}.</small>
         <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search people…" aria-label="Search people" className={`${CONTROL} h-9 px-3`} />
         <div className="grid max-h-44 grid-cols-2 gap-x-4 gap-y-1.5 overflow-y-auto max-sm:grid-cols-1" aria-live="polite">
           {loadedFor !== key ? (
@@ -220,15 +244,21 @@ export function PeopleField({ clubIds, selected, onChange }: { clubIds: string[]
             </label>
           ))}
         </div>
-        <small className={HELP}>{chosen.length ? `${chosen.length} ${chosen.length === 1 ? 'person' : 'people'} picked.` : 'Everyone in the chosen clubs.'}</small>
+        {lost ? (
+          <p role="alert" className="m-0 text-[12.5px] text-hmm-err">None of the people picked can receive it any more. Pick someone else, or choose Everyone.</p>
+        ) : (
+          <small className={HELP}>{chosen.length ? `${chosen.length} ${chosen.length === 1 ? 'person' : 'people'} picked.` : 'Pick at least one person.'}</small>
+        )}
       </div>
+      </>
+      )}
       <FieldError name="recipient_ids" className={ERR} />
     </fieldset>
   )
 }
 
 // ── "This announcement will reach N people" ────────────────────────────────
-export function RecipientLine({ audience, allClubs, clubIds, recipientIds }: { audience: string; allClubs: boolean; clubIds: string[]; recipientIds: string[] }) {
+export function RecipientLine({ audience, allClubs, clubIds, recipientIds, nobodyPicked }: { audience: string; allClubs: boolean; clubIds: string[]; recipientIds: string[]; nobodyPicked?: boolean }) {
   const [count, setCount] = useState<number | null>(null)
   const [failed, setFailed] = useState(false)
   const key = JSON.stringify([audience, allClubs, [...clubIds].sort(), [...recipientIds].sort()])
@@ -252,6 +282,7 @@ export function RecipientLine({ audience, allClubs, clubIds, recipientIds }: { a
   return (
     <p aria-live="polite" className="m-0 rounded-xl bg-hmm-navy-soft px-3 py-2 text-[12.5px] font-medium text-hmm-navy">
       {needsClubs ? 'Choose at least one club to see how many people this reaches.'
+        : nobodyPicked ? 'Pick at least one person to send it to.'
         : failed ? 'Couldn’t count the recipients right now.'
         : count === null ? 'Counting recipients…'
         : `This announcement will reach ${count} ${count === 1 ? 'person' : 'people'} (each receives it once).`}

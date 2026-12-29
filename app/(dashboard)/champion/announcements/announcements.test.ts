@@ -55,6 +55,7 @@ function client(name: string) {
       db.queries.push(q)
       const b: Record<string, unknown> = {}
       for (const m of ['select', 'eq', 'or', 'order']) b[m] = (...a: unknown[]) => { q.calls.push([m, ...a]); return b }
+      b.maybeSingle = async () => ({ data: table === 'profiles' ? { club_id: 'mine' } : null, error: null })
       b.then = (ok: (r: unknown) => unknown) => Promise.resolve({ data: table === 'clubs' ? [{ id: 'mine', name: 'ZZ Practice Club' }, { id: 'other', name: 'ZZ Harbour Club' }] : db.rows, error: null }).then(ok)
       return b
     },
@@ -155,14 +156,17 @@ describe('loading (what the database lets the Champion read, plus the one club-n
   })
 
   it('Edit only on own announcements with the publish permission; people counted on own ones only', async () => {
-    db.rows = [raw('mine', 'me'), raw('theirs', 'someone')]
+    const own = { announcement_clubs: [{ club_id: 'mine' }] }
+    db.rows = [raw('mine', 'me', own), raw('theirs', 'someone'), raw('old-club', 'me')]
     let page = await load()
     expect(page.props.rows.map(r => [r.id, r.canManage, r.recipient_count, r.club_names.join(' | ')])).toEqual([
-      ['mine', true, 2, 'ZZ Harbour Club | ZZ Practice Club'], ['theirs', false, null, 'ZZ Harbour Club | ZZ Practice Club'],
+      ['mine', true, 2, 'ZZ Practice Club'], ['theirs', false, null, 'ZZ Harbour Club | ZZ Practice Club'],
+      // HMM-W2: their own post that's also for another club (from before a move) is read-only.
+      ['old-club', false, 2, 'ZZ Harbour Club | ZZ Practice Club'],
     ])
     db.perms.publish_club_announcements = false
     page = await load()
-    expect(page.props.rows.map(r => r.canManage)).toEqual([false, false])
+    expect(page.props.rows.map(r => r.canManage)).toEqual([false, false, false])
     expect(page.props.canPublish).toBe(false)
   })
 
@@ -361,8 +365,13 @@ describe('New / Edit announcement sheet (redesign 13)', () => {
     for (const l of ['Announcement Title', 'Announcement Content']) expect(within(sheet).getByLabelText(new RegExp('^' + l))).toBeTruthy()
     for (const t of ['Target Audience & Visibility', 'Priority & Urgency Level', 'Publication Schedule', 'Your club', 'ZZ Practice Club', 'Standard Notice', 'Mandatory / Sign-off', 'Urgent Broadcast', 'Pin to top of Gatekeeper feed', 'Markdown / Rich Text'])
       expect(within(sheet).getAllByText(t).length, t).toBeGreaterThan(0)
-    expect(await within(sheet).findByText('ZZ Alex Perera')).toBeTruthy()
+    // HMM-W1: Everyone is an explicit choice, posted as people_mode.
+    expect(new FormData(form).get('people_mode')).toBe('everyone')
     expect(await within(sheet).findByText('This announcement will reach 6 people (each receives it once).')).toBeTruthy()
+    await act(async () => { fireEvent.click(within(sheet).getByRole('radio', { name: 'Only people I pick' })) })
+    expect(new FormData(form).get('people_mode')).toBe('chosen')
+    expect(await within(sheet).findByText('ZZ Alex Perera')).toBeTruthy()
+    expect(within(sheet).getByText('Pick at least one person to send it to.')).toBeTruthy()
     expect(within(sheet).getByRole('button', { name: 'Save as Draft' }).getAttribute('value')).toBe('draft')
     expect(within(sheet).getByRole('button', { name: /Publish Announcement/ }).getAttribute('value')).toBe('publish')
     expect(within(sheet).queryByText(/Preview/)).toBeNull()
