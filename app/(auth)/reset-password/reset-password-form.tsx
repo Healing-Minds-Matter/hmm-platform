@@ -11,6 +11,7 @@ import { formLevelError } from '@/lib/form-errors'
 import { HI, Icon } from '@/components/hmm/ui'
 import type { AuthLook } from '@/components/auth/auth-look'
 import { AUTH_UI } from '@/components/auth/auth-looks'
+import { PasswordRulesLive } from '@/components/password-rules-live'
 import { AI, ButtonLabel } from '@/components/auth/auth-ui'
 import c from '@/components/auth/champion-auth.module.css'
 
@@ -137,6 +138,7 @@ export function ResetPasswordForm({
             ticks as the new password meets it. */}
         <div>
           <h2 className="mb-2 font-[family-name:var(--font-inter)]! text-[12px] font-semibold! tracking-normal! text-hmm-ink-2">Password requirements</h2>
+          <PasswordRulesLive password={password} rules={RULES.map(r => ({ label: r.label, ok: checks[r.key] }))} />
           <ul className="grid grid-cols-1 gap-x-3 gap-y-1.5 min-[380px]:grid-cols-2">
             {RULES.map(r => (
               <li key={r.key} className={`flex items-center ${champion ? 'gap-[7px] leading-normal' : 'gap-2'} text-[12.5px] ${checks[r.key] ? 'text-hmm-ink' : champion ? 'text-hmm-muted' : 'text-hmm-ink-2'}`}>
@@ -147,7 +149,7 @@ export function ResetPasswordForm({
                   {checks[r.key] && <Icon className="h-2.5 w-2.5">{HI.check}</Icon>}
                 </span>
                 {r.label}
-                {checks[r.key] && <span className="sr-only">(met)</span>}
+                <span className="sr-only">{checks[r.key] ? ' (met)' : ' (not yet)'}</span>
               </li>
             ))}
           </ul>

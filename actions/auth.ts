@@ -632,6 +632,40 @@ export async function signOutToForgotPasswordAction() {
   redirect(destination)
 }
 
+// HMM-359 AC-c (HMM-124 AC-e): "Forgot current password?" while signed in
+// emails a reset link to the signed-in account's OWN sign-in address (no
+// email box), and the user stays signed in. Same link and checks as Forgot
+// Password: the per-account/IP limit, and only Super Admins and Champions.
+export async function sendOwnPasswordResetAction(): Promise<{ sent?: true; error?: string }> {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user?.email) return { error: 'Your session has ended. Please sign in again.' }
+  const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single()
+  const portal = portalForRole(profile?.role)
+  if (!portal) return { error: 'Password reset by email isn’t available for this account.' }
+  const siteUrl = configuredSiteUrl()
+
+  if (!(await allowResetRequest({ email: user.email, ip: await trustedClientIp() }))) {
+    return { error: 'Too many reset requests. Please try again in an hour.' }
+  }
+  // So an expired link from this request goes back to this portal's page.
+  ;(await cookies()).set(RESET_PORTAL_COOKIE, portal, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    path: '/',
+    maxAge: RESET_GRANT_MAX_AGE_SECONDS,
+  })
+  const { error } = await supabase.auth.resetPasswordForEmail(user.email, {
+    redirectTo: `${siteUrl}/auth/callback?next=/reset-password`,
+  })
+  if (error) {
+    console.error('[sendOwnPasswordResetAction] reset email not sent', { status: error.status ?? null, code: error.code ?? null })
+    return { error: 'The reset email couldn’t be sent. Please try again.' }
+  }
+  return { sent: true }
+}
+
 // Story 1.4 Scenario 04: timeout logout must redirect with session_expired param
 // Returns instead when "Keep me signed in" still covers this sign-in: a tab
 // left open from an earlier, unticked sign-in runs the old 30-minute timer and

@@ -86,7 +86,8 @@ describe('set-up-account and reset-password show the rules above Confirm', () =>
     expect(rulesBlock).toContain('RULES.map')
     expect(rulesBlock).not.toMatch(/password\.length\s*>\s*0\s*&&\s*\(\s*<div className="grid/)
     // Only the strength bar stays hidden until typing; the rules list appears once.
-    expect(src.match(/RULES\.map/g)).toHaveLength(1)
+    // (The screen-reader summary, HMM-359, maps RULES too.)
+    expect(src.match(/RULES\.map\(r => \(\s*<li/g)).toHaveLength(1)
   })
 })
 

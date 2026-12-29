@@ -4,12 +4,13 @@
 // (changePasswordAction, Story 1.3): current password checked without saying
 // which part failed, at least 12 characters with A–Z, a–z, 0–9 and a symbol,
 // not your name, email or a common password, not one of your last 5, other
-// devices signed out. "Forgot it?" still signs you out to reset by email, now
-// after an in-sheet confirm instead of a browser pop-up.
+// devices signed out. "Forgot it?" emails a reset link to your own sign-in
+// address after an in-sheet confirm, and you stay signed in (HMM-359).
 
 import { startTransition, useActionState, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { changePasswordAction, signOutToForgotPasswordAction } from '@/actions/auth'
+import { changePasswordAction, sendOwnPasswordResetAction } from '@/actions/auth'
+import { PasswordRulesLive } from '@/components/password-rules-live'
 import { PASSWORD_MIN_LENGTH, checkPasswordRules } from '@/lib/password-validation'
 import { useSubmitWithoutReset } from '@/hooks/use-submit-without-reset'
 import { FormErrorsProvider, useFormErrors } from '@/hooks/use-form-errors'
@@ -59,7 +60,8 @@ export function ChangePasswordSheet({ ageText, standalone = false }: {
   const [confirm, setConfirm] = useState('')
   const [show, setShow] = useState({ current: false, next: false, confirm: false })
   const [askForgot, setAskForgot] = useState(false)
-  const [leaving, setLeaving] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [forgotResult, setForgotResult] = useState<{ sent?: true; error?: string } | null>(null)
 
   const rules = checkPasswordRules(next)
   const passed = Object.values(rules).filter(Boolean).length
@@ -74,8 +76,11 @@ export function ChangePasswordSheet({ ageText, standalone = false }: {
   }, [state, router])
 
   function forgot() {
-    setLeaving(true)
-    startTransition(() => signOutToForgotPasswordAction())
+    setSending(true)
+    startTransition(async () => {
+      setForgotResult(await sendOwnPasswordResetAction())
+      setSending(false)
+    })
   }
 
   const formError = formLevelError(state)
@@ -121,11 +126,18 @@ export function ChangePasswordSheet({ ageText, standalone = false }: {
                 <FieldError name="currentPassword" className={FIELD_ERROR} />
                 {askForgot && (
                   <div id="cp-forgot" role="group" aria-label="Reset your password by email" className="mt-1 flex flex-col gap-2.5 rounded-xl border border-hmm-line bg-hmm-surface p-3 text-[13px] text-hmm-ink">
-                    <p className="m-0">You’ll be signed out so you can reset your password by email. Continue?</p>
-                    <div className="flex flex-wrap justify-end gap-2 max-sm:[&>button]:flex-1">
-                      <button type="button" onClick={() => setAskForgot(false)} disabled={leaving} className={`${SECONDARY} h-9`}>Stay here</button>
-                      <button type="button" onClick={forgot} disabled={leaving} className={`${PRIMARY} h-9`}>{leaving ? 'Signing out…' : 'Sign out and reset'}</button>
-                    </div>
+                    {forgotResult?.sent ? (
+                      <p role="status" className="m-0">We’ve sent a reset link to your email. You’re still signed in.</p>
+                    ) : (
+                      <>
+                        <p className="m-0">We’ll email a reset link to your sign-in address. You’ll stay signed in.</p>
+                        {forgotResult?.error && <p role="alert" className="m-0 text-hmm-err">{forgotResult.error}</p>}
+                        <div className="flex flex-wrap justify-end gap-2 max-sm:[&>button]:flex-1">
+                          <button type="button" onClick={() => setAskForgot(false)} disabled={sending} className={`${SECONDARY} h-9`}>Cancel</button>
+                          <button type="button" onClick={forgot} disabled={sending} className={`${PRIMARY} h-9`}>{sending ? 'Sending…' : 'Send reset link'}</button>
+                        </div>
+                      </>
+                    )}
                   </div>
                 )}
               </div>
@@ -153,6 +165,7 @@ export function ChangePasswordSheet({ ageText, standalone = false }: {
 
               <div id="cp-rules" className="rounded-[14px] border border-hmm-glass-line bg-hmm-surface px-4 py-3.5">
                 <p className="m-0 mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-hmm-muted">Your new password needs</p>
+                <PasswordRulesLive password={next} rules={PASSWORD_RULES.map(r => ({ label: r.label, ok: rules[r.key] }))} />
                 <ul className="m-0 flex list-none flex-col gap-2 p-0">
                   {PASSWORD_RULES.map(r => {
                     const ok = rules[r.key]

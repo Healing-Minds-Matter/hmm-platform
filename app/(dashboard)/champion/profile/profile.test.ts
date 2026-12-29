@@ -28,10 +28,10 @@ vi.mock('next/link', () => ({
 vi.mock('server-only', () => ({}))
 const actions = vi.hoisted(() => ({
   changePassword: vi.fn(async (): Promise<object> => ({ success: true })),
-  forgot: vi.fn(async () => {}),
+  forgot: vi.fn(async (): Promise<{ sent?: true; error?: string }> => ({ sent: true })),
   updateProfile: vi.fn(async () => ({ success: true })),
 }))
-vi.mock('@/actions/auth', () => ({ changePasswordAction: actions.changePassword, signOutToForgotPasswordAction: actions.forgot }))
+vi.mock('@/actions/auth', () => ({ changePasswordAction: actions.changePassword, sendOwnPasswordResetAction: actions.forgot }))
 vi.mock('@/actions/profile', () => ({ updateProfileAction: actions.updateProfile }))
 vi.mock('@/lib/login-redirect.server', () => ({ loginPath: async () => '/champion/login' }))
 
@@ -250,15 +250,18 @@ describe('Change password sheet', () => {
     expect(sheet.textContent).toContain('Password Strength: Strong')
   })
 
-  it('"Forgot current password?" asks with the same browser confirm, and does nothing on Cancel', async () => {
+  it('"Forgot current password?" asks in the sheet, emails your own address and keeps you signed in (HMM-359)', async () => {
     await open()
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     fireEvent.click(screen.getByRole('button', { name: 'Forgot current password?' }))
-    expect(confirm).toHaveBeenCalledWith("You'll be signed out so you can reset your password by email. Continue?")
+    expect(screen.getByText('We’ll email a reset link to your sign-in address. You’ll stay signed in.')).toBeTruthy()
+    // The first Cancel is the one in the reset-link box (above the sheet footer's).
+    fireEvent.click(screen.getAllByRole('button', { name: 'Cancel' })[0])
+    expect(screen.queryByText('We’ll email a reset link to your sign-in address. You’ll stay signed in.')).toBeNull()
     expect(actions.forgot).not.toHaveBeenCalled()
-    confirm.mockReturnValue(true)
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Forgot current password?' })) })
+    fireEvent.click(screen.getByRole('button', { name: 'Forgot current password?' }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Send reset link' })) })
     expect(actions.forgot).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(screen.getByText('We’ve sent a reset link to your email. You’re still signed in.')).toBeTruthy())
   })
 
   it('a refused save keeps the sheet open with the server’s message', async () => {
