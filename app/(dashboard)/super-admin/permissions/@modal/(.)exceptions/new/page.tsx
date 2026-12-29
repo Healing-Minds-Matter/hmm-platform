@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { inUse } from '@/lib/permissions-catalog'
 import { NewExceptionModal } from './new-exception-modal'
 
 // Tab title while this page or its sheet is open (HMM-508).
@@ -26,5 +27,5 @@ export default async function InterceptedNewExceptionPage() {
     .select('role, permission, is_enabled')
     .in('role', ['champion', 'gatekeeper'])
 
-  return <NewExceptionModal users={users ?? []} permissions={permissions ?? []} roleDefaults={roleDefaults} />
+  return <NewExceptionModal users={users ?? []} permissions={(permissions ?? []).filter(p => inUse(p.key))} roleDefaults={roleDefaults} />
 }
