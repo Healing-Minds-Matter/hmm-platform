@@ -74,6 +74,25 @@ describe('middleware: account status on every request', () => {
     expect(s.signOuts).toBe(1)
   })
 
+  it('HMM-566: a background prefetch gets the redirect but does not sign out', async () => {
+    s.status = inactive('champion', 'club_deactivated')
+    const res = await middleware(req('/champion/events', { headers: { 'next-router-prefetch': '1' } }))
+    expect(location(res)).toBe('/champion/login?error=club_inactive')
+    expect(s.signOuts).toBe(0)
+    // The real click that follows still has the session, so it is the one
+    // that signs out, and it carries the reason.
+    const click = await middleware(req('/champion/events'))
+    expect(location(click)).toBe('/champion/login?error=club_inactive')
+    expect(s.signOuts).toBe(1)
+  })
+
+  it('HMM-566: …the same for a deactivated account (purpose: prefetch)', async () => {
+    s.status = inactive('champion', 'manual')
+    const res = await middleware(req('/champion', { headers: { purpose: 'prefetch' } }))
+    expect(location(res)).toBe('/champion/login?error=account_inactive')
+    expect(s.signOuts).toBe(0)
+  })
+
   it('deactivated user calling a server action → signed out, no redirect (the action then finds no user)', async () => {
     s.status = inactive('champion', 'manual')
     const res = await middleware(req('/champion/gatekeepers', { method: 'POST', headers: { 'next-action': 'abc' } }))
