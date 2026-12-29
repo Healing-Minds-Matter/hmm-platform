@@ -1,3 +1,4 @@
+import { editClubOptions } from '@/lib/club-options'
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { pendingEmailChange } from '@/lib/email-change.server'
@@ -19,8 +20,7 @@ export default async function EditChampionPage({ params }: { params: Promise<{ i
       .single(),
     supabase
       .from('clubs')
-      .select('id, name')
-      .eq('is_active', true)
+      .select('id, name, is_active')
       .order('name'),
   ])
 
@@ -32,7 +32,7 @@ export default async function EditChampionPage({ params }: { params: Promise<{ i
     // Opened directly (not from the champion page): the same panel, as a card.
     <div data-hmm-page className="p-6 max-sm:p-4">
       <div className="mx-auto h-[min(900px,calc(100dvh-120px))] max-w-[500px] overflow-hidden rounded-2xl">
-        <ChampionEditForm champion={champion} clubs={clubs ?? []} pendingEmail={pendingEmail} />
+        <ChampionEditForm champion={champion} clubs={editClubOptions(clubs ?? [], champion.club_id)} pendingEmail={pendingEmail} />
       </div>
     </div>
   )

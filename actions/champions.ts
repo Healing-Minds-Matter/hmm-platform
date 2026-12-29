@@ -1,5 +1,6 @@
 'use server'
 
+import { clubMoveError } from '@/lib/club-move.server'
 import { revalidatePath } from 'next/cache'
 import { loginPath } from '@/lib/login-redirect.server'
 import { redirect } from 'next/navigation'
@@ -179,6 +180,8 @@ export async function updateChampionAction(
   // HMM-565: a changed name follows the name rule; an unchanged one is kept.
   const nameError = editedNameError(fullName, current.full_name)
   if (nameError) return invalid('full_name', nameError)
+  const moveError = await clubMoveError(supabase, current.club_id, clubId, formData.get('original_club_id'))
+  if (moveError) return invalid('club_id', moveError)
   const emailChanged = email !== current.email.toLowerCase()
   if (emailChanged && !(await isEmailAvailable(email, championId))) {
     return invalid('email', 'That email is already used by another account.')

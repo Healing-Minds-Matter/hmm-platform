@@ -23,7 +23,7 @@ interface Champion {
   club_id: string | null
   version: number
 }
-interface Club { id: string; name: string }
+interface Club { id: string; name: string; paused?: boolean }
 
 const initials = (name: string) => name.trim().split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase()
 

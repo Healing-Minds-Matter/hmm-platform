@@ -23,7 +23,7 @@ import { ClubSelect } from '../champions/club-select'
 import { BulkGatekeeperUpload } from './bulk-gatekeeper-upload'
 import { languageOptions } from './gatekeeper-languages'
 
-export interface Club { id: string; name: string; club_code: string | null }
+export interface Club { id: string; name: string; club_code: string | null; paused?: boolean }
 export interface Champion { id: string; full_name: string; club_id: string | null }
 
 type Mode = 'single' | 'bulk'

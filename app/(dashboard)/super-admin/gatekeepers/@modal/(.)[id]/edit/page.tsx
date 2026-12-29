@@ -1,3 +1,4 @@
+import { editClubOptions } from '@/lib/club-options'
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { pendingEmailChange } from '@/lib/email-change.server'
@@ -17,7 +18,7 @@ export default async function InterceptedEditGatekeeperPage({ params }: { params
       .eq('id', id)
       .eq('role', 'gatekeeper')
       .single(),
-    supabase.from('clubs').select('id, name, club_code').eq('is_active', true).order('name'),
+    supabase.from('clubs').select('id, name, club_code, is_active').order('name'),
     supabase.from('profiles').select('id, full_name, club_id').eq('role', 'champion').eq('is_active', true).order('full_name'),
   ])
 
@@ -25,5 +26,5 @@ export default async function InterceptedEditGatekeeperPage({ params }: { params
   // HMM-571: a sign-in email change still waiting for confirmation.
   const pendingEmail = await pendingEmailChange(gatekeeper.id)
 
-  return <EditGatekeeperModal gatekeeper={gatekeeper} clubs={clubs ?? []} champions={champions ?? []} pendingEmail={pendingEmail} />
+  return <EditGatekeeperModal gatekeeper={gatekeeper} clubs={editClubOptions(clubs ?? [], gatekeeper.club_id)} champions={champions ?? []} pendingEmail={pendingEmail} />
 }
