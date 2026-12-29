@@ -6,6 +6,8 @@ import { isTopModal, popModal, pushModal } from '@/lib/modal-focus'
 interface Props {
   secondsLeft:  number
   onStayActive: () => void
+  /** HMM-360: "Sign out" now, next to "Stay signed in". */
+  onSignOut?:   () => void
 }
 
 // Shown 2 minutes before the idle sign-out (lib/session-policy.ts). The
@@ -13,11 +15,13 @@ interface Props {
 //
 // It joins the shared pop-up stack (lib/modal-focus.ts) so a pop-up open
 // underneath stops reacting to keys while the warning shows: Tab stays on
-// "Stay signed in", and Esc does nothing (it neither closes the pop-up
-// underneath nor counts as staying signed in). When it closes, focus goes
-// back to wherever it was before the warning appeared.
-export function SessionTimeoutModal({ secondsLeft, onStayActive }: Props) {
+// "Stay signed in" (and "Sign out", HMM-360), and Esc does nothing (it neither
+// closes the pop-up underneath nor counts as staying signed in). When it
+// closes, focus goes back to wherever it was before the warning appeared.
+export function SessionTimeoutModal({ secondsLeft, onStayActive, onSignOut }: Props) {
   const buttonRef = useRef<HTMLButtonElement>(null)
+  const signOutRef = useRef<HTMLButtonElement>(null)
+  const [leaving, setLeaving] = useState(false)
   const [previousFocus] = useState<Element | null>(() => (typeof document === 'undefined' ? null : document.activeElement))
 
   useEffect(() => {
@@ -29,7 +33,9 @@ export function SessionTimeoutModal({ secondsLeft, onStayActive }: Props) {
       if (e.key === 'Tab') {
         e.preventDefault()
         e.stopPropagation()
-        buttonRef.current?.focus()
+        // Tab and Shift+Tab move between the warning's buttons only.
+        const other = document.activeElement === buttonRef.current ? signOutRef.current : buttonRef.current
+        ;(other ?? buttonRef.current)?.focus()
       } else if (e.key === 'Escape') {
         e.preventDefault()
         e.stopPropagation()
@@ -82,6 +88,17 @@ export function SessionTimeoutModal({ secondsLeft, onStayActive }: Props) {
         >
           Stay signed in
         </button>
+        {onSignOut && (
+          <button
+            ref={signOutRef}
+            type="button"
+            disabled={leaving}
+            onClick={() => { setLeaving(true); onSignOut() }}
+            className="mt-2.5 h-[42px] w-full rounded-xl border border-hmm-line bg-transparent text-[13.5px] font-semibold text-hmm-ink transition-colors hover:bg-hmm-subtle disabled:cursor-progress disabled:opacity-75 focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmm-focus"
+          >
+            {leaving ? 'Signing out…' : 'Sign out'}
+          </button>
+        )}
       </div>
     </div>
   )
